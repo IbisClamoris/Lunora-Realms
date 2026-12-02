@@ -369,7 +369,7 @@ class GameStore {
     }, where: 'id = ?', whereArgs: [build.id]);
   }
 
-  Future<void> deleteBuild(int id) async => db!.delete('builds', where: 'id = ?', whereArgs: [id]);
+  Future<int> deleteBuild(int id) async => db!.delete('builds', where: 'id = ?', whereArgs: [id]);
 
   Future<List<DiaryEntry>> diaryEntries({int? gameId}) async {
     final rows = await db!.query('diary_entries',
@@ -2149,9 +2149,29 @@ class _ShellState extends State<Shell>{
                         PopupMenuButton<String>(
                           onSelected: (action) async {
                             if (action == 'copy') await GameStore.instance.addBuild(GameBuild(gameId: build.gameId, title: '${build.title} (\u043a\u043e\u043f\u0438\u044f)', schemaId: build.schemaId, data: build.data, updatedAt: DateTime.now()));
-                            if (action == 'delete') await GameStore.instance.deleteBuild(build.id!);
+                            if (action == 'delete') {
+                              final confirmed = await showDialog<bool>(
+                                context: context,
+                                builder: (dialogContext) => AlertDialog(
+                                  backgroundColor: t.surface,
+                                  title: Text('\u0423\u0434\u0430\u043b\u0438\u0442\u044c \u0431\u0438\u043b\u0434?', style: TextStyle(color: t.text)),
+                                  content: Text('\u0411\u0438\u043b\u0434 \"${build.title}\" \u0431\u0443\u0434\u0435\u0442 \u0443\u0434\u0430\u043b\u0451\u043d \u0431\u0435\u0437 \u0432\u043e\u0437\u043c\u043e\u0436\\u043d\u043e\u0441\u0442\u0438 \u0432\u043e\u0441\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u044f.', style: TextStyle(color: t.text)),
+                                  actions: [
+                                    TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('\u041e\u0442\u043c\u0435\u043d\u0430')),
+                                    FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('\u0423\u0434\u0430\u043b\u0438\u0442\u044c')),
+                                  ],
+                                ),
+                              );
+                              if (confirmed == true && build.id != null) {
+                                final deleted = await GameStore.instance.deleteBuild(build.id!);
+                                if (mounted) {
+                                  setState(() => refresh++);
+                                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(deleted > 0 ? '\u0411\u0438\u043b\u0434 \u0443\u0434\u0430\u043b\u0451\u043d' : '\u0411\u0438\u043b\u0434 \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d')));
+                                }
+                              }
+                            }
                             if (action == 'export') await _exportBuild(build);
-                            if (mounted) setState(() => refresh++);
+                            if (action == 'copy' && mounted) setState(() => refresh++);
                           },
                           itemBuilder: (_) => const [PopupMenuItem(value: 'copy', child: Text('\u0421\u043e\u0437\u0434\u0430\u0442\u044c \u043a\u043e\u043f\u0438\u044e')), PopupMenuItem(value: 'export', child: Text('\u042d\u043a\u0441\u043f\u043e\u0440\u0442 JSON')), PopupMenuItem(value: 'delete', child: Text('\u0423\u0434\u0430\u043b\u0438\u0442\u044c'))],
                         ),

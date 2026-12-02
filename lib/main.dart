@@ -133,6 +133,22 @@ class GameBuild {
   );
 }
 
+class DiaryEntry {
+  final int? id;
+  final int gameId;
+  final int? characterId;
+  final String title, content, attachments;
+  final DateTime createdAt;
+  const DiaryEntry({this.id, required this.gameId, this.characterId,
+    required this.title, required this.content, required this.attachments,
+    required this.createdAt});
+  factory DiaryEntry.fromMap(Map<String, Object?> m) => DiaryEntry(
+    id: m['id'] as int?, gameId: m['game_id'] as int,
+    characterId: m['character_id'] as int?, title: m['title'] as String,
+    content: m['content'] as String, attachments: m['attachments'] as String? ?? '[]',
+    createdAt: DateTime.parse(m['created_at'] as String));
+}
+
 class GameStore {
   GameStore._();
   static final instance=GameStore._();
@@ -143,7 +159,7 @@ class GameStore {
     await Directory(dir.path).create(recursive:true);
     db=await openDatabase(
       p.join(dir.path,'lunora_realms.db'),
-      version: 5,
+      version: 6,
       onCreate: (d,v) async {
         await d.execute('CREATE TABLE games(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,platform TEXT NOT NULL,status TEXT NOT NULL,genre TEXT NOT NULL,steam_app_id INTEGER,playtime_minutes INTEGER,icon_url TEXT,header_url TEXT)');
         await d.execute('CREATE TABLE builds(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,title TEXT NOT NULL,schema_id TEXT NOT NULL,data TEXT NOT NULL,updated_at TEXT NOT NULL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)');
@@ -151,8 +167,14 @@ class GameStore {
         await d.execute("CREATE TABLE characters(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER,name TEXT NOT NULL,role TEXT NOT NULL DEFAULT '',appearance TEXT NOT NULL DEFAULT '',image_path TEXT NOT NULL DEFAULT '',biography TEXT NOT NULL DEFAULT '',notes TEXT NOT NULL DEFAULT '',attributes TEXT NOT NULL DEFAULT '[]',FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE SET NULL)");
         await d.execute("CREATE TABLE character_builds(character_id INTEGER NOT NULL,build_id INTEGER NOT NULL,PRIMARY KEY(character_id,build_id),FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE,FOREIGN KEY(build_id) REFERENCES builds(id) ON DELETE CASCADE)");
         await d.execute('CREATE UNIQUE INDEX idx_games_steam_app_id ON games(steam_app_id) WHERE steam_app_id IS NOT NULL');
+        await d.execute("CREATE TABLE diary_entries(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,character_id INTEGER,title TEXT NOT NULL,content TEXT NOT NULL,attachments TEXT NOT NULL DEFAULT '[]',created_at TEXT NOT NULL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE,FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE SET NULL)");
+        await d.execute('CREATE INDEX idx_diary_created_at ON diary_entries(created_at DESC)');
       },
       onUpgrade: (d, oldVersion, newVersion) async {
+        if (oldVersion < 6) {
+        await d.execute("CREATE TABLE diary_entries(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,character_id INTEGER,title TEXT NOT NULL,content TEXT NOT NULL,attachments TEXT NOT NULL DEFAULT '[]',created_at TEXT NOT NULL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE,FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE SET NULL)");
+        await d.execute('CREATE INDEX idx_diary_created_at ON diary_entries(created_at DESC)');
+        }
         if (oldVersion >= 4 && oldVersion < 5) {
           await d.execute("ALTER TABLE characters ADD COLUMN image_path TEXT NOT NULL DEFAULT ''");
         }
@@ -265,6 +287,32 @@ class GameStore {
       'updated_at': build.updatedAt.toIso8601String(),
     }, where: 'id = ?', whereArgs: [build.id]);
   }
+
+  Future<List<DiaryEntry>> diaryEntries({int? gameId}) async {
+    final rows = await db!.query('diary_entries',
+      where: gameId == null ? null : 'game_id = ?',
+      whereArgs: gameId == null ? null : [gameId],
+      orderBy: 'created_at DESC');
+    return rows.map(DiaryEntry.fromMap).toList();
+  }
+
+  Future<void> saveDiaryEntry(DiaryEntry entry) async {
+    final values = {
+      'game_id': entry.gameId, 'character_id': entry.characterId,
+      'title': entry.title, 'content': entry.content,
+      'attachments': entry.attachments,
+      'created_at': entry.createdAt.toIso8601String(),
+    };
+    if (entry.id == null) {
+      await db!.insert('diary_entries', values);
+    } else {
+      await db!.update('diary_entries', values,
+        where: 'id = ?', whereArgs: [entry.id]);
+    }
+  }
+
+  Future<void> deleteDiaryEntry(int id) async =>
+      db!.delete('diary_entries', where: 'id = ?', whereArgs: [id]);
 
   Future<List<RealmCharacter>> characters() async =>
       (await db!.query('characters', orderBy: 'name COLLATE NOCASE'))
@@ -480,11 +528,211 @@ class _ShellState extends State<Shell>{
     if(page==0||page==1)return _libraryHome(t,compact,showAll:page==1);
     if(page==2)return _buildLibrary(t,compact);
     if(page==3)return _charactersPage(t,compact);
+    if(page==4)return _diaryPage(t,compact);
     if(page==7)return _settings(t);
     final title=nav[page].title;
     final subtitle=switch(page){2=>'Сборки персонажей и планы прокачки.',3=>'Герои и их игровые истории.',4=>'Заметки и хроники прохождения.',5=>'Трофеи из твоих игр.',_=>'Игровое время и статистика.'};
     return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[ThemeIcon(theme:t,name:'wishes',size:40),const SizedBox(height:14),Text(title,style:TextStyle(color:t.text,fontSize:27)),const SizedBox(height:8),Text(subtitle,style:TextStyle(color:t.muted))]));
   }
+  Widget _diaryPage(RealmTheme t, bool compact) =>
+    FutureBuilder<List<DiaryEntry>>(
+      key: ValueKey(refresh), future: GameStore.instance.diaryEntries(),
+      builder: (context, snapshot) {
+        final entries = snapshot.data ?? [];
+        return SingleChildScrollView(padding: EdgeInsets.all(compact ? 18 : 30),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('ХРОНИКИ ПРИКЛЮЧЕНИЙ', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 2)),
+                const SizedBox(height: 7),
+                Text('Дневник прохождения', style: TextStyle(color: t.text, fontSize: 29)),
+                Text('События, заметки и воспоминания из игр.', style: TextStyle(color: t.muted, fontSize: 12)),
+              ])),
+              FilledButton.icon(onPressed: () => _editDiaryEntry(t, null),
+                icon: const Icon(Icons.add), label: const Text('Новая запись')),
+            ]),
+            const SizedBox(height: 22),
+            if (snapshot.connectionState == ConnectionState.waiting)
+              const Center(child: CircularProgressIndicator())
+            else if (entries.isEmpty)
+              _card(t, Padding(padding: const EdgeInsets.all(32), child: Center(child: Column(children: [
+                ThemeIcon(theme: t, name: 'diary', size: 42),
+                const SizedBox(height: 12),
+                Text('История пока не началась', style: TextStyle(color: t.text, fontSize: 17)),
+                const SizedBox(height: 6),
+                Text('Добавляй игровые события, заметки и скриншоты.', style: TextStyle(color: t.muted, fontSize: 12)),
+              ]))))
+            else
+              ...entries.map((entry) => Padding(padding: const EdgeInsets.only(bottom: 12),
+                child: InkWell(borderRadius: BorderRadius.circular(14),
+                  onTap: () => _showDiaryEntry(t, entry),
+                  child: _card(t, Padding(padding: const EdgeInsets.all(17),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Expanded(child: Text(entry.title, style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w600))),
+                        Text(_diaryDate(entry.createdAt), style: TextStyle(color: t.muted, fontSize: 11)),
+                      ]),
+                      const SizedBox(height: 6),
+                      FutureBuilder<Game?>(future: GameStore.instance.game(entry.gameId),
+                        builder: (context, s) => Text(s.data?.title ?? 'Загрузка игры…', style: TextStyle(color: t.accent, fontSize: 11))),
+                      if (entry.content.isNotEmpty) ...[
+                        const SizedBox(height: 9),
+                        Text(entry.content, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.muted, fontSize: 12)),
+                      ],
+                      Builder(builder: (_) {
+                        try {
+                          final images = (jsonDecode(entry.attachments) as List).where((a) => a['kind'] == 'image').toList();
+                          if (images.isEmpty) return const SizedBox();
+                          return Padding(padding: const EdgeInsets.only(top: 12),
+                            child: Wrap(spacing: 8, runSpacing: 8, children: images.take(4).map((a) {
+                              final path = a['path'] as String? ?? '';
+                              return ClipRRect(borderRadius: BorderRadius.circular(8),
+                                child: File(path).existsSync() ? Image.file(File(path), width: 76, height: 58, fit: BoxFit.cover)
+                                  : Container(width: 76, height: 58, color: t.panel, child: const Icon(Icons.image_not_supported_outlined)));
+                            }).toList()));
+                        } catch (_) { return const SizedBox(); }
+                      }),
+                      const SizedBox(height: 8),
+                      Text('Открыть запись  ›', style: TextStyle(color: t.accent, fontSize: 11)),
+                    ])))))),
+          ]));
+      });
+
+  String _diaryDate(DateTime date) =>
+      date.day.toString().padLeft(2, '0') + '.' +
+      date.month.toString().padLeft(2, '0') + '.' + date.year.toString();
+
+  Future<void> _editDiaryEntry(RealmTheme t, DiaryEntry? entry) async {
+    final games = await GameStore.instance.games();
+    final characters = await GameStore.instance.characters();
+    if (games.isEmpty) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Сначала добавь игру в библиотеку.')));
+      return;
+    }
+    final title = TextEditingController(text: entry?.title ?? '');
+    final content = TextEditingController(text: entry?.content ?? '');
+    final link = TextEditingController();
+    int gameId = entry?.gameId ?? games.first.id!;
+    int? characterId = entry?.characterId;
+    final createdAt = entry?.createdAt ?? DateTime.now();
+    List<Map<String, dynamic>> attachments = [];
+    try { attachments = (jsonDecode(entry?.attachments ?? '[]') as List).map((v) => Map<String, dynamic>.from(v)).toList(); } catch (_) {}
+    final form = GlobalKey<FormState>();
+
+    Future<void> addFiles(StateSetter update, {required bool imagesOnly}) async {
+      final picked = await FilePicker.pickFiles(type: imagesOnly ? FileType.image : FileType.any);
+      if (picked.isEmpty) return;
+      final dir = await getApplicationSupportDirectory();
+      final folder = Directory(p.join(dir.path, 'diary_attachments'));
+      await folder.create(recursive: true);
+      for (final file in picked) {
+        if (file.path == null) continue;
+        final source = File(file.path!);
+        final ext = p.extension(source.path);
+        final destination = p.join(folder.path, 'entry_' + DateTime.now().microsecondsSinceEpoch.toString() + '_' + attachments.length.toString() + ext);
+        await source.copy(destination);
+        update(() => attachments.add({'kind': imagesOnly ? 'image' : 'file', 'name': file.name, 'path': destination}));
+      }
+    }
+
+    final saved = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, update) => AlertDialog(
+        backgroundColor: t.surface,
+        title: Text(entry == null ? 'Новая запись' : 'Редактировать запись', style: TextStyle(color: t.text)),
+        content: SizedBox(width: 570, child: Form(key: form, child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextFormField(controller: title, decoration: const InputDecoration(labelText: 'Заголовок'),
+              validator: (v) => v == null || v.trim().isEmpty ? 'Укажи заголовок' : null),
+            DropdownButtonFormField<int>(initialValue: gameId, decoration: const InputDecoration(labelText: 'Игра'),
+              items: games.map((g) => DropdownMenuItem(value: g.id, child: Text(g.title))).toList(),
+              onChanged: (v) => update(() { gameId = v!; if (characterId != null && !characters.any((c) => c.id == characterId && c.gameId == gameId)) characterId = null; })),
+            DropdownButtonFormField<int?>(initialValue: characterId, decoration: const InputDecoration(labelText: 'Персонаж (необязательно)'),
+              items: [const DropdownMenuItem<int?>(value: null, child: Text('Без персонажа')),
+                ...characters.where((c) => c.gameId == gameId).map((c) => DropdownMenuItem<int?>(value: c.id, child: Text(c.name)))],
+              onChanged: (v) => update(() => characterId = v)),
+            TextFormField(controller: content, maxLines: 6, decoration: const InputDecoration(labelText: 'Что произошло?')),
+            const SizedBox(height: 14),
+            Align(alignment: Alignment.centerLeft, child: Text('ВЛОЖЕНИЯ', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 1.5))),
+            Wrap(spacing: 8, children: [
+              TextButton.icon(onPressed: () => addFiles(update, imagesOnly: true), icon: const Icon(Icons.image_outlined), label: const Text('Скриншоты')),
+              TextButton.icon(onPressed: () => addFiles(update, imagesOnly: false), icon: const Icon(Icons.attach_file), label: const Text('Файлы')),
+            ]),
+            ...attachments.asMap().entries.map((e) => ListTile(dense: true, contentPadding: EdgeInsets.zero,
+              leading: Icon(e.value['kind'] == 'image' ? Icons.image : Icons.insert_drive_file, color: t.accent),
+              title: Text(e.value['name'] ?? 'Вложение', style: TextStyle(color: t.text, fontSize: 12)),
+              trailing: IconButton(icon: const Icon(Icons.close, size: 17), onPressed: () => update(() => attachments.removeAt(e.key))))),
+            Row(children: [
+              Expanded(child: TextField(controller: link, decoration: const InputDecoration(labelText: 'Ссылка'))),
+              IconButton(tooltip: 'Добавить ссылку', icon: const Icon(Icons.add_link), onPressed: () {
+                final value = link.text.trim();
+                final uri = Uri.tryParse(value);
+                if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty) {
+                  update(() { attachments.add({'kind': 'link', 'name': value, 'url': value}); link.clear(); });
+                }
+              }),
+            ]),
+            ...attachments.where((a) => a['kind'] == 'link').map((a) => ListTile(dense: true,
+              leading: Icon(Icons.link, color: t.accent), title: Text(a['name'], style: TextStyle(color: t.text, fontSize: 11)),
+              trailing: IconButton(icon: const Icon(Icons.close, size: 17), onPressed: () => update(() => attachments.remove(a))))),
+          ]),
+        ))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена')),
+          FilledButton(onPressed: () { if (form.currentState!.validate()) Navigator.pop(ctx, true); }, child: const Text('Сохранить')),
+        ],
+      ),
+    ));
+    if (saved == true) {
+      await GameStore.instance.saveDiaryEntry(DiaryEntry(id: entry?.id, gameId: gameId, characterId: characterId,
+        title: title.text.trim(), content: content.text.trim(), attachments: jsonEncode(attachments), createdAt: createdAt));
+      if (mounted) setState(() => refresh++);
+    }
+    title.dispose(); content.dispose(); link.dispose();
+  }
+
+  Future<void> _showDiaryEntry(RealmTheme t, DiaryEntry entry) async {
+    List<dynamic> attachments = [];
+    try { attachments = jsonDecode(entry.attachments) as List; } catch (_) {}
+    await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      backgroundColor: t.surface, title: Text(entry.title, style: TextStyle(color: t.text)),
+      content: SizedBox(width: 570, child: SingleChildScrollView(child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(_diaryDate(entry.createdAt), style: TextStyle(color: t.accent, fontSize: 11)),
+          const SizedBox(height: 8),
+          FutureBuilder<Game?>(future: GameStore.instance.game(entry.gameId),
+            builder: (context, s) => Text(s.data?.title ?? '', style: TextStyle(color: t.muted, fontSize: 12))),
+          if (entry.content.isNotEmpty) ...[const SizedBox(height: 14), SelectableText(entry.content, style: TextStyle(color: t.text))],
+          const SizedBox(height: 14),
+          ...attachments.map((a) {
+            if (a['kind'] == 'image') {
+              final path = a['path'] as String? ?? '';
+              return Padding(padding: const EdgeInsets.only(bottom: 10), child: File(path).existsSync()
+                ? ClipRRect(borderRadius: BorderRadius.circular(9), child: Image.file(File(path), width: double.infinity, fit: BoxFit.contain))
+                : Text('Изображение недоступно', style: TextStyle(color: t.muted)));
+            }
+            if (a['kind'] == 'link') {
+              final url = a['url'] as String;
+              return TextButton.icon(onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+                icon: const Icon(Icons.open_in_new), label: Text(url));
+            }
+            final path = a['path'] as String? ?? '';
+            return ListTile(dense: true, leading: const Icon(Icons.insert_drive_file), title: Text(a['name'] ?? 'Файл'),
+              subtitle: Text(File(path).existsSync() ? path : 'Файл недоступен'));
+          }),
+        ],
+      ))),
+      actions: [
+        TextButton(onPressed: () async { Navigator.pop(ctx); await _editDiaryEntry(t, entry); }, child: const Text('Редактировать')),
+        TextButton(onPressed: () async {
+          await GameStore.instance.deleteDiaryEntry(entry.id!);
+          if (mounted) setState(() => refresh++);
+          if (ctx.mounted) Navigator.pop(ctx);
+        }, child: const Text('Удалить')),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Закрыть')),
+      ],
+    ));
+  }
+
   Widget _charactersPage(RealmTheme t, bool compact) =>
     FutureBuilder<List<RealmCharacter>>(
       key: ValueKey(refresh),

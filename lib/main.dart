@@ -2531,18 +2531,18 @@ class _ShellState extends State<Shell>{
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: t.surface,
-        title: Text('OpenAI для генерации билдов', style: TextStyle(color: t.text)),
+        title: Text('OpenRouter для генерации билдов', style: TextStyle(color: t.text)),
         content: SizedBox(
           width: 460,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(configured ? 'Ключ уже сохранён. Введи новый, чтобы заменить его.' : 'Добавь свой API-ключ OpenAI. Он будет храниться в защищённом хранилище устройства.',
+            Text(configured ? 'Ключ уже сохранён. Введи новый, чтобы заменить его.' : 'Добавь свой API-ключ OpenRouter. Он будет храниться в защищённом хранилище устройства.',
               style: TextStyle(color: t.muted, fontSize: 12)),
             const SizedBox(height: 12),
             TextField(
               controller: controller,
               obscureText: true,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'OpenAI API key', hintText: 'sk-...'),
+              decoration: const InputDecoration(labelText: 'OpenRouter API key', hintText: 'sk-or-v1-...'),
             ),
             const SizedBox(height: 10),
             Text('Для личной сборки ключ хранится локально. Для публичного распространения приложения понадобится серверный прокси: ключ, встроенный в клиентское приложение, можно извлечь.',
@@ -2885,7 +2885,7 @@ class _ShellState extends State<Shell>{
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('\u0418\u0418-\u0433\u0435\u043d\u0435\u0440\u0430\u0442\u043e\u0440 \u0431\u0438\u043b\u0434\u043e\u0432', style: TextStyle(color: t.text, fontWeight: FontWeight.w600)),
           const SizedBox(height: 3),
-          Text(configured ? 'OpenAI \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0451\u043d \u00b7 ${BuildAiService.model}' : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438 OpenAI API \u0434\u043b\u044f \u0430\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u043e\u0439 \u0441\u0431\u043e\u0440\u043a\u0438 \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u0436\u0435\u0439', style: TextStyle(color: t.muted, fontSize: 11)),
+          Text(configured ? 'OpenRouter \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0451\u043d \u00b7 ${BuildAiService.model}' : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438 OpenRouter API \u0434\u043b\u044f \u0430\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u043e\u0439 \u0441\u0431\u043e\u0440\u043a\u0438 \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u0436\u0435\u0439', style: TextStyle(color: t.muted, fontSize: 11)),
         ])),
         TextButton(onPressed: () async { await _configureBuildAi(t); if (mounted) setState(() {}); }, child: Text(configured ? '\u041d\u0430\u0441\u0442\u0440\u043e\u0438\u0442\u044c' : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c')),
       ]));

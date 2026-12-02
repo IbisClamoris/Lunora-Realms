@@ -535,6 +535,8 @@ class _ShellState extends State<Shell>{
   SteamProfile? _steamProfile;
   bool _steamBusy=false;
   String? _steamError;
+  bool _genreSyncBusy = false;
+  int _genreSyncDone = 0, _genreSyncTotal = 0;
   int? _steamImported;
   int? _achievementGameId;
   bool _achievementSyncing = false;
@@ -575,33 +577,51 @@ class _ShellState extends State<Shell>{
   }
 
   Future<void> _syncMissingSteamGenres() async {
+    if (_genreSyncBusy) return;
     final games = await GameStore.instance.games();
     final missing = games.where((g) => g.platform.toLowerCase().contains('steam') &&
       g.steamAppId != null && g.genre.trim().isEmpty).toList();
+    if (missing.isEmpty) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Все доступные жанры уже заполнены.')));
+      return;
+    }
+    setState(() { _genreSyncBusy = true; _genreSyncDone = 0; _genreSyncTotal = missing.length; });
     var updated = 0;
-    var failed = 0;
-    for (var i = 0; i < missing.length; i += 4) {
-      final batch = missing.skip(i).take(4);
-      final results = await Future.wait(batch.map((game) async {
+    var unavailable = 0;
+    var errors = 0;
+    for (final game in missing) {
+      var completed = false;
+      for (var attempt = 0; attempt < 2 && !completed; attempt++) {
         try {
           final details = await SteamService.instance.gameDetails(game.steamAppId!);
           final genre = details.genres.where((g) => g.trim().isNotEmpty).join(', ');
           if (genre.isNotEmpty) {
             await GameStore.instance.updateSteamGenre(game.steamAppId!, genre);
-            return true;
+            updated++;
+          } else {
+            unavailable++;
           }
-          return false;
+          completed = true;
         } catch (_) {
-          return false;
+          if (attempt == 0) {
+            await Future<void>.delayed(const Duration(milliseconds: 900));
+          } else {
+            errors++;
+          }
         }
-      }));
-      updated += results.where((ok) => ok).length;
-      failed += results.where((ok) => !ok).length;
+      }
+      if (!mounted) return;
+      _genreSyncDone++;
+      if (_genreSyncDone % 5 == 0 || _genreSyncDone == _genreSyncTotal) {
+        setState(() { refresh++; });
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 250));
     }
     if (!mounted) return;
-    setState(() { refresh++; });
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-      'Жанры обновлены: $updated. Без данных или с ошибкой: $failed.')));
+    setState(() { _genreSyncBusy = false; refresh++; });
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 8), content: Text(
+      'Жанры добавлены: $updated. Без жанров в Steam: $unavailable. Ошибок после повтора: $errors.')));
   }
 
   Future<void> _importSteam(RealmTheme t) async {
@@ -769,7 +789,11 @@ class _ShellState extends State<Shell>{
                 ])))),
                 const SizedBox(width: 12),
                 Expanded(child: _card(t, Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Жанры', style: TextStyle(color: t.text, fontSize: 16, fontWeight: FontWeight.w600)), const SizedBox(height: 12),
+                  Row(children: [Expanded(child: Text('Жанры', style: TextStyle(color: t.text, fontSize: 16, fontWeight: FontWeight.w600))),
+                    TextButton.icon(onPressed: _genreSyncBusy ? null : _syncMissingSteamGenres,
+                      icon: _genreSyncBusy ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.sync, size: 15),
+                      label: Text(_genreSyncBusy ? '$_genreSyncDone/$_genreSyncTotal' : 'Загрузить'))]),
+                  if (_genreSyncBusy) Padding(padding: const EdgeInsets.only(bottom: 10), child: LinearProgressIndicator(value: _genreSyncTotal == 0 ? null : _genreSyncDone / _genreSyncTotal)),
                   if (genreCounts.isEmpty) Text('Нет игр', style: TextStyle(color: t.muted))
                   else ...sortedGenres.map((e) => Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [Expanded(child: Text(e.key, style: TextStyle(color: t.muted, fontSize: 11), maxLines: 1, overflow: TextOverflow.ellipsis)), Text('${e.value}', style: TextStyle(color: t.text, fontSize: 12, fontWeight: FontWeight.w600))]))),
                 ])))),

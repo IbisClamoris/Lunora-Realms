@@ -328,6 +328,15 @@ class GameStore {
     });
   }
 
+  Future<void> updatePlaySession(PlaySession session) async {
+    await db!.update('play_sessions', {
+      'game_id': session.gameId,
+      'duration_minutes': session.durationMinutes,
+      'played_at': session.playedAt.toIso8601String(),
+      'note': session.note,
+    }, where: 'id = ?', whereArgs: [session.id]);
+  }
+
   Future<void> deletePlaySession(int id) async =>
       db!.delete('play_sessions', where: 'id = ?', whereArgs: [id]);
 
@@ -538,6 +547,7 @@ class Shell extends StatefulWidget {
 }
 class _ShellState extends State<Shell>{
   int page=0,refresh=0;
+  DateTime _sessionCalendarDate = DateTime.now();
   String _gameQuery = '';
   String _librarySort = 'Добавлены недавно';
   bool _libraryAscending = false;
@@ -811,11 +821,26 @@ class _ShellState extends State<Shell>{
               ]),
               const SizedBox(height: 16),
               _card(t, Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('????????? ??????????', style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                CalendarDatePicker(initialDate: _sessionCalendarDate, firstDate: DateTime(2000), lastDate: DateTime.now(), onDateChanged: (date) => setState(() => _sessionCalendarDate = date)),
+                const Divider(),
+                Text('?????? ?? ${_sessionCalendarDate.day.toString().padLeft(2,'0')}.${_sessionCalendarDate.month.toString().padLeft(2,'0')}.${_sessionCalendarDate.year}', style: TextStyle(color: t.text, fontSize: 14, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                ...sessions.where((session) => session.playedAt.year == _sessionCalendarDate.year && session.playedAt.month == _sessionCalendarDate.month && session.playedAt.day == _sessionCalendarDate.day).map((session) {
+                  final game = games.where((g) => g.id == session.gameId).firstOrNull;
+                  return ListTile(dense: true, contentPadding: EdgeInsets.zero, onTap: () => _addPlaySession(t, games, session), leading: Icon(Icons.sports_esports, color: t.accent), title: Text(game?.title ?? '????????? ????', style: TextStyle(color: t.text, fontSize: 12)), subtitle: Text(session.note.isEmpty ? '??? ???????' : session.note, style: TextStyle(color: t.muted, fontSize: 10)), trailing: Text('${session.durationMinutes} ???', style: TextStyle(color: t.accent, fontSize: 11)));
+                }),
+                if (!sessions.any((session) => session.playedAt.year == _sessionCalendarDate.year && session.playedAt.month == _sessionCalendarDate.month && session.playedAt.day == _sessionCalendarDate.day))
+                  Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text('?? ???? ???? ??????? ???', style: TextStyle(color: t.muted, fontSize: 12))),
+              ]))),
+              const SizedBox(height: 16),
+              _card(t, Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Последние игровые сессии', style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w600)),
                 if (sessions.isEmpty) Text('Пока нет записей. Добавляй сессии вручную, чтобы отслеживать активность по дням.', style: TextStyle(color: t.muted, fontSize: 12))
                 else ...sessions.take(8).map((s) {
                   final game = games.where((g) => g.id == s.gameId).firstOrNull;
-                  return ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(game?.title ?? 'Удалённая игра', style: TextStyle(color: t.text, fontSize: 12)), subtitle: Text('${s.playedAt.day.toString().padLeft(2,'0')}.${s.playedAt.month.toString().padLeft(2,'0')}.${s.playedAt.year}${s.note.isEmpty ? '' : ' · ${s.note}'}', style: TextStyle(color: t.muted, fontSize: 10)), trailing: Row(mainAxisSize: MainAxisSize.min, children: [Text('${s.durationMinutes} мин', style: TextStyle(color: t.accent, fontSize: 11)), IconButton(tooltip: 'Удалить запись', onPressed: () async { await GameStore.instance.deletePlaySession(s.id!); if (mounted) setState(() { refresh++; }); }, icon: Icon(Icons.delete_outline, color: t.muted, size: 18))]));
+                  return ListTile(dense: true, contentPadding: EdgeInsets.zero, onTap: () => _addPlaySession(t, games, s), title: Text(game?.title ?? 'Удалённая игра', style: TextStyle(color: t.text, fontSize: 12)), subtitle: Text('${s.playedAt.day.toString().padLeft(2,'0')}.${s.playedAt.month.toString().padLeft(2,'0')}.${s.playedAt.year}${s.note.isEmpty ? '' : ' · ${s.note}'}', style: TextStyle(color: t.muted, fontSize: 10)), trailing: Row(mainAxisSize: MainAxisSize.min, children: [Text('${s.durationMinutes} мин', style: TextStyle(color: t.accent, fontSize: 11)), IconButton(tooltip: 'Удалить запись', onPressed: () async { await GameStore.instance.deletePlaySession(s.id!); if (mounted) setState(() { refresh++; }); }, icon: Icon(Icons.delete_outline, color: t.muted, size: 18))]));
                 }),
               ]))),
             ]));
@@ -824,12 +849,12 @@ class _ShellState extends State<Shell>{
     },
   );
 
-  Future<void> _addPlaySession(RealmTheme t, List<Game> games) async {
+  Future<void> _addPlaySession(RealmTheme t, List<Game> games, [PlaySession? existing]) async {
     if (games.isEmpty) return;
-    int? gameId = games.first.id;
-    DateTime playedAt = DateTime.now();
-    final duration = TextEditingController(text: '60');
-    final note = TextEditingController();
+    int? gameId = existing?.gameId ?? games.first.id;
+    DateTime playedAt = existing?.playedAt ?? DateTime.now();
+    final duration = TextEditingController(text: '${existing?.durationMinutes ?? 60}');
+    final note = TextEditingController(text: existing?.note ?? '');
     final saved = await showDialog<bool>(context: context, builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, update) => AlertDialog(
       backgroundColor: t.surface, title: Text('Новая игровая сессия', style: TextStyle(color: t.text)),
       content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -844,7 +869,12 @@ class _ShellState extends State<Shell>{
     )));
     if (saved == true && gameId != null) {
       final mins = int.parse(duration.text.trim());
-      await GameStore.instance.addPlaySession(PlaySession(gameId: gameId!, durationMinutes: mins, playedAt: playedAt, note: note.text.trim()));
+      final session = PlaySession(id: existing?.id, gameId: gameId!, durationMinutes: mins, playedAt: playedAt, note: note.text.trim());
+      if (existing == null) {
+        await GameStore.instance.addPlaySession(session);
+      } else {
+        await GameStore.instance.updatePlaySession(session);
+      }
       if (mounted) setState(() { refresh++; });
     }
     duration.dispose(); note.dispose();

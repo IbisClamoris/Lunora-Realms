@@ -9,9 +9,10 @@ class BuildAiService {
   BuildAiService._();
 
   static const _storage = FlutterSecureStorage();
-  static const _keyName = 'lunora_realms_openrouter_api_key';
-  static const model = 'openrouter/free';
-  static const _endpoint = 'https://openrouter.ai/api/v1/chat/completions';
+  static const _keyName = 'lunora_realms_gemini_api_key';
+  static const model = 'gemini-3.8-flash';
+  static const _endpoint =
+      'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent';
 
   static Future<String?> readApiKey() => _storage.read(key: _keyName);
   static Future<void> saveApiKey(String key) =>
@@ -41,7 +42,7 @@ class BuildAiService {
         .timeout(const Duration(seconds: 18));
     if (response.statusCode != 200) {
       throw Exception(
-        'Поиск игровых источников вернул HTTP ${response.statusCode}.',
+        'РџРѕРёСЃРє РёРіСЂРѕРІС‹С… РёСЃС‚РѕС‡РЅРёРєРѕРІ РІРµСЂРЅСѓР» HTTP ${response.statusCode}.',
       );
     }
     final html = utf8.decode(response.bodyBytes, allowMalformed: true);
@@ -78,6 +79,29 @@ class BuildAiService {
     return results;
   }
 
+  static Map<String, dynamic> _geminiSchema(BuildSchema schema) {
+    final properties = <String, dynamic>{
+      for (final field in schema.fields)
+        field.key: {
+          'type': 'STRING',
+          'description': field.type == BuildFieldType.statList
+              ? 'JSON array encoded as a string. Each item has name and value.'
+              : field.label,
+        },
+    };
+    return {
+      'type': 'OBJECT',
+      'properties': {
+        'fields': {
+          'type': 'OBJECT',
+          'properties': properties,
+          'required': schema.fields.map((f) => f.key).toList(),
+        },
+      },
+      'required': ['fields'],
+    };
+  }
+
   static Future<Map<String, dynamic>> generate({
     required String apiKey,
     required String gameTitle,
@@ -86,134 +110,124 @@ class BuildAiService {
     required String preferences,
     required Map<String, String> currentValues,
   }) async {
-    final properties = <String, dynamic>{
-      for (final field in schema.fields)
-        field.key: {
-          'type': 'string',
-          'description': field.type == BuildFieldType.statList
-              ? 'JSON array string. Each item must have name and value.'
-              : field.label,
-        },
-    };
-
     List<Map<String, String>> sources = [];
     String searchNotice = '';
     try {
       sources = await _searchGame(
         '$gameTitle official guide build progression skills stats items',
       );
-      if (sources.isEmpty) searchNotice = 'Поиск не вернул результатов. Не утверждай, что факты проверены по интернету.';
+      if (sources.isEmpty) searchNotice = 'РџРѕРёСЃРє РЅРµ РІРµСЂРЅСѓР» СЂРµР·СѓР»СЊС‚Р°С‚РѕРІ. РќРµ СѓС‚РІРµСЂР¶РґР°Р№, С‡С‚Рѕ С„Р°РєС‚С‹ РїСЂРѕРІРµСЂРµРЅС‹ РїРѕ РёРЅС‚РµСЂРЅРµС‚Сѓ.';
     } catch (error) {
       searchNotice =
-          'Автоматический поиск временно недоступен: $error. Не утверждай, что факты проверены по интернету.';
+          'РђРІС‚РѕРјР°С‚РёС‡РµСЃРєРёР№ РїРѕРёСЃРє РІСЂРµРјРµРЅРЅРѕ РЅРµРґРѕСЃС‚СѓРїРµРЅ: $error. РќРµ СѓС‚РІРµСЂР¶РґР°Р№, С‡С‚Рѕ С„Р°РєС‚С‹ РїСЂРѕРІРµСЂРµРЅС‹ РїРѕ РёРЅС‚РµСЂРЅРµС‚Сѓ.';
     }
 
     final sourceContext = sources.isEmpty
-        ? 'Надёжные результаты поиска не получены.'
+        ? 'РќР°РґС‘Р¶РЅС‹Рµ СЂРµР·СѓР»СЊС‚Р°С‚С‹ РїРѕРёСЃРєР° РЅРµ РїРѕР»СѓС‡РµРЅС‹.'
         : sources
               .map(
                 (s) =>
-                    '- ${s['title']}\n  URL: ${s['url']}\n  Фрагмент: ${s['snippet']}',
+                    '- ${s['title']}\n  URL: ${s['url']}\n  Р¤СЂР°РіРјРµРЅС‚: ${s['snippet']}',
               )
               .join('\n');
 
     final prompt =
         '''
-Создай полноценный, конкретный и проверяемый игровой билд для игры "$gameTitle".
-Жанр из библиотеки: ${genre.isEmpty ? 'не указан' : genre}.
-Тип билда: ${schema.name}.
-Поля результата: ${schema.fields.map((f) => '${f.key} (${f.label})').join('; ')}.
-Пожелания игрока: ${preferences.trim().isEmpty ? 'не заданы' : preferences.trim()}.
-Уже введённые данные: ${jsonEncode(currentValues)}.
+РЎРѕР·РґР°Р№ РїРѕР»РЅРѕС†РµРЅРЅС‹Р№, РєРѕРЅРєСЂРµС‚РЅС‹Р№ Рё РїСЂРѕРІРµСЂСЏРµРјС‹Р№ РёРіСЂРѕРІРѕР№ Р±РёР»Рґ РґР»СЏ РёРіСЂС‹ "$gameTitle".
+Р–Р°РЅСЂ РёР· Р±РёР±Р»РёРѕС‚РµРєРё: ${genre.isEmpty ? 'РЅРµ СѓРєР°Р·Р°РЅ' : genre}.
+РўРёРї Р±РёР»РґР°: ${schema.name}.
+РџРѕР»СЏ СЂРµР·СѓР»СЊС‚Р°С‚Р°: ${schema.fields.map((f) => '${f.key} (${f.label})').join('; ')}.
+РџРѕР¶РµР»Р°РЅРёСЏ РёРіСЂРѕРєР°: ${preferences.trim().isEmpty ? 'РЅРµ Р·Р°РґР°РЅС‹' : preferences.trim()}.
+РЈР¶Рµ РІРІРµРґС‘РЅРЅС‹Рµ РґР°РЅРЅС‹Рµ: ${jsonEncode(currentValues)}.
 
-РЕЗУЛЬТАТЫ ПОИСКА ПО ИГРЕ:
+Р Р•Р—РЈР›Р¬РўРђРўР« РџРћРРЎРљРђ РџРћ РР“Р Р•:
 $sourceContext
 $searchNotice
 
-ОБЯЗАТЕЛЬНО:
-- Используй найденные источники как отправную точку, но не считай сниппеты полным подтверждением факта.
-- Не подменяй игру жанровым шаблоном. Учитывай конкретные патчи, версии, правила и ограничения игры.
-- Заполни каждое поле схемы конкретными рекомендациями. Не оставляй поля пустыми без причины.
-- Прокачку распиши по уровням или понятным этапам с конкретными значениями характеристик, навыками, перками, предметами и порядком их получения.
-- Для statList верни JSON-массив строкой: [{"name":"название стата","value":"значение"}].
-- Не выдумывай названия предметов, навыков, требования, цифры и уровни. Если факт не удалось подтвердить, явно пометь его как требующий проверки.
-- В поле notes перечисли только реально полученные результаты поиска: название и URL. Если поиск не сработал, прямо укажи, что источники автоматически не проверены.
-- Учитывай введённые пользователем пожелания, но исправляй несовместимые с механиками игры запросы и объясняй почему.
-- Язык ответа: русский.
-Верни только JSON-объект с ключом "fields", внутри которого есть все ключи схемы и строковые значения.
+РћР‘РЇР—РђРўР•Р›Р¬РќРћ:
+- РСЃРїРѕР»СЊР·СѓР№ РЅР°Р№РґРµРЅРЅС‹Рµ РёСЃС‚РѕС‡РЅРёРєРё РєР°Рє РѕС‚РїСЂР°РІРЅСѓСЋ С‚РѕС‡РєСѓ, РЅРѕ РЅРµ СЃС‡РёС‚Р°Р№ СЃРЅРёРїРїРµС‚С‹ РїРѕР»РЅС‹Рј РїРѕРґС‚РІРµСЂР¶РґРµРЅРёРµРј С„Р°РєС‚Р°.
+- РќРµ РїРѕРґРјРµРЅСЏР№ РёРіСЂСѓ Р¶Р°РЅСЂРѕРІС‹Рј С€Р°Р±Р»РѕРЅРѕРј. РЈС‡РёС‚С‹РІР°Р№ РєРѕРЅРєСЂРµС‚РЅС‹Рµ РїР°С‚С‡Рё, РІРµСЂСЃРёРё, РїСЂР°РІРёР»Р° Рё РѕРіСЂР°РЅРёС‡РµРЅРёСЏ РёРіСЂС‹.
+- Р—Р°РїРѕР»РЅРё РєР°Р¶РґРѕРµ РїРѕР»Рµ СЃС…РµРјС‹ РєРѕРЅРєСЂРµС‚РЅС‹РјРё СЂРµРєРѕРјРµРЅРґР°С†РёСЏРјРё. РќРµ РѕСЃС‚Р°РІР»СЏР№ РїРѕР»СЏ РїСѓСЃС‚С‹РјРё Р±РµР· РїСЂРёС‡РёРЅС‹.
+- РџСЂРѕРєР°С‡РєСѓ СЂР°СЃРїРёС€Рё РїРѕ СѓСЂРѕРІРЅСЏРј РёР»Рё РїРѕРЅСЏС‚РЅС‹Рј СЌС‚Р°РїР°Рј СЃ РєРѕРЅРєСЂРµС‚РЅС‹РјРё Р·РЅР°С‡РµРЅРёСЏРјРё С…Р°СЂР°РєС‚РµСЂРёСЃС‚РёРє, РЅР°РІС‹РєР°РјРё, РїРµСЂРєР°РјРё, РїСЂРµРґРјРµС‚Р°РјРё Рё РїРѕСЂСЏРґРєРѕРј РёС… РїРѕР»СѓС‡РµРЅРёСЏ.
+- Р”Р»СЏ statList РІРµСЂРЅРё JSON-РјР°СЃСЃРёРІ СЃС‚СЂРѕРєРѕР№: [{"name":"РЅР°Р·РІР°РЅРёРµ СЃС‚Р°С‚Р°","value":"Р·РЅР°С‡РµРЅРёРµ"}].
+- РќРµ РІС‹РґСѓРјС‹РІР°Р№ РЅР°Р·РІР°РЅРёСЏ РїСЂРµРґРјРµС‚РѕРІ, РЅР°РІС‹РєРѕРІ, С‚СЂРµР±РѕРІР°РЅРёСЏ, С†РёС„СЂС‹ Рё СѓСЂРѕРІРЅРё. Р•СЃР»Рё С„Р°РєС‚ РЅРµ СѓРґР°Р»РѕСЃСЊ РїРѕРґС‚РІРµСЂРґРёС‚СЊ, СЏРІРЅРѕ РїРѕРјРµС‚СЊ РµРіРѕ РєР°Рє С‚СЂРµР±СѓСЋС‰РёР№ РїСЂРѕРІРµСЂРєРё.
+- Р’ РїРѕР»Рµ notes РїРµСЂРµС‡РёСЃР»Рё С‚РѕР»СЊРєРѕ СЂРµР°Р»СЊРЅРѕ РїРѕР»СѓС‡РµРЅРЅС‹Рµ СЂРµР·СѓР»СЊС‚Р°С‚С‹ РїРѕРёСЃРєР°: РЅР°Р·РІР°РЅРёРµ Рё URL. Р•СЃР»Рё РїРѕРёСЃРє РЅРµ СЃСЂР°Р±РѕС‚Р°Р», РїСЂСЏРјРѕ СѓРєР°Р¶Рё, С‡С‚Рѕ РёСЃС‚РѕС‡РЅРёРєРё Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё РЅРµ РїСЂРѕРІРµСЂРµРЅС‹.
+- РЈС‡РёС‚С‹РІР°Р№ РІРІРµРґС‘РЅРЅС‹Рµ РїРѕР»СЊР·РѕРІР°С‚РµР»РµРј РїРѕР¶РµР»Р°РЅРёСЏ, РЅРѕ РёСЃРїСЂР°РІР»СЏР№ РЅРµСЃРѕРІРјРµСЃС‚РёРјС‹Рµ СЃ РјРµС…Р°РЅРёРєР°РјРё РёРіСЂС‹ Р·Р°РїСЂРѕСЃС‹ Рё РѕР±СЉСЏСЃРЅСЏР№ РїРѕС‡РµРјСѓ.
+- РЇР·С‹Рє РѕС‚РІРµС‚Р°: СЂСѓСЃСЃРєРёР№.
+Р’РµСЂРЅРё С‚РѕР»СЊРєРѕ JSON-РѕР±СЉРµРєС‚ СЃ РєР»СЋС‡РѕРј "fields", РІРЅСѓС‚СЂРё РєРѕС‚РѕСЂРѕРіРѕ РµСЃС‚СЊ РІСЃРµ РєР»СЋС‡Рё СЃС…РµРјС‹ Рё СЃС‚СЂРѕРєРѕРІС‹Рµ Р·РЅР°С‡РµРЅРёСЏ.
 ''';
 
-    final body = {
-      'model': model,
-      'messages': [
-        {
-          'role': 'system',
-          'content': 'Ты опытный автор игровых билдов. Отвечай предметно, не выдумывай игровые механики и строго соблюдай формат JSON.',
-        },
-        {'role': 'user', 'content': prompt},
-      ],
-      'response_format': {
-        'type': 'json_schema',
-        'json_schema': {
-          'name': 'lunora_game_build',
-          'strict': true,
-          'schema': {
-            'type': 'object',
-            'properties': {
-              'fields': {
-                'type': 'object',
-                'properties': properties,
-                'required': schema.fields.map((f) => f.key).toList(),
-                'additionalProperties': false,
-              },
-            },
-            'required': ['fields'],
-            'additionalProperties': false,
-          },
-        },
-      },
-    };
-
+    final uri = Uri.parse(_endpoint);
     final response = await http
         .post(
-          Uri.parse(_endpoint),
+          uri,
           headers: {
-            'Authorization': 'Bearer ${apiKey.trim()}',
             'Content-Type': 'application/json',
-            'HTTP-Referer': 'https://lunora.app',
-            'X-Title': 'Lunora Realms',
+            'x-goog-api-key': apiKey.trim(),
           },
-          body: jsonEncode(body),
+          body: jsonEncode({
+            'systemInstruction': {
+              'parts': [
+                {
+                  'text': 'РўС‹ РѕРїС‹С‚РЅС‹Р№ Р°РІС‚РѕСЂ РёРіСЂРѕРІС‹С… Р±РёР»РґРѕРІ. РћС‚РІРµС‡Р°Р№ РїСЂРµРґРјРµС‚РЅРѕ, РЅРµ РІС‹РґСѓРјС‹РІР°Р№ РёРіСЂРѕРІС‹Рµ РјРµС…Р°РЅРёРєРё Рё СЃС‚СЂРѕРіРѕ СЃРѕР±Р»СЋРґР°Р№ С„РѕСЂРјР°С‚ JSON.',
+                },
+              ],
+            },
+            'contents': [
+              {
+                'role': 'user',
+                'parts': [
+                  {'text': prompt},
+                ],
+              },
+            ],
+            'generationConfig': {
+              'temperature': 0.35,
+              'maxOutputTokens': 8192,
+              'responseMimeType': 'application/json',
+              'responseSchema': _geminiSchema(schema),
+            },
+          }),
         )
         .timeout(const Duration(minutes: 3));
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      String message = 'Ошибка OpenRouter (${response.statusCode})';
+      String message = 'РћС€РёР±РєР° Gemini API (${response.statusCode})';
       try {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
-        message =
-            data['error']?['message']?.toString() ??
-            data['message']?.toString() ??
-            message;
+        message = data['error']?['message']?.toString() ?? message;
       } catch (_) {}
       throw Exception(message);
     }
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
-    final choices = data['choices'] as List? ?? const [];
-    if (choices.isEmpty || choices.first is! Map) {
-      throw Exception('OpenRouter не вернул ответ модели. Попробуй ещё раз.');
+    final candidates = data['candidates'] as List? ?? const [];
+    if (candidates.isEmpty || candidates.first is! Map) {
+      final feedback = data['promptFeedback'];
+      throw Exception(
+        feedback?['blockReason']?.toString() ?? 'Gemini РЅРµ РІРµСЂРЅСѓР» РѕС‚РІРµС‚. РџРѕРїСЂРѕР±СѓР№ РµС‰С‘ СЂР°Р·.',
+      );
     }
-    final message = (choices.first as Map)['message'];
-    final outputText = message is Map ? message['content']?.toString() : null;
-    if (outputText == null || outputText.trim().isEmpty) {
-      throw Exception('ИИ не вернул содержимое билда. Попробуй ещё раз.');
-    }
+    final content = (candidates.first as Map)['content'];
+    final parts = content is Map
+        ? content['parts'] as List? ?? const []
+        : const [];
+    final outputText = parts
+        .whereType<Map>()
+        .map((part) => part['text']?.toString() ?? '')
+        .join()
+        .trim();
+    if (outputText.isEmpty)
+      throw Exception(
+        'Gemini РІРµСЂРЅСѓР» РїСѓСЃС‚РѕР№ РѕС‚РІРµС‚. РџРѕРїСЂРѕР±СѓР№ РµС‰С‘ СЂР°Р·.',
+      );
 
     final decoded = jsonDecode(outputText) as Map<String, dynamic>;
     final rawFields = decoded['fields'];
     if (rawFields is! Map)
-      throw Exception('ИИ вернул ответ в неожиданном формате.');
+      throw Exception(
+        'РР РІРµСЂРЅСѓР» РѕС‚РІРµС‚ РІ РЅРµРѕР¶РёРґР°РЅРЅРѕРј С„РѕСЂРјР°С‚Рµ.',
+      );
     final result = <String, dynamic>{};
     for (final field in schema.fields) {
       final value = rawFields[field.key];

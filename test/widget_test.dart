@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lunora_realms/main.dart';
+import 'package:lunora_realms/integrations/steam_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -39,5 +40,28 @@ void main() {
         expect(asset, contains('<svg'), reason: '${theme.name}: $glyph');
       }
     }
+  });
+
+  test('Steam game payload keeps AppID and playtime metadata', () {
+    final game = SteamGame.fromJson({
+      'appId': 570,
+      'name': 'Dota 2',
+      'playtimeMinutes': 1250,
+      'playtimeTwoWeeksMinutes': 180,
+      'headerUrl': 'https://example.test/header.jpg',
+    });
+    expect(game.appId, 570);
+    expect(game.playtimeMinutes, 1250);
+    expect(game.playtimeTwoWeeksMinutes, 180);
+    expect(game.name, 'Dota 2');
+  });
+
+  test('Steam profile payload reads the linked account', () {
+    final profile = SteamProfile.fromJson({
+      'steamId': '76561198000000000',
+      'personaName': 'Lunora Player',
+    });
+    expect(profile.steamId, '76561198000000000');
+    expect(profile.personaName, 'Lunora Player');
   });
 }

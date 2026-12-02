@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'integrations/steam_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -70,10 +71,23 @@ class ThemeIcon extends StatelessWidget {
 class Game {
   final int? id;
   final String title, platform, status, genre;
-  Game({this.id,required this.title,required this.platform,required this.status,required this.genre});
-  Map<String,Object?> toMap()=>{'title':title,'platform':platform,'status':status,'genre':genre};
-  factory Game.fromMap(Map<String,Object?> m)=>Game(id:m['id'] as int,title:m['title'] as String,platform:m['platform'] as String,status:m['status'] as String,genre:m['genre'] as String);
+  final int? steamAppId, playtimeMinutes;
+  final String? iconUrl, headerUrl;
+  Game({this.id,required this.title,required this.platform,required this.status,required this.genre,
+    this.steamAppId,this.playtimeMinutes,this.iconUrl,this.headerUrl});
+  Map<String,Object?> toMap()=>{
+    'title':title,'platform':platform,'status':status,'genre':genre,
+    'steam_app_id':steamAppId,'playtime_minutes':playtimeMinutes,
+    'icon_url':iconUrl,'header_url':headerUrl,
+  };
+  factory Game.fromMap(Map<String,Object?> m)=>Game(
+    id:m['id'] as int,title:m['title'] as String,platform:m['platform'] as String,
+    status:m['status'] as String,genre:m['genre'] as String,
+    steamAppId:m['steam_app_id'] as int?,playtimeMinutes:m['playtime_minutes'] as int?,
+    iconUrl:m['icon_url'] as String?,headerUrl:m['header_url'] as String?,
+  );
 }
+
 class GameBuild {
   final int? id;
   final int gameId;
@@ -105,16 +119,24 @@ class GameStore {
     await Directory(dir.path).create(recursive:true);
     db=await openDatabase(
       p.join(dir.path,'lunora_realms.db'),
-      version: 2,
+      version: 3,
       onCreate: (d,v) async {
-        await d.execute('CREATE TABLE games(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,platform TEXT NOT NULL,status TEXT NOT NULL,genre TEXT NOT NULL)');
+        await d.execute('CREATE TABLE games(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,platform TEXT NOT NULL,status TEXT NOT NULL,genre TEXT NOT NULL,steam_app_id INTEGER,playtime_minutes INTEGER,icon_url TEXT,header_url TEXT)');
         await d.execute('CREATE TABLE builds(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,title TEXT NOT NULL,schema_id TEXT NOT NULL,data TEXT NOT NULL,updated_at TEXT NOT NULL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)');
         await d.execute('CREATE INDEX idx_builds_game_id ON builds(game_id)');
+        await d.execute('CREATE UNIQUE INDEX idx_games_steam_app_id ON games(steam_app_id) WHERE steam_app_id IS NOT NULL');
       },
       onUpgrade: (d, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await d.execute('CREATE TABLE builds(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,title TEXT NOT NULL,schema_id TEXT NOT NULL,data TEXT NOT NULL,updated_at TEXT NOT NULL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)');
           await d.execute('CREATE INDEX idx_builds_game_id ON builds(game_id)');
+        }
+        if (oldVersion < 3) {
+          await d.execute('ALTER TABLE games ADD COLUMN steam_app_id INTEGER');
+          await d.execute('ALTER TABLE games ADD COLUMN playtime_minutes INTEGER');
+          await d.execute('ALTER TABLE games ADD COLUMN icon_url TEXT');
+          await d.execute('ALTER TABLE games ADD COLUMN header_url TEXT');
+          await d.execute('CREATE UNIQUE INDEX idx_games_steam_app_id ON games(steam_app_id) WHERE steam_app_id IS NOT NULL');
         }
       },
     );
@@ -130,6 +152,32 @@ class GameStore {
   }
 
   Future<void> add(Game g) async { await db!.insert('games',g.toMap()); }
+
+
+  Future<int> importSteamGames(List<SteamGame> imported) async {
+    return db!.transaction((txn) async {
+      var added = 0;
+      for (final item in imported) {
+        final existing = await txn.query('games', where: 'steam_app_id = ?',
+          whereArgs: [item.appId], limit: 1);
+        if (existing.isEmpty) {
+          await txn.insert('games', {
+            'title': item.name, 'platform': 'Steam', 'status': '\u041d\u0435 \u043d\u0430\u0447\u0430\u0442\u043e',
+            'genre': '', 'steam_app_id': item.appId,
+            'playtime_minutes': item.playtimeMinutes,
+            'icon_url': item.iconUrl, 'header_url': item.headerUrl,
+          });
+          added++;
+        } else {
+          await txn.update('games', {
+            'playtime_minutes': item.playtimeMinutes,
+            'icon_url': item.iconUrl, 'header_url': item.headerUrl,
+          }, where: 'steam_app_id = ?', whereArgs: [item.appId]);
+        }
+      }
+      return added;
+    });
+  }
 
   Future<List<GameBuild>> builds({int? gameId}) async {
     final rows = await db!.query('builds',
@@ -199,6 +247,10 @@ class Shell extends StatefulWidget {
 }
 class _ShellState extends State<Shell>{
   int page=0,refresh=0;
+  SteamProfile? _steamProfile;
+  bool _steamBusy=false;
+  String? _steamError;
+  int? _steamImported;
   final nav=<({String icon,String title})>[
     (icon:'home',title:'Обзор'),
     (icon:'games',title:'Библиотека'),
@@ -209,6 +261,44 @@ class _ShellState extends State<Shell>{
     (icon:'study',title:'Статистика'),
     (icon:'settings',title:'Настройки'),
   ];
+  @override void initState() {
+    super.initState();
+    _restoreSteam();
+  }
+
+  Future<void> _restoreSteam() async {
+    try {
+      final profile = await SteamService.instance.profile();
+      if (mounted && profile != null) setState(() => _steamProfile = profile);
+    } catch (_) {
+      // Keep the account linked; the backend may simply be offline.
+    }
+  }
+
+  Future<void> _connectSteam(RealmTheme t) async {
+    setState(() { _steamBusy = true; _steamError = null; });
+    try {
+      final profile = await SteamService.instance.connect();
+      if (mounted) setState(() => _steamProfile = profile);
+    } catch (error) {
+      if (mounted) setState(() => _steamError = error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _steamBusy = false);
+    }
+  }
+
+  Future<void> _importSteam(RealmTheme t) async {
+    setState(() { _steamBusy = true; _steamError = null; });
+    try {
+      final imported = await SteamService.instance.games();
+      final added = await GameStore.instance.importSteamGames(imported);
+      if (mounted) setState(() { refresh++; _steamImported = added; });
+    } catch (error) {
+      if (mounted) setState(() => _steamError = error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _steamBusy = false);
+    }
+  }
   @override Widget build(BuildContext context){
     final t=widget.theme;
     return Scaffold(body:LayoutBuilder(builder:(context,c){
@@ -279,21 +369,38 @@ class _ShellState extends State<Shell>{
         const SizedBox(height:8),Row(children:[Expanded(child:Text(showAll?'Моя библиотека':'Добро пожаловать в Realms',style:TextStyle(color:t.text,fontSize:compact?24:31))),if(showAll)FilledButton.icon(onPressed:()=>_addGame(t),icon:ThemeIcon(theme:t,name:'add',size:17),label:const Text('Добавить'))]),
         const SizedBox(height:8),Text('Игровая библиотека, персонажи и истории прохождения.',style:TextStyle(color:t.muted,fontSize:12)),
         const SizedBox(height:22),_steamCard(t),if(!showAll)const SizedBox(height:20),
-        if(!showAll)Wrap(spacing:12,runSpacing:12,children:[_stat(t,'ИГРЫ',games.length.toString(),'games'),_stat(t,'БИЛДЫ','0','tasks'),_stat(t,'ИГРОВЫЕ ЧАСЫ','Steam','calendar')]),
+        if(!showAll)Wrap(spacing:12,runSpacing:12,children:[_stat(t,'ИГРЫ',games.length.toString(),'games'),_stat(t,'БИЛДЫ','0','tasks'),_stat(t,'ИГРОВЫЕ ЧАСЫ',(games.fold<int>(0,(sum,g)=>sum+(g.playtimeMinutes??0)) ~/ 60).toString(),'calendar')]),
         const SizedBox(height:26),if(!showAll)Text('Твоя библиотека',style:TextStyle(color:t.text,fontSize:20)),
         if(!showAll)const SizedBox(height:12),
         if(games.isEmpty)_empty(t)else _gameGrid(t,showAll?games:games.take(4).toList(),compact),
       ]));
     });
   Widget _steamCard(RealmTheme t)=>_card(t,Row(children:[
-    ThemeIcon(theme:t,name:'games',size:25),const SizedBox(width:12),
+    ThemeIcon(theme:t,name:'games',size:27),const SizedBox(width:12),
     Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Text('Steam',style:TextStyle(color:t.text,fontWeight:FontWeight.w600)),
-      const SizedBox(height:3),Text('Подключение и импорт библиотеки будут добавлены следующим этапом.',style:TextStyle(color:t.muted,fontSize:11))
-    ])),OutlinedButton(onPressed:()=>_showInfo(t),child:Text('Подробнее',style:TextStyle(color:t.accent,fontSize:11)))
-  ]));
-  void _showInfo(RealmTheme t)=>showDialog(context:context,builder:(_)=>AlertDialog(backgroundColor:t.surface,title:const Text('Интеграция Steam'),content:const Text('Подключение будет реализовано через Steam OpenID и Steam Web API. Для импорта личной библиотеки потребуется публичный доступ к сведениям об играх.'),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Понятно'))]));
-  Widget _stat(RealmTheme t,String label,String value,String icon)=>Container(width:170,padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:t.surface,borderRadius:BorderRadius.circular(15),border:Border.all(color:t.accent.withValues(alpha: .17))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[ThemeIcon(theme:t,name:icon,size:24),const SizedBox(height:12),Text(value,style:TextStyle(color:t.text,fontSize:22)),Text(label,style:TextStyle(color:t.muted,fontSize:9,letterSpacing:1))]));
+      const SizedBox(height:3),
+      Text(_steamProfile == null
+        ? 'РџРѕРґРєР»СЋС‡Рё Р°РєРєР°СѓРЅС‚, С‡С‚РѕР±С‹ РёРјРїРѕСЂС‚РёСЂРѕРІР°С‚СЊ Р±РёР±Р»РёРѕС‚РµРєСѓ Рё РёРіСЂРѕРІРѕРµ РІСЂРµРјСЏ.'
+        : 'РџРѕРґРєР»СЋС‡С‘РЅ Р°РєРєР°СѓРЅС‚ ${_steamProfile!.personaName}',
+        style:TextStyle(color:t.muted,fontSize:11)),
+      if (_steamError != null) Padding(padding:const EdgeInsets.only(top:5),
+        child:Text(_steamError!,style:TextStyle(color:t.dark?const Color(0xFFFFB4AB):const Color(0xFFB3261E),fontSize:11))),
+      if (_steamImported != null) Padding(padding:const EdgeInsets.only(top:4),
+        child:Text('РќРѕРІС‹С… РёРіСЂ РґРѕР±Р°РІР»РµРЅРѕ: $_steamImported',style:TextStyle(color:t.accent,fontSize:11))),
+    ])),
+    if (_steamBusy) const SizedBox(width:22,height:22,child:CircularProgressIndicator(strokeWidth:2))
+    else if (_steamProfile == null)
+      OutlinedButton(onPressed:()=>_connectSteam(t),child:Text('РџРѕРґРєР»СЋС‡РёС‚СЊ',style:TextStyle(color:t.accent,fontSize:11)))
+    else
+      Wrap(spacing:6,children:[
+        OutlinedButton(onPressed:()=>_importSteam(t),child:Text('РРјРїРѕСЂС‚РёСЂРѕРІР°С‚СЊ',style:TextStyle(color:t.accent,fontSize:11))),
+        IconButton(tooltip:'РћС‚РєР»СЋС‡РёС‚СЊ Steam',onPressed:() async {
+          await SteamService.instance.disconnect();
+          if(mounted) setState((){_steamProfile=null;_steamImported=null;_steamError=null;});
+        },icon:ThemeIcon(theme:t,name:'close',size:18)),
+      ]),
+  ]));  Widget _stat(RealmTheme t,String label,String value,String icon)=>Container(width:170,padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:t.surface,borderRadius:BorderRadius.circular(15),border:Border.all(color:t.accent.withValues(alpha: .17))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[ThemeIcon(theme:t,name:icon,size:24),const SizedBox(height:12),Text(value,style:TextStyle(color:t.text,fontSize:22)),Text(label,style:TextStyle(color:t.muted,fontSize:9,letterSpacing:1))]));
   Widget _empty(RealmTheme t)=>_card(t,Padding(padding:const EdgeInsets.symmetric(vertical:28),child:Center(child:Column(children:[ThemeIcon(theme:t,name:'wishes',size:38),const SizedBox(height:12),Text('Твоя коллекция пока пуста',style:TextStyle(color:t.text,fontSize:17)),const SizedBox(height:6),Text('Добавь игру вручную или подключи Steam.',style:TextStyle(color:t.muted,fontSize:12)),const SizedBox(height:15),FilledButton.icon(onPressed:()=>_addGame(t),icon:ThemeIcon(theme:t,name:'add',size:24),label:const Text('Добавить игру'))]))));
   Widget _gameGrid(RealmTheme t, List<Game> games, bool compact) {
     return Wrap(
@@ -318,13 +425,18 @@ class _ShellState extends State<Shell>{
                 height: 78,
                 width: double.infinity,
                 decoration: BoxDecoration(color: t.panel, borderRadius: BorderRadius.circular(10)),
-                child: ThemeIcon(theme:t,name:'games',size:31),
+                child: g.headerUrl == null
+                  ? ThemeIcon(theme:t,name:'games',size:31)
+                  : ClipRRect(borderRadius:BorderRadius.circular(9),
+                      child: Image.network(g.headerUrl!,fit:BoxFit.cover,
+                        errorBuilder:(_, _, _) => ThemeIcon(theme:t,name:'games',size:31))),
               ),
               const SizedBox(height: 10),
               Text(g.title, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: t.text, fontWeight: FontWeight.w600)),
               const SizedBox(height: 4),
               Text(g.platform, style: TextStyle(color: t.muted, fontSize: 10)),
+              if (g.playtimeMinutes != null) Text('Playtime: ${g.playtimeMinutes} min', style: TextStyle(color: t.muted, fontSize: 10)),
               const SizedBox(height: 8),
               Text(g.status, style: TextStyle(color: t.accent, fontSize: 10)),
             ],

@@ -1,0 +1,119 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+class SteamProfile {
+  final String steamId;
+  final String personaName;
+  final String? avatar;
+  final String? profileUrl;
+  const SteamProfile({required this.steamId, required this.personaName, this.avatar, this.profileUrl});
+  factory SteamProfile.fromJson(Map<String, dynamic> json) => SteamProfile(
+    steamId: json['steamId'] as String,
+    personaName: json['personaName'] as String? ?? 'Steam user',
+    avatar: json['avatar'] as String?,
+    profileUrl: json['profileUrl'] as String?,
+  );
+}
+
+class SteamGame {
+  final int appId;
+  final String name;
+  final int playtimeMinutes;
+  final int playtimeTwoWeeksMinutes;
+  final String? iconUrl;
+  final String? headerUrl;
+  const SteamGame({
+    required this.appId, required this.name, required this.playtimeMinutes,
+    required this.playtimeTwoWeeksMinutes, this.iconUrl, this.headerUrl,
+  });
+  factory SteamGame.fromJson(Map<String, dynamic> json) => SteamGame(
+    appId: (json['appId'] as num).toInt(),
+    name: json['name'] as String? ?? 'Unknown Steam game',
+    playtimeMinutes: (json['playtimeMinutes'] as num?)?.toInt() ?? 0,
+    playtimeTwoWeeksMinutes: (json['playtimeTwoWeeksMinutes'] as num?)?.toInt() ?? 0,
+    iconUrl: json['iconUrl'] as String?,
+    headerUrl: json['headerUrl'] as String?,
+  );
+}
+
+class SteamService {
+  SteamService._();
+  static final instance = SteamService._();
+  static const _storage = FlutterSecureStorage();
+  static const _tokenKey = 'steam_session_token';
+  static const _steamIdKey = 'steam_session_id';
+  static const _backendKey = 'steam_backend_url';
+  static const defaultBackendUrl = 'http://127.0.0.1:8787';
+
+  Future<String> backendUrl() async {
+    final prefs = await SharedPreferences.getInstance();
+    return (prefs.getString(_backendKey) ?? defaultBackendUrl).replaceAll(RegExp(r'/+$'), '');
+  }
+
+  Future<void> setBackendUrl(String value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_backendKey, value.trim().replaceAll(RegExp(r'/+$'), ''));
+  }
+
+  Future<String?> _token() => _storage.read(key: _tokenKey);
+  Future<void> disconnect() async { await _storage.delete(key: _tokenKey); await _storage.delete(key: _steamIdKey); }
+
+  Future<Map<String, dynamic>> _get(String path, {String? token}) async {
+    final base = await backendUrl();
+    final headers = <String, String>{'accept': 'application/json'};
+    final auth = token ?? await _token();
+    if (auth != null && auth.isNotEmpty) headers['authorization'] = 'Bearer $auth';
+    final response = await http.get(Uri.parse('$base$path'), headers: headers)
+        .timeout(const Duration(seconds: 20));
+    final data = response.body.isEmpty ? <String, dynamic>{} :
+        jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(data['error'] ?? 'Backend error: HTTP ${response.statusCode}');
+    }
+    return data;
+  }
+
+  Future<SteamProfile?> profile() async {
+    final token = await _token();
+    if (token == null) return null;
+    final steamId = await _storage.read(key: _steamIdKey) ?? '';
+    try {
+      return SteamProfile.fromJson(await _get('/api/steam/me', token: token));
+    } catch (_) {
+      if (steamId.isEmpty) rethrow;
+      return SteamProfile(steamId: steamId, personaName: 'Steam user');
+    }
+  }
+
+  Future<SteamProfile> connect() async {
+    final start = await _get('/auth/steam/start', token: '');
+    final state = start['state'] as String;
+    final authUrl = Uri.parse(start['authUrl'] as String);
+    final launched = await launchUrl(authUrl, mode: LaunchMode.externalApplication);
+    if (!launched) throw Exception('Не удалось открыть страницу авторизации Steam.');
+
+    final deadline = DateTime.now().add(const Duration(minutes: 10));
+    while (DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(seconds: 2));
+      final status = await _get('/auth/steam/status?state=${Uri.encodeQueryComponent(state)}', token: '');
+      if (status['status'] == 'complete') {
+        await _storage.write(key: _tokenKey, value: status['token'] as String);
+        await _storage.write(key: _steamIdKey, value: status['steamId'] as String);
+        final result = await profile();
+        if (result == null) throw Exception('Steam подключён, но профиль не загрузился.');
+        return result;
+      }
+    }
+    throw Exception('Время ожидания авторизации истекло. Попробуй подключить Steam ещё раз.');
+  }
+
+  Future<List<SteamGame>> games() async {
+    final data = await _get('/api/steam/games');
+    return (data['games'] as List<dynamic>? ?? [])
+        .map((item) => SteamGame.fromJson(item as Map<String, dynamic>)).toList();
+  }
+}

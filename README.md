@@ -1,27 +1,31 @@
 # Lunora Realms
 
-A cross-platform PC game library and build tracker for the Lunora ecosystem.
+A cross-platform game library and build tracker for the Lunora ecosystem.
 
 ## Current prototype
 
 - Flutter application targeting Windows and Android.
-- Six Lunora themes: Botanical, Lavender, Midnight, Moonlight, Rose Garden, Vintage Library.
-- Theme-specific SVG decorations on the app background.
-- All in-app interface icons use the matching theme icon family
-- Each theme has its own pair of background ornaments and matching brand mark; dark themes use contrast-adjusted interface glyphs for legibility. (45 glyphs in five sizes across all six themes), including navigation, actions, library, builds and settings.
-- Six matching theme icon variants; Windows title-bar and taskbar icons follow the selected theme at runtime. The executable and shortcut retain the Moonlight default icon.
-- Theme preference persisted locally.
-- Local SQLite game library.
-- Manual game creation with platform, genre and play status.
-- Game detail pages with per-game build collections.
-- Universal, schema-driven build editor (role, progression, attributes, loadout, abilities, strategy and notes).
-- SQLite schema migration from version 1 to version 2 for build storage.
-- Responsive desktop/mobile navigation.
+- Six Lunora themes with individual palettes, decorative ornaments and matching interface icon families.
+- Theme-aware Windows window/taskbar icon.
+- Local SQLite game library and manual game creation.
+- Game detail pages and universal schema-driven build editor.
+- Steam backend foundation: Steam OpenID login, secure session storage, owned-game import, playtime and cover metadata.
+- Steam imports are idempotent by AppID and preserve user-managed game status, genre and builds.
+
+## Steam setup (Windows development)
+
+1. Create a Steam Web API key at https://steamcommunity.com/dev/apikey.
+2. Open PowerShell in the backend folder and run `./setup.ps1`. Enter the key locally; it is written to the ignored backend/.env file and is never embedded in the app.
+3. Start the local service with `node server.mjs`.
+4. Check http://127.0.0.1:8787/health. The response should show `steamKeyConfigured: true`.
+5. Launch Lunora Realms and use the Steam card to connect, then import the library.
+
+The local backend binds to 127.0.0.1 and is intended for Windows development only. Android or remote use requires a deployed HTTPS backend and a configured backend URL. Do not expose the development server directly to the internet.
 
 ## Next milestones
 
-1. Steam integration (OpenID sign-in, owned games import, playtime and achievements where the Steam API exposes them).
-2. Game metadata providers and cover artwork.
+1. Steam achievements UI and richer profile details.
+2. Store metadata provider and improved game artwork.
 3. Game-specific build schemas on top of the universal BuildEngine.
 4. Character profiles and progression planner.
 5. Play journal, achievements and statistics.
@@ -31,15 +35,14 @@ A cross-platform PC game library and build tracker for the Lunora ecosystem.
 
 - Flutter / Dart
 - SQLite (sqflite on Android, sqflite_common_ffi on desktop)
-- SharedPreferences for local preferences
-- SVG theme assets
+- SharedPreferences for theme and backend preferences
+- Platform secure storage for Steam session tokens
+- Node.js local/deployable Steam backend
 
-## Run
+## Run the Flutter app
 
 Run `flutter pub get`, then `flutter run -d windows`.
 
 For Android, run `flutter run -d android`.
 
-## Notes
-
-Steam integration is not connected yet. The Steam API key and OpenID callback must be handled securely; secrets must not be embedded in the desktop or mobile client. The current prototype stores manually added games locally.
+See `backend/README.md` for backend details and deployment requirements.

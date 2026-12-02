@@ -14,20 +14,26 @@ Lunora Realms is a standalone Flutter application. It shares the Lunora visual l
 
 ## Game catalogue rules
 
-Steam is the primary metadata source for Steam-owned games. Manually added games are first-class records and may use a different PC store or a custom executable. A Steam import must match an existing record by Steam AppID before creating a new record, to avoid duplicates.
+Steam is the primary metadata source for Steam-owned games. Manually added games are first-class records and may use a different PC store or a custom executable. A Steam import matches existing records by Steam AppID before creating new records, avoiding duplicate imports.
 
-Provider metadata and user-owned data must remain separate. Refreshing Steam metadata must never overwrite user notes, builds, character records, play status or custom artwork.
+Steam refreshes update provider-owned fields (playtime and artwork) without overwriting user-owned status, genre, notes, builds or character records. Manually created records are not silently merged by title.
 
 ## Steam security
 
-Steam OpenID sign-in must be completed through a trusted callback flow. Steam Web API keys must not be embedded in the Flutter client. A small backend or secure proxy will own API credentials and validate identity. The client will receive only the minimum user-scoped data needed for library import.
+The Flutter client talks to the local/deployed Lunora Steam backend. The Steam Web API key is stored only in the backend .env file and is never bundled into the application.
+
+Steam OpenID uses https://steamcommunity.com/openid/. The backend validates the returned assertion directly with Steam before issuing an expiring app session token. Login state and OpenID nonces are short-lived and replay-protected. App tokens are stored using Windows secure storage.
+
+The development backend binds to 127.0.0.1:8787. A production/mobile deployment requires HTTPS, a public callback URL, persistent sessions and rate limiting.
 
 Private Steam game details may be unavailable depending on profile privacy settings. The UI must explain this rather than implying the account has no games.
 
 ## Themes and artwork
 
-The six Lunora theme asset collections are copied into assets/themes/. Each theme defines its own palette and decorative SVG assets. The application icon, Windows taskbar/window icon and Android launcher icon will be implemented as theme-aware platform assets in a dedicated follow-up milestone.
+The six Lunora theme asset collections are copied into assets/themes/. Each theme defines its own palette, decorative SVG assets and matching interface icon family.
 
 ## Persistence
 
-The current prototype stores manually added games in a local SQLite database under the application support directory. Theme selection is stored in SharedPreferences. Future schema changes must use explicit SQLite migrations and must preserve existing user data.
+The current prototype stores games and builds in a local SQLite database under the application support directory. Theme selection and backend URL are stored in SharedPreferences. Steam session tokens are stored using the platform secure-storage provider.
+
+Database version 3 adds Steam AppID, playtime and artwork metadata. Imports are idempotent by AppID and preserve user-owned game fields.

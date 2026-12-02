@@ -170,6 +170,19 @@ class RealmAchievement {
     rarity: (m['rarity'] as num?)?.toDouble());
 }
 
+class PlaySession {
+  final int? id;
+  final int gameId;
+  final int durationMinutes;
+  final DateTime playedAt;
+  final String note;
+  const PlaySession({this.id, required this.gameId, required this.durationMinutes, required this.playedAt, this.note = ''});
+  factory PlaySession.fromMap(Map<String, Object?> m) => PlaySession(
+    id: m['id'] as int?, gameId: m['game_id'] as int,
+    durationMinutes: m['duration_minutes'] as int,
+    playedAt: DateTime.parse(m['played_at'] as String), note: m['note'] as String? ?? '');
+}
+
 class GameStore {
   GameStore._();
   static final instance=GameStore._();
@@ -180,7 +193,7 @@ class GameStore {
     await Directory(dir.path).create(recursive:true);
     db=await openDatabase(
       p.join(dir.path,'lunora_realms.db'),
-      version: 7,
+      version: 8,
       onCreate: (d,v) async {
         await d.execute('CREATE TABLE games(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,platform TEXT NOT NULL,status TEXT NOT NULL,genre TEXT NOT NULL,steam_app_id INTEGER,playtime_minutes INTEGER,icon_url TEXT,header_url TEXT)');
         await d.execute('CREATE TABLE builds(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,title TEXT NOT NULL,schema_id TEXT NOT NULL,data TEXT NOT NULL,updated_at TEXT NOT NULL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)');
@@ -193,8 +206,14 @@ class GameStore {
         await d.execute("CREATE TABLE achievements(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,source TEXT NOT NULL,api_name TEXT,title TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',icon_url TEXT NOT NULL DEFAULT '',achieved INTEGER NOT NULL DEFAULT 0,unlock_time INTEGER NOT NULL DEFAULT 0,rarity REAL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)");
         await d.execute('CREATE UNIQUE INDEX idx_achievements_steam_api ON achievements(game_id,api_name) WHERE api_name IS NOT NULL AND api_name != \'\'');
         await d.execute('CREATE INDEX idx_achievements_game ON achievements(game_id,achieved)');
+        await d.execute("CREATE TABLE play_sessions(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,duration_minutes INTEGER NOT NULL,played_at TEXT NOT NULL,note TEXT NOT NULL DEFAULT '',FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)");
+        await d.execute('CREATE INDEX idx_play_sessions_date ON play_sessions(played_at DESC)');
       },
       onUpgrade: (d, oldVersion, newVersion) async {
+        if (oldVersion < 8) {
+          await d.execute("CREATE TABLE play_sessions(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,duration_minutes INTEGER NOT NULL,played_at TEXT NOT NULL,note TEXT NOT NULL DEFAULT '',FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)");
+          await d.execute('CREATE INDEX idx_play_sessions_date ON play_sessions(played_at DESC)');
+        }
         if (oldVersion < 7) {
         await d.execute("CREATE TABLE achievements(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,source TEXT NOT NULL,api_name TEXT,title TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',icon_url TEXT NOT NULL DEFAULT '',achieved INTEGER NOT NULL DEFAULT 0,unlock_time INTEGER NOT NULL DEFAULT 0,rarity REAL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)");
         await d.execute('CREATE UNIQUE INDEX idx_achievements_steam_api ON achievements(game_id,api_name) WHERE api_name IS NOT NULL AND api_name != \'\'');
@@ -288,6 +307,19 @@ class GameStore {
       return added;
     });
   }
+
+  Future<List<PlaySession>> playSessions() async =>
+      (await db!.query('play_sessions', orderBy: 'played_at DESC')).map(PlaySession.fromMap).toList();
+
+  Future<void> addPlaySession(PlaySession session) async {
+    await db!.insert('play_sessions', {
+      'game_id': session.gameId, 'duration_minutes': session.durationMinutes,
+      'played_at': session.playedAt.toIso8601String(), 'note': session.note,
+    });
+  }
+
+  Future<void> deletePlaySession(int id) async =>
+      db!.delete('play_sessions', where: 'id = ?', whereArgs: [id]);
 
   Future<List<GameBuild>> builds({int? gameId}) async {
     final rows = await db!.query('builds',
@@ -609,10 +641,139 @@ class _ShellState extends State<Shell>{
     if(page==3)return _charactersPage(t,compact);
     if(page==4)return _diaryPage(t,compact);
     if(page==5)return _achievementsPage(t,compact);
+    if(page==6)return _statisticsPage(t,compact);
     if(page==7)return _settings(t);
     final title=nav[page].title;
     final subtitle=switch(page){2=>'Сборки персонажей и планы прокачки.',3=>'Герои и их игровые истории.',4=>'Заметки и хроники прохождения.',5=>'Трофеи из твоих игр.',_=>'Игровое время и статистика.'};
     return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[ThemeIcon(theme:t,name:'wishes',size:40),const SizedBox(height:14),Text(title,style:TextStyle(color:t.text,fontSize:27)),const SizedBox(height:8),Text(subtitle,style:TextStyle(color:t.muted))]));
+  }
+
+  Widget _statisticsPage(RealmTheme t, bool compact) => FutureBuilder<List<Game>>(
+    future: GameStore.instance.games(),
+    builder: (context, gameSnapshot) {
+      if (gameSnapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+      final games = gameSnapshot.data ?? [];
+      return FutureBuilder<List<PlaySession>>(
+        future: GameStore.instance.playSessions(),
+        builder: (context, sessionSnapshot) {
+          if (sessionSnapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+          final sessions = sessionSnapshot.data ?? [];
+          final steamMinutes = games.fold<int>(0, (sum, game) => sum + (game.playtimeMinutes ?? 0));
+          final loggedMinutes = sessions.fold<int>(0, (sum, session) => sum + session.durationMinutes);
+          final completed = games.where((g) => g.status.toLowerCase().contains('заверш') || g.status.toLowerCase().contains('complete')).length;
+          final statusCounts = <String, int>{};
+          final genreCounts = <String, int>{};
+          for (final game in games) {
+            statusCounts[game.status.isEmpty ? 'Без статуса' : game.status] = (statusCounts[game.status.isEmpty ? 'Без статуса' : game.status] ?? 0) + 1;
+            final genre = game.genre.trim().isEmpty ? 'Без жанра' : game.genre.trim();
+            genreCounts[genre] = (genreCounts[genre] ?? 0) + 1;
+          }
+          final sortedGenres = genreCounts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+          final topGames = [...games]..sort((a, b) => (b.playtimeMinutes ?? 0).compareTo(a.playtimeMinutes ?? 0));
+          final now = DateTime.now();
+          final week = List<int>.generate(7, (i) {
+            final day = DateTime(now.year, now.month, now.day).subtract(Duration(days: 6 - i));
+            return sessions.where((s) => s.playedAt.year == day.year && s.playedAt.month == day.month && s.playedAt.day == day.day)
+                .fold<int>(0, (sum, s) => sum + s.durationMinutes);
+          });
+          final maxDay = week.fold<int>(0, (a, b) => a > b ? a : b);
+          return SingleChildScrollView(padding: EdgeInsets.all(compact ? 16 : 30), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('ТВОЯ ИГРОВАЯ ЛЕТОПИСЬ', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 2)),
+              const SizedBox(height: 8),
+              Row(children: [Expanded(child: Text('Статистика', style: TextStyle(color: t.text, fontSize: compact ? 25 : 31))),
+                FilledButton.icon(onPressed: games.isEmpty ? null : () => _addPlaySession(t, games), icon: const Icon(Icons.add, size: 18), label: const Text('Записать сессию'))]),
+              const SizedBox(height: 7), Text('Обзор библиотеки и твоего игрового времени', style: TextStyle(color: t.muted, fontSize: 12)),
+              const SizedBox(height: 22),
+              Wrap(spacing: 12, runSpacing: 12, children: [
+                _stat(t, 'ИГР В БИБЛИОТЕКЕ', '${games.length}', 'games'),
+                _stat(t, 'ЗАВЕРШЕНО', '$completed', 'success'),
+                _stat(t, 'ВРЕМЯ В STEAM', '${steamMinutes ~/ 60} ч', 'calendar'),
+                _stat(t, 'ЗАПИСАНО СЕССИЙ', '${sessions.length}', 'diary'),
+              ]),
+              const SizedBox(height: 24),
+              _card(t, Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Активность за 7 дней', style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4), Text('${loggedMinutes ~/ 60} ч ${loggedMinutes % 60} мин записано вручную за всё время', style: TextStyle(color: t.muted, fontSize: 11)),
+                const SizedBox(height: 18),
+                SizedBox(height: 128, child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: List.generate(7, (i) {
+                  final day = DateTime(now.year, now.month, now.day).subtract(Duration(days: 6 - i));
+                  final value = week[i];
+                  final height = maxDay == 0 ? 4.0 : (value / maxDay * 88).clamp(4.0, 88.0);
+                  return Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 5), child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    Text(value == 0 ? '' : '${value}м', style: TextStyle(color: t.muted, fontSize: 9)),
+                    const SizedBox(height: 5), Container(height: height, decoration: BoxDecoration(color: t.accent.withValues(alpha: value == 0 ? .18 : .85), borderRadius: BorderRadius.circular(7))),
+                    const SizedBox(height: 7), Text(['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][day.weekday - 1], style: TextStyle(color: t.muted, fontSize: 10)),
+                  ])));
+                }))),
+              ]))),
+              const SizedBox(height: 16),
+              _card(t, Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Игры по времени в Steam', style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 12),
+                if (topGames.where((g) => (g.playtimeMinutes ?? 0) > 0).isEmpty) Text('Пока нет данных о времени. Подключи Steam и импортируй библиотеку.', style: TextStyle(color: t.muted, fontSize: 12))
+                else ...topGames.where((g) => (g.playtimeMinutes ?? 0) > 0).take(6).map((g) {
+                  final maxMinutes = topGames.first.playtimeMinutes ?? 1;
+                  final minutes = g.playtimeMinutes ?? 0;
+                  return Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [Expanded(child: Text(g.title, style: TextStyle(color: t.text, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis)), Text('${minutes ~/ 60} ч ${minutes % 60} мин', style: TextStyle(color: t.muted, fontSize: 11))]),
+                    const SizedBox(height: 6), ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(value: maxMinutes <= 0 ? 0 : minutes / maxMinutes, minHeight: 7, backgroundColor: t.panel, color: t.accent)),
+                  ]));
+                }),
+              ]))),
+              const SizedBox(height: 16),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: _card(t, Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Статусы', style: TextStyle(color: t.text, fontSize: 16, fontWeight: FontWeight.w600)), const SizedBox(height: 12),
+                  if (statusCounts.isEmpty) Text('Нет игр', style: TextStyle(color: t.muted))
+                  else ...statusCounts.entries.map((e) => Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [Expanded(child: Text(e.key, style: TextStyle(color: t.muted, fontSize: 11))), Text('${e.value}', style: TextStyle(color: t.text, fontSize: 12, fontWeight: FontWeight.w600))]))),
+                ])))),
+                const SizedBox(width: 12),
+                Expanded(child: _card(t, Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Жанры', style: TextStyle(color: t.text, fontSize: 16, fontWeight: FontWeight.w600)), const SizedBox(height: 12),
+                  if (genreCounts.isEmpty) Text('Нет игр', style: TextStyle(color: t.muted))
+                  else ...sortedGenres.map((e) => Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [Expanded(child: Text(e.key, style: TextStyle(color: t.muted, fontSize: 11), maxLines: 1, overflow: TextOverflow.ellipsis)), Text('${e.value}', style: TextStyle(color: t.text, fontSize: 12, fontWeight: FontWeight.w600))]))),
+                ])))),
+              ]),
+              const SizedBox(height: 16),
+              _card(t, Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Последние игровые сессии', style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w600)),
+                if (sessions.isEmpty) Text('Пока нет записей. Добавляй сессии вручную, чтобы отслеживать активность по дням.', style: TextStyle(color: t.muted, fontSize: 12))
+                else ...sessions.take(8).map((s) {
+                  final game = games.where((g) => g.id == s.gameId).firstOrNull;
+                  return ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(game?.title ?? 'Удалённая игра', style: TextStyle(color: t.text, fontSize: 12)), subtitle: Text('${s.playedAt.day.toString().padLeft(2,'0')}.${s.playedAt.month.toString().padLeft(2,'0')}.${s.playedAt.year}${s.note.isEmpty ? '' : ' · ${s.note}'}', style: TextStyle(color: t.muted, fontSize: 10)), trailing: Row(mainAxisSize: MainAxisSize.min, children: [Text('${s.durationMinutes} мин', style: TextStyle(color: t.accent, fontSize: 11)), IconButton(tooltip: 'Удалить запись', onPressed: () async { await GameStore.instance.deletePlaySession(s.id!); if (mounted) setState(() { refresh++; }); }, icon: Icon(Icons.delete_outline, color: t.muted, size: 18))]));
+                }),
+              ]))),
+            ]));
+        },
+      );
+    },
+  );
+
+  Future<void> _addPlaySession(RealmTheme t, List<Game> games) async {
+    if (games.isEmpty) return;
+    int? gameId = games.first.id;
+    DateTime playedAt = DateTime.now();
+    final duration = TextEditingController(text: '60');
+    final note = TextEditingController();
+    final saved = await showDialog<bool>(context: context, builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, update) => AlertDialog(
+      backgroundColor: t.surface, title: Text('Новая игровая сессия', style: TextStyle(color: t.text)),
+      content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        DropdownButtonFormField<int>(initialValue: gameId, isExpanded: true, decoration: const InputDecoration(labelText: 'Игра'),
+          items: games.map((g) => DropdownMenuItem(value: g.id, child: Text(g.title, overflow: TextOverflow.ellipsis))).toList(), onChanged: (v) => update(() => gameId = v)),
+        const SizedBox(height: 12), TextField(controller: duration, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Длительность, минут')),
+        const SizedBox(height: 12), TextField(controller: note, decoration: const InputDecoration(labelText: 'Заметка (необязательно)')),
+        const SizedBox(height: 8), Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () async { final d = await showDatePicker(context: dialogContext, initialDate: playedAt, firstDate: DateTime(2000), lastDate: DateTime.now()); if (d != null) update(() => playedAt = DateTime(d.year,d.month,d.day,playedAt.hour,playedAt.minute)); }, icon: const Icon(Icons.calendar_today, size: 16), label: Text('${playedAt.day.toString().padLeft(2,'0')}.${playedAt.month.toString().padLeft(2,'0')}.${playedAt.year}'))),
+      ])),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+        FilledButton(onPressed: () { final mins = int.tryParse(duration.text.trim()); if (gameId != null && mins != null && mins > 0) Navigator.pop(dialogContext, true); }, child: const Text('Сохранить'))],
+    )));
+    if (saved == true && gameId != null) {
+      final mins = int.parse(duration.text.trim());
+      await GameStore.instance.addPlaySession(PlaySession(gameId: gameId!, durationMinutes: mins, playedAt: playedAt, note: note.text.trim()));
+      if (mounted) setState(() { refresh++; });
+    }
+    duration.dispose(); note.dispose();
   }
 
   Widget _gamePicker({

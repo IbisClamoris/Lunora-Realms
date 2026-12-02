@@ -552,7 +552,6 @@ class Shell extends StatefulWidget {
 }
 class _ShellState extends State<Shell>{
   int page=0,refresh=0;
-  DateTime _sessionCalendarDate = DateTime.now();
   String _gameQuery = '';
   String _librarySort = 'Добавлены недавно';
   bool _libraryAscending = false;
@@ -824,22 +823,6 @@ class _ShellState extends State<Shell>{
                   else ...sortedGenres.map((e) => Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [Expanded(child: Text(e.key, style: TextStyle(color: t.muted, fontSize: 11), maxLines: 1, overflow: TextOverflow.ellipsis)), Text('${e.value}', style: TextStyle(color: t.text, fontSize: 12, fontWeight: FontWeight.w600))]))),
                 ])))),
               ]),
-              const SizedBox(height: 16),
-              _card(t, Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Календарь активности', style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 8),
-                CalendarDatePicker(initialDate: _sessionCalendarDate, firstDate: DateTime(2000), lastDate: DateTime.now(), onDateChanged: (date) => setState(() => _sessionCalendarDate = date)),
-                const Divider(),
-                Text('Сессии за ${_sessionCalendarDate.day.toString().padLeft(2,'0')}.${_sessionCalendarDate.month.toString().padLeft(2,'0')}.${_sessionCalendarDate.year}', style: TextStyle(color: t.text, fontSize: 14, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 8),
-                ...sessions.where((session) => session.playedAt.year == _sessionCalendarDate.year && session.playedAt.month == _sessionCalendarDate.month && session.playedAt.day == _sessionCalendarDate.day).map((session) {
-                  final game = games.where((g) => g.id == session.gameId).firstOrNull;
-                  return ListTile(dense: true, contentPadding: EdgeInsets.zero, onTap: () => _addPlaySession(t, games, session), leading: Icon(Icons.sports_esports, color: t.accent), title: Text(game?.title ?? 'Удалённая игра', style: TextStyle(color: t.text, fontSize: 12)), subtitle: Text(session.note.isEmpty ? 'Без заметки' : session.note, style: TextStyle(color: t.muted, fontSize: 10)), trailing: Text('${session.durationMinutes} мин', style: TextStyle(color: t.accent, fontSize: 11)));
-                }),
-                if (!sessions.any((session) => session.playedAt.year == _sessionCalendarDate.year && session.playedAt.month == _sessionCalendarDate.month && session.playedAt.day == _sessionCalendarDate.day))
-                  Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text('На этот день записей нет', style: TextStyle(color: t.muted, fontSize: 12))),
-              ]))),
-              const SizedBox(height: 16),
               _card(t, Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Последние игровые сессии', style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w600)),
                 if (sessions.isEmpty) Text('Пока нет записей. Добавляй сессии вручную, чтобы отслеживать активность по дням.', style: TextStyle(color: t.muted, fontSize: 12))

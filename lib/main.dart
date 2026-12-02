@@ -2100,8 +2100,8 @@ class _ShellState extends State<Shell>{
                 const SizedBox(height:26),
                 Row(children: [
                   Expanded(child: Text('Сборки игры', style: TextStyle(color: t.text, fontSize: 20))),
-                  if (builds.length >= 2) IconButton(tooltip: '???????? ?????', onPressed: () => _compareBuilds(t, builds), icon: Icon(Icons.compare_arrows, color: t.accent)),
-                  IconButton(tooltip: '????????????? ????', onPressed: () async { await _importBuild(game); if (mounted) setState(() => refresh++); }, icon: Icon(Icons.file_upload_outlined, color: t.accent)),
+                  if (builds.length >= 2) IconButton(tooltip: '\u0421\u0440\u0430\u0432\u043d\u0438\u0442\u044c \u0431\u0438\u043b\u0434\u044b', onPressed: () => _compareBuilds(t, builds), icon: Icon(Icons.compare_arrows, color: t.accent)),
+                  IconButton(tooltip: '\u0418\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0431\u0438\u043b\u0434', onPressed: () async { await _importBuild(game); if (mounted) setState(() => refresh++); }, icon: Icon(Icons.file_upload_outlined, color: t.accent)),
                   FilledButton.icon(
                     onPressed: () async {
                       await _createBuild(game, t);
@@ -2148,7 +2148,7 @@ class _ShellState extends State<Shell>{
                         ),
                         PopupMenuButton<String>(
                           onSelected: (action) async {
-                            if (action == 'copy') await GameStore.instance.addBuild(GameBuild(gameId: build.gameId, title: '${build.title} (copy)', schemaId: build.schemaId, data: build.data, updatedAt: DateTime.now()));
+                            if (action == 'copy') await GameStore.instance.addBuild(GameBuild(gameId: build.gameId, title: '${build.title} (\u043a\u043e\u043f\u0438\u044f)', schemaId: build.schemaId, data: build.data, updatedAt: DateTime.now()));
                             if (action == 'delete') await GameStore.instance.deleteBuild(build.id!);
                             if (action == 'export') await _exportBuild(build);
                             if (mounted) setState(() => refresh++);

@@ -1,4 +1,4 @@
-﻿import 'dart:io';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'domain/build_engine.dart';
@@ -247,6 +247,7 @@ class Shell extends StatefulWidget {
 }
 class _ShellState extends State<Shell>{
   int page=0,refresh=0;
+  String _gameQuery = '';
   SteamProfile? _steamProfile;
   bool _steamBusy=false;
   String? _steamError;
@@ -364,6 +365,9 @@ class _ShellState extends State<Shell>{
   Widget _libraryHome(RealmTheme t,bool compact,{required bool showAll})=>FutureBuilder<List<Game>>(
     key:ValueKey(refresh),future:GameStore.instance.games(),builder:(context,s){
       final games=s.data??[];
+      final query = _gameQuery.trim().toLowerCase();
+      final filteredGames = query.isEmpty ? games : games.where((g) =>
+        g.title.toLowerCase().contains(query) || g.genre.toLowerCase().contains(query) || g.platform.toLowerCase().contains(query) || g.status.toLowerCase().contains(query)).toList();
       return SingleChildScrollView(padding:EdgeInsets.all(compact?18:32),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(showAll?'КОЛЛЕКЦИЯ':'ТВОИ МИРЫ, ТВОИ ПРАВИЛА',style:TextStyle(color:t.accent,fontSize:10,letterSpacing:2)),
         const SizedBox(height:8),Row(children:[Expanded(child:Text(showAll?'Моя библиотека':'Добро пожаловать в Realms',style:TextStyle(color:t.text,fontSize:compact?24:31))),if(showAll)FilledButton.icon(onPressed:()=>_addGame(t),icon:ThemeIcon(theme:t,name:'add',size:17),label:const Text('Добавить'))]),
@@ -372,7 +376,28 @@ class _ShellState extends State<Shell>{
         if(!showAll)Wrap(spacing:12,runSpacing:12,children:[_stat(t,'ИГРЫ',games.length.toString(),'games'),_stat(t,'БИЛДЫ','0','tasks'),_stat(t,'ИГРОВЫЕ ЧАСЫ',(games.fold<int>(0,(sum,g)=>sum+(g.playtimeMinutes??0)) ~/ 60).toString(),'calendar')]),
         const SizedBox(height:26),if(!showAll)Text('Твоя библиотека',style:TextStyle(color:t.text,fontSize:20)),
         if(!showAll)const SizedBox(height:12),
-        if(games.isEmpty)_empty(t)else _gameGrid(t,showAll?games:games.take(4).toList(),compact),
+        if(showAll) ...[
+          const SizedBox(height:18),
+          TextField(
+            onChanged:(value)=>setState(()=>_gameQuery=value),
+            style:TextStyle(color:t.text,fontSize:13),
+            decoration:InputDecoration(
+              hintText:'РџРѕРёСЃРє РїРѕ РЅР°Р·РІР°РЅРёСЋ, Р¶Р°РЅСЂСѓ РёР»Рё РїР»Р°С‚С„РѕСЂРјРµ',
+              hintStyle:TextStyle(color:t.muted,fontSize:12),
+              prefixIcon:Padding(padding:const EdgeInsets.all(12),child:ThemeIcon(theme:t,name:'search',size:19)),
+              suffixIcon:_gameQuery.isEmpty?null:IconButton(onPressed:()=>setState(()=>_gameQuery=''),icon:ThemeIcon(theme:t,name:'close',size:17)),
+              filled:true,fillColor:t.surface,
+              border:OutlineInputBorder(borderRadius:BorderRadius.circular(13),borderSide:BorderSide(color:t.accent.withValues(alpha:.2))),
+              enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(13),borderSide:BorderSide(color:t.accent.withValues(alpha:.2))),
+              focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(13),borderSide:BorderSide(color:t.accent,width:1.4)),
+              contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:14),
+            ),
+          ),
+          const SizedBox(height:18),
+        ],
+        if(games.isEmpty)_empty(t)
+        else if(filteredGames.isEmpty)_card(t,Padding(padding:const EdgeInsets.symmetric(vertical:28),child:Center(child:Column(children:[ThemeIcon(theme:t,name:'search',size:32),const SizedBox(height:10),Text('РќРёС‡РµРіРѕ РЅРµ РЅР°Р№РґРµРЅРѕ',style:TextStyle(color:t.text,fontSize:16)),const SizedBox(height:5),Text('РџРѕРїСЂРѕР±СѓР№ РёР·РјРµРЅРёС‚СЊ РїРѕРёСЃРєРѕРІС‹Р№ Р·Р°РїСЂРѕСЃ.',style:TextStyle(color:t.muted,fontSize:12))]))))
+        else _gameGrid(t,showAll?filteredGames:games.take(4).toList(),compact),
       ]));
     });
   Widget _steamCard(RealmTheme t)=>_card(t,Row(children:[

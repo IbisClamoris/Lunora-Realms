@@ -278,6 +278,11 @@ class GameStore {
       whereArgs: [appId], limit: 1);
     return rows.isNotEmpty;
   }
+  Future<void> updateSteamGenre(int appId, String genre) async {
+    await db!.update('games', {'genre': genre},
+      where: 'steam_app_id = ?', whereArgs: [appId]);
+  }
+
   Future<void> updateStatus(int id, String status) async {
     await db!.update('games', {'status': status}, where: 'id = ?', whereArgs: [id]);
   }
@@ -569,6 +574,36 @@ class _ShellState extends State<Shell>{
     }
   }
 
+  Future<void> _syncMissingSteamGenres() async {
+    final games = await GameStore.instance.games();
+    final missing = games.where((g) => g.platform.toLowerCase().contains('steam') &&
+      g.steamAppId != null && g.genre.trim().isEmpty).toList();
+    var updated = 0;
+    var failed = 0;
+    for (var i = 0; i < missing.length; i += 4) {
+      final batch = missing.skip(i).take(4);
+      final results = await Future.wait(batch.map((game) async {
+        try {
+          final details = await SteamService.instance.gameDetails(game.steamAppId!);
+          final genre = details.genres.where((g) => g.trim().isNotEmpty).join(', ');
+          if (genre.isNotEmpty) {
+            await GameStore.instance.updateSteamGenre(game.steamAppId!, genre);
+            return true;
+          }
+          return false;
+        } catch (_) {
+          return false;
+        }
+      }));
+      updated += results.where((ok) => ok).length;
+      failed += results.where((ok) => !ok).length;
+    }
+    if (!mounted) return;
+    setState(() { refresh++; });
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+      'Жанры обновлены: $updated. Без данных или с ошибкой: $failed.')));
+  }
+
   Future<void> _importSteam(RealmTheme t) async {
     setState(() { _steamBusy = true; _steamError = null; });
     try {
@@ -681,8 +716,12 @@ class _ShellState extends State<Shell>{
             crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('ТВОЯ ИГРОВАЯ ЛЕТОПИСЬ', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 2)),
               const SizedBox(height: 8),
-              Row(children: [Expanded(child: Text('Статистика', style: TextStyle(color: t.text, fontSize: compact ? 25 : 31))),
-                FilledButton.icon(onPressed: games.isEmpty ? null : () => _addPlaySession(t, games), icon: const Icon(Icons.add, size: 18), label: const Text('Записать сессию'))]),
+              Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Text('Статистика', style: TextStyle(color: t.text, fontSize: compact ? 25 : 31)),
+                OutlinedButton.icon(onPressed: games.any((g) => g.platform.toLowerCase().contains('steam') && g.steamAppId != null && g.genre.trim().isEmpty) ? _syncMissingSteamGenres : null,
+                  icon: const Icon(Icons.category_outlined, size: 17), label: const Text('Заполнить жанры Steam')),
+                FilledButton.icon(onPressed: games.isEmpty ? null : () => _addPlaySession(t, games), icon: const Icon(Icons.add, size: 18), label: const Text('Записать сессию')),
+              ]),
               const SizedBox(height: 7), Text('Обзор библиотеки и твоего игрового времени', style: TextStyle(color: t.muted, fontSize: 12)),
               const SizedBox(height: 22),
               Wrap(spacing: 12, runSpacing: 12, children: [

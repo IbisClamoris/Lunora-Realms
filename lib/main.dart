@@ -1023,12 +1023,14 @@ class _ShellState extends State<Shell>{
     return 'Получено ${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}';
   }
 
-  Future<void> _syncAchievements(Game game) async {
-    if (game.steamAppId == null || _steamProfile == null) return;
+  Future<bool> _syncAchievements(Game game) async {
+    if (game.steamAppId == null || _steamProfile == null || _achievementSyncing) return false;
     setState(() => _achievementSyncing = true);
+    var success = false;
     try {
       final result = await SteamService.instance.achievements(game.steamAppId!);
       await GameStore.instance.syncSteamAchievements(game.id!, result.achievements);
+      success = true;
       if (mounted) {
         setState(() => refresh++);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Синхронизировано достижений: ${result.achievements.length}')));
@@ -1036,6 +1038,7 @@ class _ShellState extends State<Shell>{
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))));
     } finally { if (mounted) setState(() => _achievementSyncing = false); }
+    return success;
   }
 
   Future<void> _editCustomAchievement(RealmTheme t, Game? game, RealmAchievement? existing) async {
@@ -2018,7 +2021,7 @@ class _ShellState extends State<Shell>{
                 const SizedBox(height:12),
                 _gameSection(t,'Дневник прохождения',diary.isEmpty ? 'Записей пока нет.' : diary.take(4).map((entry)=>'${entry.title} · ${entry.createdAt.toLocal().toString().substring(0,10)}').join('  •  ')),
                 const SizedBox(height:12),
-                _gameSection(t,'Достижения',achievements.isEmpty ? 'Достижения ещё не синхронизированы или не добавлены.' : achievements.take(5).map((a)=>'${a.achieved ? '✓' : '○'} ${a.title}').join('  •  ')),
+                _gameAchievementSection(t, game, achievements, unlocked),
                 const SizedBox(height:12),
                 _gameSection(t,'Последние игровые сессии',sessions.isEmpty ? 'Игровые сессии пока не записаны.' : sessions.take(4).map((session)=>'${session.playedAt.toLocal().toString().substring(0,10)} · ${session.durationMinutes} мин${session.note.isEmpty ? '' : ' · ${session.note}'}').join('  •  ')),
                 const SizedBox(height:26),
@@ -2083,6 +2086,37 @@ class _ShellState extends State<Shell>{
       ]),
     )));
   }
+
+  Widget _gameAchievementSection(RealmTheme t, Game game, List<RealmAchievement> achievements, int unlocked) => _card(t,
+    Padding(padding:const EdgeInsets.all(17),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(children:[
+        Expanded(child:Text('Достижения',style:TextStyle(color:t.text,fontSize:16,fontWeight:FontWeight.w600))),
+        if(game.steamAppId != null) OutlinedButton.icon(
+          onPressed:_achievementSyncing || _steamProfile == null ? null : () async {
+            final synced = await _syncAchievements(game);
+            if (synced && mounted) {
+              Navigator.of(context).pop();
+              _openGame(game,t);
+            }
+          },
+          icon:_achievementSyncing ? const SizedBox(width:15,height:15,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.sync,size:16),
+          label:Text(_steamProfile == null ? 'Подключи Steam' : (_achievementSyncing ? 'Синхронизация…' : 'Синхронизировать Steam')),
+        ),
+      ]),
+      const SizedBox(height:8),
+      Text(achievements.isEmpty ? 'Достижения ещё не синхронизированы или не добавлены.' : 'Получено $unlocked из ${achievements.length}',style:TextStyle(color:t.muted,fontSize:12)),
+      if(achievements.isNotEmpty) ...[
+        const SizedBox(height:10),
+        LinearProgressIndicator(value:achievements.isEmpty ? 0 : unlocked/achievements.length,minHeight:5),
+        const SizedBox(height:10),
+        ...achievements.take(5).map((a)=>Padding(padding:const EdgeInsets.only(bottom:5),child:Row(children:[
+          Icon(a.achieved ? Icons.check_circle : Icons.circle_outlined,size:15,color:a.achieved ? t.accent : t.muted),
+          const SizedBox(width:8),
+          Expanded(child:Text(a.title,style:TextStyle(color:t.text,fontSize:12),maxLines:1,overflow:TextOverflow.ellipsis)),
+        ]))),
+      ],
+    ])),
+  );
 
   Widget _gameSection(RealmTheme t, String title, String content) => _card(t,
     Padding(padding:const EdgeInsets.all(17),child:Column(

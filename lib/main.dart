@@ -369,6 +369,8 @@ class GameStore {
     }, where: 'id = ?', whereArgs: [build.id]);
   }
 
+  Future<void> deleteBuild(int id) async => db!.delete('builds', where: 'id = ?', whereArgs: [id]);
+
   Future<List<DiaryEntry>> diaryEntries({int? gameId}) async {
     final rows = await db!.query('diary_entries',
       where: gameId == null ? null : 'game_id = ?',
@@ -2141,6 +2143,14 @@ class _ShellState extends State<Shell>{
                             }
                           },
                           icon: Icon(Icons.edit_outlined, color: t.accent, size: 19),
+                        ),
+                        PopupMenuButton<String>(
+                          onSelected: (action) async {
+                            if (action == 'copy') await GameStore.instance.addBuild(GameBuild(gameId: build.gameId, title: '${build.title} (copy)', schemaId: build.schemaId, data: build.data, updatedAt: DateTime.now()));
+                            if (action == 'delete') await GameStore.instance.deleteBuild(build.id!);
+                            if (mounted) setState(() => refresh++);
+                          },
+                          itemBuilder: (_) => const [PopupMenuItem(value: 'copy', child: Text('\u0421\u043e\u0437\u0434\u0430\u0442\u044c \u043a\u043e\u043f\u0438\u044e')), PopupMenuItem(value: 'delete', child: Text('\u0423\u0434\u0430\u043b\u0438\u0442\u044c'))],
                         ),
                       ]),
                       const SizedBox(height: 8),

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'domain/build_engine.dart';
@@ -534,6 +535,10 @@ class _RealmsAppState extends State<RealmsApp> {
     await _updateWindowIcon(t);
   }
   @override Widget build(BuildContext context)=>MaterialApp(
+    locale: const Locale('ru', 'RU'),
+    supportedLocales: const [Locale('ru', 'RU')],
+    localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
+
     title:'Lunora Realms',debugShowCheckedModeBanner:false,
     theme:ThemeData(useMaterial3:true,brightness:theme.dark?Brightness.dark:Brightness.light,
       scaffoldBackgroundColor:theme.bg,colorScheme:ColorScheme.fromSeed(seedColor:theme.accent,brightness:theme.dark?Brightness.dark:Brightness.light,surface:theme.surface)),
@@ -821,18 +826,18 @@ class _ShellState extends State<Shell>{
               ]),
               const SizedBox(height: 16),
               _card(t, Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('????????? ??????????', style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w600)),
+                Text('Календарь активности', style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
                 CalendarDatePicker(initialDate: _sessionCalendarDate, firstDate: DateTime(2000), lastDate: DateTime.now(), onDateChanged: (date) => setState(() => _sessionCalendarDate = date)),
                 const Divider(),
-                Text('?????? ?? ${_sessionCalendarDate.day.toString().padLeft(2,'0')}.${_sessionCalendarDate.month.toString().padLeft(2,'0')}.${_sessionCalendarDate.year}', style: TextStyle(color: t.text, fontSize: 14, fontWeight: FontWeight.w600)),
+                Text('Сессии за ${_sessionCalendarDate.day.toString().padLeft(2,'0')}.${_sessionCalendarDate.month.toString().padLeft(2,'0')}.${_sessionCalendarDate.year}', style: TextStyle(color: t.text, fontSize: 14, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
                 ...sessions.where((session) => session.playedAt.year == _sessionCalendarDate.year && session.playedAt.month == _sessionCalendarDate.month && session.playedAt.day == _sessionCalendarDate.day).map((session) {
                   final game = games.where((g) => g.id == session.gameId).firstOrNull;
-                  return ListTile(dense: true, contentPadding: EdgeInsets.zero, onTap: () => _addPlaySession(t, games, session), leading: Icon(Icons.sports_esports, color: t.accent), title: Text(game?.title ?? '????????? ????', style: TextStyle(color: t.text, fontSize: 12)), subtitle: Text(session.note.isEmpty ? '??? ???????' : session.note, style: TextStyle(color: t.muted, fontSize: 10)), trailing: Text('${session.durationMinutes} ???', style: TextStyle(color: t.accent, fontSize: 11)));
+                  return ListTile(dense: true, contentPadding: EdgeInsets.zero, onTap: () => _addPlaySession(t, games, session), leading: Icon(Icons.sports_esports, color: t.accent), title: Text(game?.title ?? 'Удалённая игра', style: TextStyle(color: t.text, fontSize: 12)), subtitle: Text(session.note.isEmpty ? 'Без заметки' : session.note, style: TextStyle(color: t.muted, fontSize: 10)), trailing: Text('${session.durationMinutes} мин', style: TextStyle(color: t.accent, fontSize: 11)));
                 }),
                 if (!sessions.any((session) => session.playedAt.year == _sessionCalendarDate.year && session.playedAt.month == _sessionCalendarDate.month && session.playedAt.day == _sessionCalendarDate.day))
-                  Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text('?? ???? ???? ??????? ???', style: TextStyle(color: t.muted, fontSize: 12))),
+                  Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text('На этот день записей нет', style: TextStyle(color: t.muted, fontSize: 12))),
               ]))),
               const SizedBox(height: 16),
               _card(t, Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -2386,28 +2386,28 @@ class _ShellState extends State<Shell>{
       _editBuild(game, t, null);
 
   Future<void> _exportBuild(GameBuild build) async {
-    final directory = await FilePicker.getDirectoryPath(dialogTitle: '????? ??? ???????? ?????');
+    final directory = await FilePicker.getDirectoryPath(dialogTitle: '\u041f\u0430\u043f\u043a\u0430 \u0434\u043b\u044f \u044d\u043a\u0441\u043f\u043e\u0440\u0442\u0430 \u0431\u0438\u043b\u0434\u0430');
     if (directory == null) return;
-    final name = build.title.replaceAll(RegExp(r'[^a-zA-Z0-9?-??-? _-]'), '_').trim();
+    final name = build.title.replaceAll(RegExp(r'[^a-zA-Z0-9\u0430-\u044f\u0410-\u042f _-]'), '_').trim();
     final file = File(p.join(directory, '${name.isEmpty ? 'build' : name}.json'));
     final payload = {'format': 'lunora-realms-build', 'version': 1, 'title': build.title, 'schemaId': build.schemaId, 'data': jsonDecode(build.data), 'updatedAt': build.updatedAt.toIso8601String()};
     await file.writeAsString(const JsonEncoder.withIndent('  ').convert(payload));
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('???? ?????????????: ${file.path}')));
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('\u0411\u0438\u043b\u0434 \u044d\u043a\u0441\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u043d: ${file.path}')));
   }
   Future<void> _importBuild(Game game) async {
     final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['json']);
     if (picked.isEmpty || game.id == null) return;
     try {
       final path = picked.first.path;
-      if (path == null) throw const FormatException('?? ??????? ????????? ????');
+      if (path == null) throw const FormatException('\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u043f\u0440\u043e\u0447\u0438\u0442\u0430\u0442\u044c \u0444\u0430\u0439\u043b');
       final payload = jsonDecode(await File(path).readAsString());
-      if (payload is! Map || payload['format'] != 'lunora-realms-build' || payload['version'] != 1 || payload['data'] is! Map) throw const FormatException('???????????????? ?????? ?????');
+      if (payload is! Map || payload['format'] != 'lunora-realms-build' || payload['version'] != 1 || payload['data'] is! Map) throw const FormatException('\u041d\u0435\u043f\u043e\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u043c\u044b\u0439 \u0444\u043e\u0440\u043c\u0430\u0442 \u0431\u0438\u043b\u0434\u0430');
       final schema = BuildEngine.byId(payload['schemaId']?.toString() ?? '');
       final values = Map<String,String>.from((payload['data'] as Map).map((k,v) => MapEntry(k.toString(), v?.toString() ?? '')));
-      if (BuildEngine.validate(schema, values).isNotEmpty) throw const FormatException('??????????? ???????? ?????');
-      await GameStore.instance.addBuild(GameBuild(gameId: game.id!, title: payload['title']?.toString() ?? values['name'] ?? '??????????????? ????', schemaId: schema.id, data: BuildEngine.encode(values), updatedAt: DateTime.now()));
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('???? ????????????')));
-    } catch (error) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('?????? ???????: $error'))); }
+      if (BuildEngine.validate(schema, values).isNotEmpty) throw const FormatException('\u041e\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0443\u0435\u0442 \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0431\u0438\u043b\u0434\u0430');
+      await GameStore.instance.addBuild(GameBuild(gameId: game.id!, title: payload['title']?.toString() ?? values['name'] ?? '\u0418\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u043d\u043d\u044b\u0439 \u0431\u0438\u043b\u0434', schemaId: schema.id, data: BuildEngine.encode(values), updatedAt: DateTime.now()));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('\u0411\u0438\u043b\u0434 \u0438\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u043d')));
+    } catch (error) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('\u041e\u0448\u0438\u0431\u043a\u0430 \u0438\u043c\u043f\u043e\u0440\u0442\u0430: $error'))); }
   }
   Future<void> _compareBuilds(RealmTheme t, List<GameBuild> builds) async {
     if (builds.length < 2) return;
@@ -2417,11 +2417,11 @@ class _ShellState extends State<Shell>{
       final fields = BuildEngine.byId(left.schemaId).fields.where((f) => f.key != 'name').toList();
       Widget selector(GameBuild selected, ValueChanged<GameBuild> changed) => DropdownButton<GameBuild>(value: selected, isExpanded: true, dropdownColor: t.surface, items: builds.map((x) => DropdownMenuItem(value: x, child: Text(x.title, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.text)))).toList(), onChanged: (v) { if (v != null) changed(v); });
       String showValue(Map<String,String> values, BuildField field) { final v = values[field.key] ?? ''; if (field.type == BuildFieldType.statList) { try { return (jsonDecode(v) as List).map((x) => '${x['name']}: ${x['value']}').join('\n'); } catch (_) {} } return v; }
-      return AlertDialog(backgroundColor: t.surface, title: Text('????????? ??????', style: TextStyle(color: t.text)), content: SizedBox(width: 650, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      return AlertDialog(backgroundColor: t.surface, title: Text('\u0421\u0440\u0430\u0432\u043d\u0435\u043d\u0438\u0435 \u0431\u0438\u043b\u0434\u043e\u0432', style: TextStyle(color: t.text)), content: SizedBox(width: 650, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [Expanded(child: selector(left, (v) => setDialogState(() => left = v))), const SizedBox(width: 12), Expanded(child: selector(right, (v) => setDialogState(() => right = v)))]),
-        if (left.schemaId != right.schemaId) Text('??? ????????? ?????? ????? ?????? ???????.', style: TextStyle(color: t.accent))
-        else ...fields.map((f) => Padding(padding: const EdgeInsets.only(top: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(f.label, style: TextStyle(color: t.accent, fontSize: 11)), Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Text(showValue(a, f).isEmpty ? '?' : showValue(a, f), style: TextStyle(color: t.text, fontSize: 12))), const SizedBox(width: 12), Expanded(child: Text(showValue(b, f).isEmpty ? '?' : showValue(b, f), style: TextStyle(color: t.text, fontSize: 12)))]),]))),
-      ]))), actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('???????'))]);
+        if (left.schemaId != right.schemaId) Text('\u0414\u043b\u044f \u0441\u0440\u0430\u0432\u043d\u0435\u043d\u0438\u044f \u0432\u044b\u0431\u0435\u0440\u0438 \u0431\u0438\u043b\u0434\u044b \u043e\u0434\u043d\u043e\u0433\u043e \u0448\u0430\u0431\u043b\u043e\u043d\u0430.', style: TextStyle(color: t.accent))
+        else ...fields.map((f) => Padding(padding: const EdgeInsets.only(top: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(f.label, style: TextStyle(color: t.accent, fontSize: 11)), Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Text(showValue(a, f).isEmpty ? '\u2014' : showValue(a, f), style: TextStyle(color: t.text, fontSize: 12))), const SizedBox(width: 12), Expanded(child: Text(showValue(b, f).isEmpty ? '\u2014' : showValue(b, f), style: TextStyle(color: t.text, fontSize: 12)))]),]))),
+      ]))), actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('\u0417\u0430\u043a\u0440\u044b\u0442\u044c'))]);
     }));
   }
 

@@ -2052,8 +2052,8 @@ class _ShellState extends State<Shell>{
                           const SizedBox(height: 4),
                           Text(game?.title ?? 'Игра удалена', style: TextStyle(color: t.muted, fontSize: 11)),
                           const SizedBox(height: 10),
-                          Text('Изменён: ${build.updatedAt.toLocal().toString().substring(0, 16)}',
-                            style: TextStyle(color: t.muted, fontSize: 10)),
+                          Text('???????: ${build.updatedAt.toLocal().toString().substring(0, 16)}', style: TextStyle(color: t.muted, fontSize: 10)),
+                          TextButton(onPressed: () => _viewBuild(build, game, t), child: const Text('??????? ????')),
                         ]),
                       );
                     }).toList()),
@@ -2447,6 +2447,38 @@ class _ShellState extends State<Shell>{
   Future<void> _createBuild(Game game, RealmTheme t) =>
       _editBuild(game, t, null);
 
+  Future<void> _viewBuild(GameBuild build, Game? game, RealmTheme t) async {
+    final schema = BuildEngine.byId(build.schemaId);
+    final values = BuildEngine.decode(build.data);
+    String display(BuildField field) {
+      final value = values[field.key] ?? '';
+      if (value.trim().isEmpty) return '?';
+      if (field.type == BuildFieldType.statList) {
+        try { return (jsonDecode(value) as List).map((row) => '${row['name']}: ${row['value']}').join(String.fromCharCode(10)); } catch (_) { return value; }
+      }
+      return value;
+    }
+    await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
+      backgroundColor: t.surface, title: Text(build.title, style: TextStyle(color: t.text)),
+      content: SizedBox(width: 620, child: SingleChildScrollView(child: Column(
+        mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
+        children: [Text('${game?.title ?? '????'} ? ${schema.name}', style: TextStyle(color: t.accent, fontSize: 12)), const SizedBox(height: 14),
+          ...schema.fields.where((field) => field.key != 'name').map((field) => Padding(
+            padding: const EdgeInsets.only(bottom: 13), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(field.label, style: TextStyle(color: t.accent, fontSize: 11, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4), SelectableText(display(field), style: TextStyle(color: t.text, fontSize: 13, height: 1.4)),
+            ]),
+          )),
+        ],
+      ))),
+      actions: [
+        TextButton(onPressed: () { Navigator.pop(dialogContext); _exportBuild(build); }, child: const Text('???????')),
+        TextButton(onPressed: () { Navigator.pop(dialogContext); if (game != null) _editBuild(game, t, build); }, child: const Text('????????')),
+        FilledButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('???????')),
+      ],
+    ));
+  }
+
   Future<void> _exportBuild(GameBuild build) async {
     final directory = await FilePicker.getDirectoryPath(dialogTitle: '\u041f\u0430\u043f\u043a\u0430 \u0434\u043b\u044f \u044d\u043a\u0441\u043f\u043e\u0440\u0442\u0430 \u0431\u0438\u043b\u0434\u0430');
     if (directory == null) return;
@@ -2617,7 +2649,15 @@ class _ShellState extends State<Shell>{
                         field.type == BuildFieldType.tags;
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 13),
-                      child: TextFormField(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        if (field.key == 'progression') Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () {
+                          final role = controllers['role']?.text ?? controllers['class']?.text ?? controllers['character']?.text ?? '';
+                          final statField = selectedSchema.fields.where((item) => item.type == BuildFieldType.statList).firstOrNull;
+                          final stats = statField == null ? <String>[] : (statRows[statField.key] ?? []).where((row) => row[0].text.trim().isNotEmpty).map((row) => row[0].text.trim()).toList();
+                          controllers[field.key]!.text = BuildProgressionPlanner.generate(gameTitle: game.title, genre: game.genre, schema: selectedSchema, role: role, stats: stats);
+                          setDialogState(() {});
+                        }, icon: Icon(Icons.auto_awesome, color: t.accent, size: 17), label: Text('????????? ????? ????????', style: TextStyle(color: t.accent, fontSize: 12)))),
+                        TextFormField(
                         controller: controllers[field.key],
                         keyboardType: field.type == BuildFieldType.number
                             ? TextInputType.number
@@ -2640,7 +2680,8 @@ class _ShellState extends State<Shell>{
                             ? (value) => (value == null || value.trim().isEmpty)
                                 ? 'Обязательное поле' : null
                             : null,
-                      ),
+                        ),
+                      ]),
                     );
                   }),
                 ]),

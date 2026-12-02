@@ -34,6 +34,22 @@ void main() {
       expect(decoded['attributes'], values['attributes']);
     });
 
+    test('generates genre-aware progression stages', () {
+      final souls = BuildProgressionPlanner.generate(
+        gameTitle: 'Elden Ring', genre: 'Action RPG', schema: BuildEngine.soulslike,
+        role: 'Dexterity samurai', stats: ['????????', '?????????'],
+      );
+      expect(souls, contains('Elden Ring'));
+      expect(souls, contains('?????? ????'));
+      expect(souls, contains('????????'));
+      final rpg = BuildProgressionPlanner.generate(
+        gameTitle: 'Baldur?s Gate 3', genre: 'RPG', schema: BuildEngine.rpg,
+        role: '????', stats: ['???????'],
+      );
+      expect(rpg, contains('??????? ????'));
+      expect(rpg, contains('????'));
+    });
+
     test('round-trips saved build data', () {
       final values = BuildEngine.emptyValues(BuildEngine.universal)
         ..['name'] = 'Frost guardian'

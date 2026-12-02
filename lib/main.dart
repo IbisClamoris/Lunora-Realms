@@ -957,12 +957,79 @@ class _ShellState extends State<Shell>{
               validator: (v) => v == null || v.trim().isEmpty ? 'Укажи заголовок' : null),
             _gamePicker(theme: t, games: games, selectedId: gameId, label: 'Игра',
               onChanged: (v) => update(() { if (v != null) { gameId = v; if (characterId != null && !characters.any((c) => c.id == characterId && c.gameId == gameId)) characterId = null; } })),
-            InputDecorator(decoration: const InputDecoration(labelText: 'Персонаж (необязательно)'),
-              child: DropdownButtonHideUnderline(child: DropdownButton<int?>(
-                value: characterId, isExpanded: true, hint: const Text('Без персонажа'),
-                items: [const DropdownMenuItem<int?>(value: null, child: Text('Без персонажа')),
-                  ...characters.where((c) => c.gameId == gameId).map((c) => DropdownMenuItem<int?>(value: c.id, child: Text(c.name)))],
-                onChanged: (v) => update(() => characterId = v)))),
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () async {
+                final search = TextEditingController();
+                final available = characters.where((c) => c.gameId == gameId).toList();
+                final result = await showDialog<int>(
+                  context: ctx,
+                  builder: (pickerContext) => StatefulBuilder(
+                    builder: (pickerContext, refreshPicker) {
+                      final query = search.text.trim().toLowerCase();
+                      final filtered = available.where((c) =>
+                        c.name.toLowerCase().contains(query) ||
+                        c.role.toLowerCase().contains(query)).toList();
+                      return AlertDialog(
+                        backgroundColor: t.surface,
+                        title: Text('Выбрать персонажа', style: TextStyle(color: t.text)),
+                        content: SizedBox(width: 440, height: 400, child: Column(children: [
+                          TextField(controller: search, autofocus: true,
+                            onChanged: (_) => refreshPicker(() {}),
+                            decoration: const InputDecoration(
+                              prefixIcon: Icon(Icons.search),
+                              hintText: 'Поиск по имени или роли')),
+                          const SizedBox(height: 8),
+                          Expanded(child: ListView(children: [
+                            ListTile(
+                              leading: Icon(Icons.person_outline, color: t.muted),
+                              title: Text('Без персонажа', style: TextStyle(color: t.text)),
+                              onTap: () => Navigator.pop(pickerContext, -1)),
+                            ...filtered.map((c) => ListTile(
+                              selected: c.id == characterId,
+                              selectedTileColor: t.panel,
+                              leading: ClipRRect(
+                                borderRadius: BorderRadius.circular(7),
+                                child: c.imagePath.isNotEmpty && File(c.imagePath).existsSync()
+                                  ? Image.file(File(c.imagePath), width: 42, height: 42, fit: BoxFit.cover)
+                                  : Container(width: 42, height: 42, color: t.panel,
+                                      child: Icon(Icons.person_outline, color: t.accent)),
+                              ),
+                              title: Text(c.name, style: TextStyle(color: t.text)),
+                              subtitle: Text(c.role.isEmpty ? 'Без роли' : c.role,
+                                style: TextStyle(color: t.muted, fontSize: 11)),
+                              trailing: c.id == characterId ? Icon(Icons.check_circle, color: t.accent) : null,
+                              onTap: () => Navigator.pop(pickerContext, c.id))),
+                            if (filtered.isEmpty)
+                              Padding(padding: const EdgeInsets.all(20),
+                                child: Text('Персонажи не найдены',
+                                  style: TextStyle(color: t.muted), textAlign: TextAlign.center)),
+                          ])),
+                        ])),
+                        actions: [TextButton(
+                          onPressed: () => Navigator.pop(pickerContext),
+                          child: const Text('Отмена'))],
+                      );
+                    },
+                  ),
+                );
+                search.dispose();
+                if (result != null) update(() => characterId = result < 0 ? null : result);
+              },
+              child: InputDecorator(
+                decoration: InputDecoration(
+                  labelText: 'Персонаж (необязательно)',
+                  suffixIcon: Icon(Icons.expand_more, color: t.accent)),
+                child: Row(children: [
+                  Icon(Icons.person_outline, color: t.accent),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(
+                    characters.where((c) => c.id == characterId).firstOrNull?.name ?? 'Без персонажа',
+                    style: TextStyle(color: characterId == null ? t.muted : t.text),
+                    maxLines: 1, overflow: TextOverflow.ellipsis)),
+                ]),
+              ),
+            ),
             TextFormField(controller: content, maxLines: 6, decoration: const InputDecoration(labelText: 'Что произошло?')),
             const SizedBox(height: 14),
             Align(alignment: Alignment.centerLeft, child: Text('ВЛОЖЕНИЯ', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 1.5))),

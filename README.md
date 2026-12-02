@@ -7,6 +7,7 @@ A cross-platform PC game library and build tracker for the Lunora ecosystem.
 - Flutter application targeting Windows and Android.
 - Six Lunora themes: Botanical, Lavender, Midnight, Moonlight, Rose Garden, Vintage Library.
 - Theme-specific SVG decorations on the app background.
+- Six matching theme icon variants; Windows title-bar and taskbar icons follow the selected theme at runtime. The executable and shortcut retain the Moonlight default icon.
 - Theme preference persisted locally.
 - Local SQLite game library.
 - Manual game creation with platform, genre and play status.
@@ -23,7 +24,6 @@ A cross-platform PC game library and build tracker for the Lunora ecosystem.
 4. Character profiles and progression planner.
 5. Play journal, achievements and statistics.
 6. Windows/Android sync and backup/restore.
-7. Theme-aware app, taskbar and launcher icons.
 
 ## Tech stack
 

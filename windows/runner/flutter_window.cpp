@@ -1,13 +1,22 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <string>
+#include <variant>
+
+#include <windows.h>
 
 #include "flutter/generated_plugin_registrant.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
 
-FlutterWindow::~FlutterWindow() {}
+FlutterWindow::~FlutterWindow() {
+  if (theme_icon_ != nullptr) {
+    DestroyIcon(theme_icon_);
+    theme_icon_ = nullptr;
+  }
+}
 
 bool FlutterWindow::OnCreate() {
   if (!Win32Window::OnCreate()) {
@@ -15,43 +24,92 @@ bool FlutterWindow::OnCreate() {
   }
 
   RECT frame = GetClientArea();
-
-  // The size here must match the window dimensions to avoid unnecessary surface
-  // creation / destruction in the startup path.
   flutter_controller_ = std::make_unique<flutter::FlutterViewController>(
       frame.right - frame.left, frame.bottom - frame.top, project_);
-  // Ensure that basic setup of the controller was successful.
   if (!flutter_controller_->engine() || !flutter_controller_->view()) {
     return false;
   }
+
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
+
+  window_icon_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "lunora_realms/window_icon",
+          &flutter::StandardMethodCodec::GetInstance());
+  window_icon_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() != "setWindowIcon") {
+          result->NotImplemented();
+          return;
+        }
+
+        const auto* icon_path =
+            std::get_if<std::string>(call.arguments());
+        if (icon_path == nullptr || icon_path->empty()) {
+          result->Error("invalid_arguments", "Expected a non-empty icon path.");
+          return;
+        }
+
+        const int path_length = MultiByteToWideChar(
+            CP_UTF8, 0, icon_path->c_str(), -1, nullptr, 0);
+        if (path_length <= 1) {
+          result->Error("invalid_path", "Could not decode the icon path.");
+          return;
+        }
+
+        std::wstring wide_path(static_cast<size_t>(path_length), L'\0');
+        MultiByteToWideChar(CP_UTF8, 0, icon_path->c_str(), -1,
+                            wide_path.data(), path_length);
+
+        HICON new_icon = static_cast<HICON>(LoadImageW(
+            nullptr, wide_path.c_str(), IMAGE_ICON, 0, 0,
+            LR_LOADFROMFILE | LR_DEFAULTSIZE));
+        if (new_icon == nullptr) {
+          result->Error("icon_load_failed", "Windows could not load the theme icon.");
+          return;
+        }
+
+        HWND window = GetHandle();
+        if (window == nullptr) {
+          DestroyIcon(new_icon);
+          result->Error("window_unavailable", "The application window is unavailable.");
+          return;
+        }
+
+        SendMessageW(window, WM_SETICON, ICON_BIG,
+                     reinterpret_cast<LPARAM>(new_icon));
+        SendMessageW(window, WM_SETICON, ICON_SMALL,
+                     reinterpret_cast<LPARAM>(new_icon));
+
+        if (theme_icon_ != nullptr) {
+          DestroyIcon(theme_icon_);
+        }
+        theme_icon_ = new_icon;
+        result->Success(flutter::EncodableValue(true));
+      });
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
   });
-
-  // Flutter can complete the first frame before the "show window" callback is
-  // registered. The following call ensures a frame is pending to ensure the
-  // window is shown. It is a no-op if the first frame hasn't completed yet.
   flutter_controller_->ForceRedraw();
-
   return true;
 }
 
 void FlutterWindow::OnDestroy() {
+  window_icon_channel_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
-
   Win32Window::OnDestroy();
 }
 
-LRESULT
-FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
-                              WPARAM const wparam,
-                              LPARAM const lparam) noexcept {
-  // Give Flutter, including plugins, an opportunity to handle window messages.
+LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
+                                      WPARAM const wparam,
+                                      LPARAM const lparam) noexcept {
   if (flutter_controller_) {
     std::optional<LRESULT> result =
         flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam,

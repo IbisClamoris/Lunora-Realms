@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'domain/build_engine.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:path/path.dart' as p;
@@ -121,16 +122,35 @@ class RealmsApp extends StatefulWidget {
   @override State<RealmsApp> createState()=>_RealmsAppState();
 }
 class _RealmsAppState extends State<RealmsApp> {
+  static const MethodChannel _windowIconChannel = MethodChannel('lunora_realms/window_icon');
   RealmTheme theme=RealmTheme.all[3];
   @override void initState(){super.initState();_load();}
   Future<void> _load() async {
-    final p=await SharedPreferences.getInstance();
-    final id=p.getString('realm_theme');
-    if(mounted)setState(()=>theme=RealmTheme.all.firstWhere((x)=>x.id==id,orElse:()=>RealmTheme.all[3]));
+    final prefs=await SharedPreferences.getInstance();
+    final id=prefs.getString('realm_theme');
+    if(mounted) {
+      setState(()=>theme=RealmTheme.all.firstWhere((x)=>x.id==id,orElse:()=>RealmTheme.all[3]));
+      await _updateWindowIcon(theme);
+    }
+  }
+  Future<void> _updateWindowIcon(RealmTheme selectedTheme) async {
+    if (!Platform.isWindows) return;
+    try {
+      final iconData = await rootBundle.load('assets/icons/themes/${selectedTheme.id}.ico');
+      final directory = await getApplicationSupportDirectory();
+      final iconFile = File(p.join(directory.path, 'lunora_realms_${selectedTheme.id}.ico'));
+      final bytes = iconData.buffer.asUint8List(iconData.offsetInBytes, iconData.lengthInBytes);
+      await iconFile.writeAsBytes(bytes, flush: true);
+      await _windowIconChannel.invokeMethod<bool>('setWindowIcon', iconFile.path);
+    } catch (_) {
+      // Keep the current window icon if the theme asset cannot be applied.
+    }
   }
   Future<void> _change(RealmTheme t) async {
     setState(()=>theme=t);
-    final p=await SharedPreferences.getInstance(); await p.setString('realm_theme',t.id);
+    final prefs=await SharedPreferences.getInstance();
+    await prefs.setString('realm_theme',t.id);
+    await _updateWindowIcon(t);
   }
   @override Widget build(BuildContext context)=>MaterialApp(
     title:'Lunora Realms',debugShowCheckedModeBanner:false,

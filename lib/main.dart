@@ -90,6 +90,29 @@ class Game {
   );
 }
 
+class RealmCharacter {
+  final int? id;
+  final int? gameId;
+  final String name, role, appearance, biography, notes, attributes;
+
+  const RealmCharacter({
+    this.id, this.gameId, required this.name, this.role = '',
+    this.appearance = '', this.biography = '', this.notes = '',
+    this.attributes = '[]',
+  });
+
+  factory RealmCharacter.fromMap(Map<String, Object?> map) => RealmCharacter(
+    id: map['id'] as int?,
+    gameId: map['game_id'] as int?,
+    name: map['name'] as String,
+    role: map['role'] as String? ?? '',
+    appearance: map['appearance'] as String? ?? '',
+    biography: map['biography'] as String? ?? '',
+    notes: map['notes'] as String? ?? '',
+    attributes: map['attributes'] as String? ?? '[]',
+  );
+}
+
 class GameBuild {
   final int? id;
   final int gameId;
@@ -121,14 +144,20 @@ class GameStore {
     await Directory(dir.path).create(recursive:true);
     db=await openDatabase(
       p.join(dir.path,'lunora_realms.db'),
-      version: 3,
+      version: 4,
       onCreate: (d,v) async {
         await d.execute('CREATE TABLE games(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,platform TEXT NOT NULL,status TEXT NOT NULL,genre TEXT NOT NULL,steam_app_id INTEGER,playtime_minutes INTEGER,icon_url TEXT,header_url TEXT)');
         await d.execute('CREATE TABLE builds(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,title TEXT NOT NULL,schema_id TEXT NOT NULL,data TEXT NOT NULL,updated_at TEXT NOT NULL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)');
         await d.execute('CREATE INDEX idx_builds_game_id ON builds(game_id)');
+        await d.execute("CREATE TABLE characters(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER,name TEXT NOT NULL,role TEXT NOT NULL DEFAULT '',appearance TEXT NOT NULL DEFAULT '',biography TEXT NOT NULL DEFAULT '',notes TEXT NOT NULL DEFAULT '',attributes TEXT NOT NULL DEFAULT '[]',FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE SET NULL)");
+        await d.execute("CREATE TABLE character_builds(character_id INTEGER NOT NULL,build_id INTEGER NOT NULL,PRIMARY KEY(character_id,build_id),FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE,FOREIGN KEY(build_id) REFERENCES builds(id) ON DELETE CASCADE)");
         await d.execute('CREATE UNIQUE INDEX idx_games_steam_app_id ON games(steam_app_id) WHERE steam_app_id IS NOT NULL');
       },
       onUpgrade: (d, oldVersion, newVersion) async {
+        if (oldVersion < 4) {
+          await d.execute("CREATE TABLE characters(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER,name TEXT NOT NULL,role TEXT NOT NULL DEFAULT '',appearance TEXT NOT NULL DEFAULT '',biography TEXT NOT NULL DEFAULT '',notes TEXT NOT NULL DEFAULT '',attributes TEXT NOT NULL DEFAULT '[]',FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE SET NULL)");
+          await d.execute("CREATE TABLE character_builds(character_id INTEGER NOT NULL,build_id INTEGER NOT NULL,PRIMARY KEY(character_id,build_id),FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE,FOREIGN KEY(build_id) REFERENCES builds(id) ON DELETE CASCADE)");
+        }
         if (oldVersion < 2) {
           await d.execute('CREATE TABLE builds(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,title TEXT NOT NULL,schema_id TEXT NOT NULL,data TEXT NOT NULL,updated_at TEXT NOT NULL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)');
           await d.execute('CREATE INDEX idx_builds_game_id ON builds(game_id)');
@@ -233,6 +262,51 @@ class GameStore {
       'data': build.data,
       'updated_at': build.updatedAt.toIso8601String(),
     }, where: 'id = ?', whereArgs: [build.id]);
+  }
+
+  Future<List<RealmCharacter>> characters() async =>
+      (await db!.query('characters', orderBy: 'name COLLATE NOCASE'))
+          .map(RealmCharacter.fromMap).toList();
+
+  Future<void> saveCharacter(RealmCharacter character) async {
+    final values = {
+      'game_id': character.gameId,
+      'name': character.name,
+      'role': character.role,
+      'appearance': character.appearance,
+      'biography': character.biography,
+      'notes': character.notes,
+      'attributes': character.attributes,
+    };
+    if (character.id == null) {
+      await db!.insert('characters', values);
+    } else {
+      await db!.update('characters', values,
+        where: 'id = ?', whereArgs: [character.id]);
+    }
+  }
+
+  Future<void> deleteCharacter(int id) async =>
+      db!.delete('characters', where: 'id = ?', whereArgs: [id]);
+
+  Future<List<GameBuild>> characterBuilds(int characterId) async {
+    final rows = await db!.rawQuery(
+      'SELECT b.* FROM builds b INNER JOIN character_builds cb ON cb.build_id = b.id WHERE cb.character_id = ? ORDER BY b.updated_at DESC',
+      [characterId],
+    );
+    return rows.map(GameBuild.fromMap).toList();
+  }
+
+  Future<void> attachBuild(int characterId, int buildId) async {
+    await db!.insert('character_builds', {
+      'character_id': characterId, 'build_id': buildId,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+  }
+
+  Future<void> detachBuild(int characterId, int buildId) async {
+    await db!.delete('character_builds',
+      where: 'character_id = ? AND build_id = ?',
+      whereArgs: [characterId, buildId]);
   }
 }
 
@@ -395,11 +469,217 @@ class _ShellState extends State<Shell>{
   Widget _body(RealmTheme t,bool compact){
     if(page==0||page==1)return _libraryHome(t,compact,showAll:page==1);
     if(page==2)return _buildLibrary(t,compact);
+    if(page==3)return _charactersPage(t,compact);
     if(page==7)return _settings(t);
     final title=nav[page].title;
     final subtitle=switch(page){2=>'Сборки персонажей и планы прокачки.',3=>'Герои и их игровые истории.',4=>'Заметки и хроники прохождения.',5=>'Трофеи из твоих игр.',_=>'Игровое время и статистика.'};
     return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[ThemeIcon(theme:t,name:'wishes',size:40),const SizedBox(height:14),Text(title,style:TextStyle(color:t.text,fontSize:27)),const SizedBox(height:8),Text(subtitle,style:TextStyle(color:t.muted))]));
   }
+  Widget _charactersPage(RealmTheme t, bool compact) =>
+    FutureBuilder<List<RealmCharacter>>(
+      key: ValueKey(refresh),
+      future: GameStore.instance.characters(),
+      builder: (context, snapshot) {
+        final items = snapshot.data ?? [];
+        return SingleChildScrollView(
+          padding: EdgeInsets.all(compact ? 18 : 30),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('ТВОИ ГЕРОИ', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 2)),
+                const SizedBox(height: 7),
+                Text('Персонажи', style: TextStyle(color: t.text, fontSize: 29)),
+                Text('Истории, характеристики и билды.', style: TextStyle(color: t.muted, fontSize: 12)),
+              ])),
+              FilledButton.icon(onPressed: () => _editCharacter(t, null),
+                icon: const Icon(Icons.add), label: const Text('Добавить')),
+            ]),
+            const SizedBox(height: 22),
+            if (items.isEmpty)
+              _card(t, Padding(padding: const EdgeInsets.all(28), child: Center(child: Column(children: [
+                ThemeIcon(theme: t, name: 'diary', size: 38),
+                const SizedBox(height: 12),
+                Text('Здесь пока нет персонажей', style: TextStyle(color: t.text, fontSize: 17)),
+                const SizedBox(height: 6),
+                Text('Создай героя и привяжи его к игре.', style: TextStyle(color: t.muted, fontSize: 12)),
+              ]))))
+            else
+              Wrap(spacing: 13, runSpacing: 13, children: items.map((c) => InkWell(
+                onTap: () => _showCharacter(t, c),
+                borderRadius: BorderRadius.circular(14),
+                child: Container(width: compact ? 240 : 285, padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: t.accent.withValues(alpha: .2))),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      ThemeIcon(theme: t, name: 'diary', size: 28),
+                      const SizedBox(width: 10),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(c.name, style: TextStyle(color: t.text, fontWeight: FontWeight.w600)),
+                        Text(c.role.isEmpty ? 'Без роли' : c.role, style: TextStyle(color: t.muted, fontSize: 11)),
+                      ])),
+                    ]),
+                    const SizedBox(height: 10),
+                    FutureBuilder<Game?>(
+                      future: c.gameId == null ? Future.value(null) : GameStore.instance.game(c.gameId!),
+                      builder: (context, s) => Text(s.data?.title ?? 'Игра не привязана',
+                        style: TextStyle(color: t.accent, fontSize: 11))),
+                    if (c.biography.isNotEmpty) Text(c.biography, maxLines: 2,
+                      overflow: TextOverflow.ellipsis, style: TextStyle(color: t.muted, fontSize: 11)),
+                  ]),
+                ),
+              )).toList()),
+          ]),
+        );
+      },
+    );
+
+  Future<void> _editCharacter(RealmTheme t, RealmCharacter? character) async {
+    final name = TextEditingController(text: character?.name ?? '');
+    final role = TextEditingController(text: character?.role ?? '');
+    final appearance = TextEditingController(text: character?.appearance ?? '');
+    final biography = TextEditingController(text: character?.biography ?? '');
+    final notes = TextEditingController(text: character?.notes ?? '');
+    List<dynamic> oldStats = [];
+    try { final v = jsonDecode(character?.attributes ?? '[]'); if (v is List) oldStats = v; } catch (_) {}
+    final stats = oldStats.map((v) => [TextEditingController(text: v['name'] ?? ''), TextEditingController(text: v['value'] ?? '')]).toList();
+    if (stats.isEmpty) stats.add([TextEditingController(), TextEditingController()]);
+    final games = await GameStore.instance.games();
+    int? gameId = character?.gameId;
+    final form = GlobalKey<FormState>();
+    final saved = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, update) => AlertDialog(
+        backgroundColor: t.surface,
+        title: Text(character == null ? 'Новый персонаж' : 'Редактировать персонажа'),
+        content: SizedBox(width: 540, child: Form(key: form, child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Имя'),
+              validator: (v) => v == null || v.trim().isEmpty ? 'Укажи имя' : null),
+            DropdownButtonFormField<int?>(
+              initialValue: gameId, decoration: const InputDecoration(labelText: 'Связанная игра'),
+              items: [const DropdownMenuItem<int?>(value: null, child: Text('Не привязывать')),
+                ...games.map((g) => DropdownMenuItem<int?>(value: g.id, child: Text(g.title)))],
+              onChanged: (v) => update(() => gameId = v)),
+            TextFormField(controller: role, decoration: const InputDecoration(labelText: 'Класс / роль / происхождение')),
+            TextFormField(controller: appearance, maxLines: 3, decoration: const InputDecoration(labelText: 'Внешность')),
+            TextFormField(controller: biography, maxLines: 4, decoration: const InputDecoration(labelText: 'Биография и история')),
+            const SizedBox(height: 12),
+            Align(alignment: Alignment.centerLeft, child: Text('ХАРАКТЕРИСТИКИ',
+              style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 1.5))),
+            ...stats.asMap().entries.map((e) => Row(children: [
+              Expanded(flex: 3, child: TextField(controller: e.value[0], decoration: const InputDecoration(hintText: 'Название'))),
+              const SizedBox(width: 8),
+              Expanded(flex: 2, child: TextField(controller: e.value[1], decoration: const InputDecoration(hintText: 'Значение'))),
+              IconButton(onPressed: stats.length == 1 ? null : () => update(() { stats.removeAt(e.key); }),
+                icon: const Icon(Icons.remove_circle_outline, size: 18)),
+            ])),
+            Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+              onPressed: () => update(() => stats.add([TextEditingController(), TextEditingController()])),
+              icon: const Icon(Icons.add), label: const Text('Добавить характеристику'))),
+            TextFormField(controller: notes, maxLines: 3, decoration: const InputDecoration(labelText: 'Заметки')),
+          ]),
+        ))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена')),
+          FilledButton(onPressed: () { if (form.currentState!.validate()) Navigator.pop(ctx, true); },
+            child: const Text('Сохранить')),
+        ],
+      ),
+    ));
+    if (saved == true) {
+      final values = stats.where((r) => r[0].text.trim().isNotEmpty)
+        .map((r) => {'name': r[0].text.trim(), 'value': r[1].text.trim()}).toList();
+      await GameStore.instance.saveCharacter(RealmCharacter(
+        id: character?.id, gameId: gameId, name: name.text.trim(), role: role.text.trim(),
+        appearance: appearance.text.trim(), biography: biography.text.trim(),
+        notes: notes.text.trim(), attributes: jsonEncode(values)));
+      if (mounted) setState(() => refresh++);
+    }
+    for (final c in [name, role, appearance, biography, notes]) { c.dispose(); }
+    for (final r in stats) { for (final c in r) { c.dispose(); } }
+  }
+
+  Future<void> _showCharacter(RealmTheme t, RealmCharacter c) async {
+    await showDialog<void>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, update) => AlertDialog(
+        backgroundColor: t.surface,
+        title: Text(c.name, style: TextStyle(color: t.text)),
+        content: SizedBox(width: 540, child: SingleChildScrollView(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (c.role.isNotEmpty) Text(c.role, style: TextStyle(color: t.accent)),
+            if (c.gameId != null) FutureBuilder<Game?>(
+              future: GameStore.instance.game(c.gameId!),
+              builder: (context, s) => Text(s.data?.title ?? '', style: TextStyle(color: t.muted, fontSize: 11))),
+            if (c.appearance.isNotEmpty) ...[
+              const SizedBox(height: 12), Text('ВНЕШНОСТЬ', style: TextStyle(color: t.accent, fontSize: 10)),
+              Text(c.appearance, style: TextStyle(color: t.text)),
+            ],
+            if (c.biography.isNotEmpty) ...[
+              const SizedBox(height: 12), Text('БИОГРАФИЯ', style: TextStyle(color: t.accent, fontSize: 10)),
+              Text(c.biography, style: TextStyle(color: t.text)),
+            ],
+            const SizedBox(height: 12), Text('ХАРАКТЕРИСТИКИ', style: TextStyle(color: t.accent, fontSize: 10)),
+            ...(() { try { return (jsonDecode(c.attributes) as List).map((v) => ListTile(
+              dense: true, title: Text(v['name'], style: TextStyle(color: t.muted)),
+              trailing: Text(v['value'], style: TextStyle(color: t.text)))).toList(); } catch (_) { return <Widget>[]; } })(),
+            const SizedBox(height: 12), Text('СВЯЗАННЫЕ БИЛДЫ', style: TextStyle(color: t.accent, fontSize: 10)),
+            FutureBuilder<List<GameBuild>>(
+              key: ValueKey(refresh), future: GameStore.instance.characterBuilds(c.id!),
+              builder: (context, s) {
+                final list = s.data ?? [];
+                return Column(children: [
+                  if (list.isEmpty) Text('Пока нет привязанных билдов', style: TextStyle(color: t.muted)),
+                  ...list.map((b) => ListTile(dense: true, title: Text(b.title, style: TextStyle(color: t.text)),
+                    subtitle: Text(BuildEngine.byId(b.schemaId).name),
+                    trailing: IconButton(icon: const Icon(Icons.link_off), onPressed: () async {
+                      await GameStore.instance.detachBuild(c.id!, b.id!); update(() => refresh++);
+                    }))),
+                  TextButton.icon(onPressed: () async {
+                    await _attachCharacterBuild(t, c); update(() => refresh++);
+                  }, icon: const Icon(Icons.add_link), label: const Text('Привязать билд')),
+                ]);
+              }),
+            if (c.notes.isNotEmpty) ...[
+              const SizedBox(height: 12), Text('ЗАМЕТКИ', style: TextStyle(color: t.accent, fontSize: 10)),
+              Text(c.notes, style: TextStyle(color: t.text)),
+            ],
+          ],
+        ))),
+        actions: [
+          TextButton(onPressed: () async { Navigator.pop(ctx); await _editCharacter(t, c); },
+            child: const Text('Редактировать')),
+          TextButton(onPressed: () async {
+            await GameStore.instance.deleteCharacter(c.id!);
+            if (mounted) setState(() => refresh++);
+            if (ctx.mounted) Navigator.pop(ctx);
+          }, child: const Text('Удалить')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Закрыть')),
+        ],
+      ),
+    ));
+  }
+
+  Future<void> _attachCharacterBuild(RealmTheme t, RealmCharacter c) async {
+    final builds = await GameStore.instance.builds(gameId: c.gameId);
+    if (builds.isEmpty) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Для этой игры пока нет билдов.')));
+      return;
+    }
+    int? selected = builds.first.id;
+    final id = await showDialog<int>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, update) => AlertDialog(
+        backgroundColor: t.surface, title: const Text('Привязать билд'),
+        content: DropdownButtonFormField<int>(initialValue: selected,
+          items: builds.map((b) => DropdownMenuItem(value: b.id, child: Text(b.title))).toList(),
+          onChanged: (v) => update(() => selected = v)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, selected), child: const Text('Привязать')),
+        ],
+      )));
+    if (id != null) await GameStore.instance.attachBuild(c.id!, id);
+  }
+
   Widget _libraryHome(RealmTheme t,bool compact,{required bool showAll})=>FutureBuilder<List<Game>>(
     key:ValueKey(refresh),future:GameStore.instance.games(),builder:(context,s){
       final games=s.data??[];

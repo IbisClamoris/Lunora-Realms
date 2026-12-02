@@ -25,21 +25,77 @@ Future<void> main() async {
 }
 
 class RealmTheme {
-  final String id, name, decor, decorSecondary, brandMark;
+  final String id, name, decor, decorSecondary, decorThird, brandMark;
   final Color bg, surface, panel, accent, text, muted;
   const RealmTheme(this.id, this.name, this.bg, this.surface, this.panel,
-      this.accent, this.text, this.muted, this.decor, this.decorSecondary, this.brandMark);
+      this.accent, this.text, this.muted, this.decor, this.decorSecondary, this.decorThird, this.brandMark);
   static const all = <RealmTheme>[
-    RealmTheme('botanical','Botanical',Color(0xFFF0F1E8),Color(0xFFFAF9F2),Color(0xFFE2E8D9),Color(0xFF71845E),Color(0xFF303A2B),Color(0xFF65715D),'assets/themes/botanical/decor/vetochka-evkalipta.svg','assets/themes/botanical/decor/rastitelnyy-siluet.svg','assets/themes/botanical/decor/vetochka-evkalipta.svg'),
-    RealmTheme('lavender','Lavender',Color(0xFFF0ECF5),Color(0xFFFAF7FC),Color(0xFFE5DDED),Color(0xFF9580AE),Color(0xFF393044),Color(0xFF71667D),'assets/themes/lavender/decor/vetochka-lavandy.svg','assets/themes/lavender/decor/buket-lavandy.svg','assets/themes/lavender/decor/vetochka-lavandy.svg'),
-    RealmTheme('midnight','Midnight',Color(0xFF171B30),Color(0xFF202641),Color(0xFF292F4D),Color(0xFFB4A7DF),Color(0xFFF5F1FC),Color(0xFFD0CBE0),'assets/themes/midnight/decor/alhimicheskiy-ornament.svg','assets/themes/midnight/decor/sozvezdie.svg','assets/themes/midnight/decor/alhimicheskiy-ornament.svg'),
-    RealmTheme('moonlight','Moonlight',Color(0xFF202943),Color(0xFF293451),Color(0xFF34415F),Color(0xFFC8CBEA),Color(0xFFFAF8FF),Color(0xFFD5D9EA),'assets/themes/moonlight/decor/vetochka-s-lunoy.svg','assets/themes/moonlight/decor/sozvezdie.svg','assets/themes/moonlight/decor/malenkaya-luna.svg'),
-    RealmTheme('rose_garden','Rose Garden',Color(0xFFF5ECEB),Color(0xFFFCF7F4),Color(0xFFEEDCDA),Color(0xFFB77D84),Color(0xFF49343A),Color(0xFF7C6268),'assets/themes/rose_garden/decor/roza.svg','assets/themes/rose_garden/decor/venok.svg','assets/themes/rose_garden/decor/roza.svg'),
-    RealmTheme('vintage_library','Vintage Library',Color(0xFFEAE0CC),Color(0xFFF7F0E2),Color(0xFFDED0B5),Color(0xFF92734B),Color(0xFF382D22),Color(0xFF71604D),'assets/themes/vintage_library/decor/raskrytaya-kniga.svg','assets/themes/vintage_library/decor/chernilnica-s-perom.svg','assets/themes/vintage_library/decor/chernilnica-s-perom.svg'),
+    RealmTheme('botanical','Botanical',Color(0xFFF0F1E8),Color(0xFFFAF9F2),Color(0xFFE2E8D9),Color(0xFF71845E),Color(0xFF303A2B),Color(0xFF65715D),'assets/themes/botanical/decor/vetochka-evkalipta.svg','assets/themes/botanical/decor/rastitelnyy-siluet.svg','assets/themes/botanical/decor/gerbarnaya-kompoziciya.svg','assets/themes/botanical/decor/vetochka-evkalipta.svg'),
+    RealmTheme('lavender','Lavender',Color(0xFFF0ECF5),Color(0xFFFAF7FC),Color(0xFFE5DDED),Color(0xFF9580AE),Color(0xFF393044),Color(0xFF71667D),'assets/themes/lavender/decor/vetochka-lavandy.svg','assets/themes/lavender/decor/buket-lavandy.svg','assets/themes/lavender/decor/cvetochnaya-kompoziciya.svg','assets/themes/lavender/decor/vetochka-lavandy.svg'),
+    RealmTheme('midnight','Midnight',Color(0xFF171B30),Color(0xFF202641),Color(0xFF292F4D),Color(0xFFB4A7DF),Color(0xFFF5F1FC),Color(0xFFD0CBE0),'assets/themes/midnight/decor/alhimicheskiy-ornament.svg','assets/themes/midnight/decor/sozvezdie.svg','assets/themes/midnight/decor/zvezdnaya-rossyp.svg','assets/themes/midnight/decor/alhimicheskiy-ornament.svg'),
+    RealmTheme('moonlight','Moonlight',Color(0xFF202943),Color(0xFF293451),Color(0xFF34415F),Color(0xFFC8CBEA),Color(0xFFFAF8FF),Color(0xFFD5D9EA),'assets/themes/moonlight/decor/vetochka-s-lunoy.svg','assets/themes/moonlight/decor/sozvezdie.svg','assets/themes/moonlight/decor/nebolshie-zvezdy.svg','assets/themes/moonlight/decor/malenkaya-luna.svg'),
+    RealmTheme('rose_garden','Rose Garden',Color(0xFFF5ECEB),Color(0xFFFCF7F4),Color(0xFFEEDCDA),Color(0xFFB77D84),Color(0xFF49343A),Color(0xFF7C6268),'assets/themes/rose_garden/decor/roza.svg','assets/themes/rose_garden/decor/venok.svg','assets/themes/rose_garden/decor/cvetochnaya-kompoziciya.svg','assets/themes/rose_garden/decor/roza.svg'),
+    RealmTheme('vintage_library','Vintage Library',Color(0xFFEAE0CC),Color(0xFFF7F0E2),Color(0xFFDED0B5),Color(0xFF92734B),Color(0xFF382D22),Color(0xFF71604D),'assets/themes/vintage_library/decor/raskrytaya-kniga.svg','assets/themes/vintage_library/decor/chernilnica-s-perom.svg','assets/themes/vintage_library/decor/bibliotechnaya-kompoziciya.svg','assets/themes/vintage_library/decor/chernilnica-s-perom.svg'),
   ];
   bool get dark => id == 'midnight' || id == 'moonlight';
 }
 
+class ThemeOrnaments extends StatelessWidget {
+  final RealmTheme theme;
+  const ThemeOrnaments({super.key, required this.theme});
+
+  Widget _art(String asset, double opacity, {double angle = 0}) => Opacity(
+    opacity: opacity,
+    child: Transform.rotate(
+      angle: angle,
+      child: SvgPicture.asset(asset, fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => const SizedBox()),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final t = theme;
+    switch (t.id) {
+      case 'botanical':
+        return Stack(children: [
+          Positioned(right: -35, top: -30, width: 310, height: 310, child: _art(t.decor, .24)),
+          Positioned(left: -65, bottom: -75, width: 270, height: 270, child: _art(t.decorSecondary, .19, angle: 3.14)),
+          Positioned(right: 170, bottom: 24, width: 150, height: 150, child: _art(t.decorThird, .13)),
+        ]);
+      case 'lavender':
+        return Stack(children: [
+          Positioned(left: -45, top: 85, width: 245, height: 300, child: _art(t.decor, .19, angle: -.22)),
+          Positioned(right: -45, bottom: -65, width: 300, height: 300, child: _art(t.decorSecondary, .22)),
+          Positioned(right: 250, top: -55, width: 175, height: 175, child: _art(t.decorThird, .13, angle: .4)),
+        ]);
+      case 'midnight':
+        return Stack(children: [
+          Positioned(right: -25, top: -55, width: 330, height: 330, child: _art(t.decor, .25)),
+          Positioned(left: -55, bottom: -65, width: 270, height: 270, child: _art(t.decorSecondary, .2)),
+          Positioned(right: 220, bottom: 15, width: 180, height: 180, child: _art(t.decorThird, .16)),
+        ]);
+      case 'moonlight':
+        return Stack(children: [
+          Positioned(right: -20, top: -35, width: 300, height: 300, child: _art(t.decor, .25)),
+          Positioned(right: 80, bottom: -75, width: 260, height: 260, child: _art(t.decorSecondary, .18, angle: 3.14)),
+          Positioned(left: -35, top: 180, width: 190, height: 190, child: _art(t.decorThird, .16)),
+        ]);
+      case 'rose_garden':
+        return Stack(children: [
+          Positioned(right: -35, top: -45, width: 300, height: 300, child: _art(t.decor, .22)),
+          Positioned(left: -55, bottom: -65, width: 270, height: 270, child: _art(t.decorSecondary, .2, angle: 3.14)),
+          Positioned(right: 230, top: 110, width: 170, height: 170, child: _art(t.decorThird, .14)),
+        ]);
+      default:
+        return Stack(children: [
+          Positioned(left: -35, top: -35, width: 290, height: 290, child: _art(t.decor, .2)),
+          Positioned(right: -45, bottom: -65, width: 300, height: 300, child: _art(t.decorSecondary, .22, angle: 3.14)),
+          Positioned(right: 210, top: 70, width: 180, height: 180, child: _art(t.decorThird, .14)),
+        ]);
+    }
+  }
+}
 class ThemeIcon extends StatelessWidget {
   final RealmTheme theme;
   final String name;
@@ -714,8 +770,7 @@ class _ShellState extends State<Shell>{
         if(!compact) _sidebar(t),
         Expanded(child:Stack(children:[
           Positioned.fill(child:ColoredBox(color:t.bg)),
-          Positioned(right:-40,top:-35,width:300,height:300,child:IgnorePointer(child:Opacity(opacity:t.dark ? .23 : .20,child:SvgPicture.asset(t.decor,fit:BoxFit.contain,errorBuilder:(_, _, _) =>const SizedBox())))),
-          Positioned(left:-55,bottom:-65,width:250,height:250,child:IgnorePointer(child:Opacity(opacity:t.dark ? .16 : .13,child:Transform.rotate(angle:3.14,child:SvgPicture.asset(t.decorSecondary,fit:BoxFit.contain,errorBuilder:(_, _, _) =>const SizedBox()))))),
+          Positioned.fill(child: IgnorePointer(child: ThemeOrnaments(theme: t))),
           Column(children:[_topbar(t,compact),Expanded(child:_body(t,compact))])
         ]))
       ]);
@@ -2078,15 +2133,7 @@ class _ShellState extends State<Shell>{
         title: Text(game.title),
       ),
       body: Stack(children: [
-        Positioned(right: -40, top: -30, width: 280, height: 280,
-          child: IgnorePointer(child: Opacity(opacity: t.dark ? .22 : .19,
-            child: SvgPicture.asset(t.decor, fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => const SizedBox())))),
-        Positioned(left: -45, bottom: -55, width: 210, height: 210,
-          child: IgnorePointer(child: Opacity(opacity: t.dark ? .15 : .12,
-            child: Transform.rotate(angle: 3.14,
-              child: SvgPicture.asset(t.decorSecondary, fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const SizedBox()))))),
+        Positioned.fill(child: IgnorePointer(child: ThemeOrnaments(theme: t))),
         FutureBuilder<List<dynamic>>(
           future: Future.wait<dynamic>([
             GameStore.instance.builds(gameId: game.id),

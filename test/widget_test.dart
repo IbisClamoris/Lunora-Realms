@@ -12,11 +12,21 @@ void main() {
 
   test('each theme has its own background ornaments and brand mark', () async {
     for (final theme in RealmTheme.all) {
-      for (final asset in [theme.decor, theme.decorSecondary, theme.brandMark]) {
+      for (final asset in [
+        theme.decor,
+        theme.decorSecondary,
+        theme.decorThird,
+        theme.brandMark,
+      ]) {
         final svg = await rootBundle.loadString(asset);
         expect(svg, contains('<svg'), reason: '${theme.name}: $asset');
       }
     }
+  });
+
+  test('each theme uses a distinct third ornament asset', () {
+    final assets = RealmTheme.all.map((theme) => theme.decorThird).toSet();
+    expect(assets.length, 6);
   });
 
   test('each Lunora theme has a matching Windows icon asset', () async {
@@ -28,9 +38,24 @@ void main() {
 
   test('all interface glyphs exist in every theme icon family', () async {
     const glyphs = [
-      'reminder', 'warning', 'menu', 'check', 'view', 'expand', 'filter',
-      'wishes', 'add', 'games', 'tasks', 'calendar', 'diary', 'books',
-      'success', 'study', 'settings', 'planner',
+      'reminder',
+      'warning',
+      'menu',
+      'check',
+      'view',
+      'expand',
+      'filter',
+      'wishes',
+      'add',
+      'games',
+      'tasks',
+      'calendar',
+      'diary',
+      'books',
+      'success',
+      'study',
+      'settings',
+      'planner',
     ];
     for (final theme in RealmTheme.all) {
       for (final glyph in glyphs) {
@@ -85,17 +110,19 @@ void main() {
       'appId': 292030,
       'gameName': 'The Witcher 3',
       'source': {'player': true, 'schema': true, 'global': true},
-      'achievements': [{
-        'apiName': 'ACH_TEST',
-        'name': 'A Test',
-        'description': 'A test achievement',
-        'icon': 'https://example.test/unlocked.jpg',
-        'iconGray': 'https://example.test/locked.jpg',
-        'hidden': false,
-        'achieved': true,
-        'unlockTime': 1700000000,
-        'rarity': 12.5,
-      }],
+      'achievements': [
+        {
+          'apiName': 'ACH_TEST',
+          'name': 'A Test',
+          'description': 'A test achievement',
+          'icon': 'https://example.test/unlocked.jpg',
+          'iconGray': 'https://example.test/locked.jpg',
+          'hidden': false,
+          'achieved': true,
+          'unlockTime': 1700000000,
+          'rarity': 12.5,
+        },
+      ],
     });
     expect(set.appId, 292030);
     expect(set.schemaAvailable, isTrue);

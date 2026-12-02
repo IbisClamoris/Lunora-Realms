@@ -102,12 +102,29 @@ const server = http.createServer(async (req, res) => {
       if (!pending || pending.status !== 'pending') return page(res, 400, 'Lunora Realms', 'Ссылка авторизации устарела. Вернись в приложение и начни подключение заново.');
       const params = Object.fromEntries(url.searchParams.entries());
       const claimedId = params['openid.claimed_id'];
+      const identity = params['openid.identity'];
       const steamId = steamIdFromClaimedId(claimedId);
-      const expectedReturnTo = `${PUBLIC_BASE_URL}/auth/steam/callback?state=${encodeURIComponent(state)}`;
-      if (!steamId || params['openid.return_to'] !== expectedReturnTo ||
-          params['openid.op_endpoint'] !== 'https://steamcommunity.com/openid/') {
-        states.delete(state);
-        return page(res, 400, 'Lunora Realms', 'Steam вернул некорректный ответ авторизации.');
+      const expectedReturnTo = new URL(PUBLIC_BASE_URL + '/auth/steam/callback?state=' + encodeURIComponent(state));
+      let returnedTo;
+      try { returnedTo = new URL(params['openid.return_to'] || ''); } catch { returnedTo = null; }
+      const returnToMatches = returnedTo && returnedTo.origin === expectedReturnTo.origin &&
+        returnedTo.pathname === expectedReturnTo.pathname && returnedTo.searchParams.get('state') === state;
+      const endpointUrl = new URL(params['openid.op_endpoint'] || 'http://invalid');
+      const endpointMatches = endpointUrl.origin === 'https://steamcommunity.com' && ['/openid', '/openid/login'].includes(endpointUrl.pathname.replace(/\/+$/, ''));
+      const signed = (params['openid.signed'] || '').split(',');
+      const requiredSigned = ['op_endpoint', 'claimed_id', 'identity', 'return_to', 'response_nonce', 'assoc_handle'];
+      let validationError = null;
+      if (!steamId) validationError = 'Steam ID РІ РѕС‚РІРµС‚Рµ РёРјРµРµС‚ РЅРµРёР·РІРµСЃС‚РЅС‹Р№ С„РѕСЂРјР°С‚.';
+      else if (identity !== claimedId) validationError = 'Steam РІРµСЂРЅСѓР» СЂР°Р·РЅС‹Рµ identity Рё claimed_id.';
+      else if (!returnToMatches) validationError = 'РђРґСЂРµСЃ РІРѕР·РІСЂР°С‚Р° Steam РЅРµ СЃРѕРІРїР°РґР°РµС‚ СЃ Р·Р°РїСЂРѕСЃРѕРј Lunora.';
+      else if (!endpointMatches) validationError = 'РќРµРёР·РІРµСЃС‚РЅС‹Р№ OpenID endpoint.';
+      else if (params['openid.ns'] !== 'http://specs.openid.net/auth/2.0' || params['openid.mode'] !== 'id_res') validationError = 'РќРµРІРµСЂРЅС‹Р№ С„РѕСЂРјР°С‚ OpenID-РѕС‚РІРµС‚Р°.';
+      else if (!requiredSigned.every((field) => signed.includes(field))) validationError = 'РџРѕРґРїРёСЃСЊ Steam РЅРµ РїРѕРєСЂС‹РІР°РµС‚ РѕР±СЏР·Р°С‚РµР»СЊРЅС‹Рµ РїРѕР»СЏ.';
+      if (validationError) {
+        pending.status = 'failed';
+        pending.error = validationError;
+        pending.expiresAt = Date.now() + STATE_TTL_MS;
+        return page(res, 400, 'Lunora Realms', validationError);
       }
       const nonce = params['openid.response_nonce'];
       const nonceTime = nonce ? Date.parse(nonce.slice(0, 20)) : NaN;
@@ -141,6 +158,7 @@ const server = http.createServer(async (req, res) => {
       const state = url.searchParams.get('state') || '';
       const pending = states.get(state);
       if (!pending) return json(res, 404, { error: 'Authorization request expired or not found.' });
+      if (pending.status === 'failed') return json(res, 200, { status: 'failed', error: pending.error || 'Steam authorization failed.' });
       if (pending.status !== 'complete') return json(res, 200, { status: 'pending' });
       const token = crypto.randomBytes(36).toString('base64url');
       tokens.set(token, { steamId: pending.steamId, expiresAt: Date.now() + TOKEN_TTL_MS });

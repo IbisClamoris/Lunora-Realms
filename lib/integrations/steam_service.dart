@@ -100,6 +100,9 @@ class SteamService {
     while (DateTime.now().isBefore(deadline)) {
       await Future<void>.delayed(const Duration(seconds: 2));
       final status = await _get('/auth/steam/status?state=${Uri.encodeQueryComponent(state)}', token: '');
+      if (status['status'] == 'failed') {
+        throw Exception(status['error'] ?? 'Steam authorization failed.');
+      }
       if (status['status'] == 'complete') {
         await _storage.write(key: _tokenKey, value: status['token'] as String);
         await _storage.write(key: _steamIdKey, value: status['steamId'] as String);

@@ -19,17 +19,17 @@ Future<void> main() async {
 }
 
 class RealmTheme {
-  final String id, name, decor;
+  final String id, name, decor, decorSecondary, brandMark;
   final Color bg, surface, panel, accent, text, muted;
   const RealmTheme(this.id, this.name, this.bg, this.surface, this.panel,
-      this.accent, this.text, this.muted, this.decor);
+      this.accent, this.text, this.muted, this.decor, this.decorSecondary, this.brandMark);
   static const all = <RealmTheme>[
-    RealmTheme('botanical','Botanical',Color(0xFFF0F1E8),Color(0xFFFAF9F2),Color(0xFFE2E8D9),Color(0xFF71845E),Color(0xFF303A2B),Color(0xFF78806F),'assets/themes/botanical/decor/uglovaya-kompoziciya.svg'),
-    RealmTheme('lavender','Lavender',Color(0xFFF0ECF5),Color(0xFFFAF7FC),Color(0xFFE5DDED),Color(0xFF9580AE),Color(0xFF393044),Color(0xFF82788B),'assets/themes/lavender/decor/uglovaya-kompoziciya.svg'),
-    RealmTheme('midnight','Midnight',Color(0xFF171B30),Color(0xFF202641),Color(0xFF292F4D),Color(0xFF9B91C7),Color(0xFFF0ECF5),Color(0xFFA8A9BE),'assets/themes/midnight/decor/uglovaya-kompoziciya.svg'),
-    RealmTheme('moonlight','Moonlight',Color(0xFF202943),Color(0xFF293451),Color(0xFF34415F),Color(0xFFB5B9DA),Color(0xFFF4F1F8),Color(0xFFB2B7CA),'assets/themes/moonlight/decor/uglovaya-kompoziciya.svg'),
-    RealmTheme('rose_garden','Rose Garden',Color(0xFFF5ECEB),Color(0xFFFCF7F4),Color(0xFFEEDCDA),Color(0xFFB77D84),Color(0xFF49343A),Color(0xFF927C80),'assets/themes/rose_garden/decor/uglovaya-kompoziciya.svg'),
-    RealmTheme('vintage_library','Vintage Library',Color(0xFFEAE0CC),Color(0xFFF7F0E2),Color(0xFFDED0B5),Color(0xFF92734B),Color(0xFF382D22),Color(0xFF82715D),'assets/themes/vintage_library/decor/bibliotechnaya-kompoziciya.svg'),
+    RealmTheme('botanical','Botanical',Color(0xFFF0F1E8),Color(0xFFFAF9F2),Color(0xFFE2E8D9),Color(0xFF71845E),Color(0xFF303A2B),Color(0xFF65715D),'assets/themes/botanical/decor/vetochka-evkalipta.svg','assets/themes/botanical/decor/rastitelnyy-siluet.svg','assets/themes/botanical/decor/vetochka-evkalipta.svg'),
+    RealmTheme('lavender','Lavender',Color(0xFFF0ECF5),Color(0xFFFAF7FC),Color(0xFFE5DDED),Color(0xFF9580AE),Color(0xFF393044),Color(0xFF71667D),'assets/themes/lavender/decor/vetochka-lavandy.svg','assets/themes/lavender/decor/buket-lavandy.svg','assets/themes/lavender/decor/vetochka-lavandy.svg'),
+    RealmTheme('midnight','Midnight',Color(0xFF171B30),Color(0xFF202641),Color(0xFF292F4D),Color(0xFFB4A7DF),Color(0xFFF5F1FC),Color(0xFFD0CBE0),'assets/themes/midnight/decor/alhimicheskiy-ornament.svg','assets/themes/midnight/decor/sozvezdie.svg','assets/themes/midnight/decor/alhimicheskiy-ornament.svg'),
+    RealmTheme('moonlight','Moonlight',Color(0xFF202943),Color(0xFF293451),Color(0xFF34415F),Color(0xFFC8CBEA),Color(0xFFFAF8FF),Color(0xFFD5D9EA),'assets/themes/moonlight/decor/vetochka-s-lunoy.svg','assets/themes/moonlight/decor/sozvezdie.svg','assets/themes/moonlight/decor/malenkaya-luna.svg'),
+    RealmTheme('rose_garden','Rose Garden',Color(0xFFF5ECEB),Color(0xFFFCF7F4),Color(0xFFEEDCDA),Color(0xFFB77D84),Color(0xFF49343A),Color(0xFF7C6268),'assets/themes/rose_garden/decor/roza.svg','assets/themes/rose_garden/decor/venok.svg','assets/themes/rose_garden/decor/roza.svg'),
+    RealmTheme('vintage_library','Vintage Library',Color(0xFFEAE0CC),Color(0xFFF7F0E2),Color(0xFFDED0B5),Color(0xFF92734B),Color(0xFF382D22),Color(0xFF71604D),'assets/themes/vintage_library/decor/raskrytaya-kniga.svg','assets/themes/vintage_library/decor/chernilnica-s-perom.svg','assets/themes/vintage_library/decor/chernilnica-s-perom.svg'),
   ];
   bool get dark => id == 'midnight' || id == 'moonlight';
 }
@@ -53,12 +53,17 @@ class ThemeIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Opacity(
     opacity: opacity,
-    child: SvgPicture.asset(
-      'assets/themes/${theme.id}/icons/$_assetSize/$name.svg',
-      width: size,
-      height: size,
-      fit: BoxFit.contain,
-      errorBuilder: (_, _, _) => SizedBox(width: size, height: size),
+    child: ColorFiltered(
+      colorFilter: theme.dark
+          ? ColorFilter.mode(theme.accent, BlendMode.srcIn)
+          : const ColorFilter.mode(Colors.transparent, BlendMode.dst),
+      child: SvgPicture.asset(
+        'assets/themes/${theme.id}/icons/$_assetSize/$name.svg',
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => SizedBox(width: size, height: size),
+      ),
     ),
   );
 }
@@ -212,8 +217,8 @@ class _ShellState extends State<Shell>{
         if(!compact) _sidebar(t),
         Expanded(child:Stack(children:[
           Positioned.fill(child:ColoredBox(color:t.bg)),
-          Positioned(right:-40,top:-35,width:300,height:300,child:IgnorePointer(child:Opacity(opacity:t.dark ? .17 : .22,child:SvgPicture.asset(t.decor,fit:BoxFit.contain,errorBuilder:(_, _, _) =>const SizedBox())))),
-          Positioned(left:-55,bottom:-65,width:250,height:250,child:IgnorePointer(child:Opacity(opacity:t.dark ? .10 : .14,child:Transform.rotate(angle:3.14,child:SvgPicture.asset(t.decor,fit:BoxFit.contain,errorBuilder:(_, _, _) =>const SizedBox()))))),
+          Positioned(right:-40,top:-35,width:300,height:300,child:IgnorePointer(child:Opacity(opacity:t.dark ? .23 : .20,child:SvgPicture.asset(t.decor,fit:BoxFit.contain,errorBuilder:(_, _, _) =>const SizedBox())))),
+          Positioned(left:-55,bottom:-65,width:250,height:250,child:IgnorePointer(child:Opacity(opacity:t.dark ? .16 : .13,child:Transform.rotate(angle:3.14,child:SvgPicture.asset(t.decorSecondary,fit:BoxFit.contain,errorBuilder:(_, _, _) =>const SizedBox()))))),
           Column(children:[_topbar(t,compact),Expanded(child:_body(t,compact))])
         ]))
       ]);
@@ -223,7 +228,7 @@ class _ShellState extends State<Shell>{
     child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const SizedBox(height:28),
       Padding(padding:const EdgeInsets.symmetric(horizontal:22),child:Row(children:[
-        ThemeIcon(theme:t,name:'reminder',size:27),const SizedBox(width:10),
+        SvgPicture.asset(t.brandMark,width:34,height:34,fit:BoxFit.contain),const SizedBox(width:10),
         Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text('LUNORA',style:TextStyle(color:t.text,letterSpacing:3,fontSize:13,fontWeight:FontWeight.bold)),
           Text('REALMS',style:TextStyle(color:t.accent,letterSpacing:4,fontSize:10,fontWeight:FontWeight.bold))
@@ -415,9 +420,14 @@ class _ShellState extends State<Shell>{
       ),
       body: Stack(children: [
         Positioned(right: -40, top: -30, width: 280, height: 280,
-          child: IgnorePointer(child: Opacity(opacity: t.dark ? .15 : .2,
+          child: IgnorePointer(child: Opacity(opacity: t.dark ? .22 : .19,
             child: SvgPicture.asset(t.decor, fit: BoxFit.contain,
               errorBuilder: (_, _, _) => const SizedBox())))),
+        Positioned(left: -45, bottom: -55, width: 210, height: 210,
+          child: IgnorePointer(child: Opacity(opacity: t.dark ? .15 : .12,
+            child: Transform.rotate(angle: 3.14,
+              child: SvgPicture.asset(t.decorSecondary, fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const SizedBox()))))),
         FutureBuilder<List<GameBuild>>(
           future: GameStore.instance.builds(gameId: game.id),
           builder: (context, snapshot) {

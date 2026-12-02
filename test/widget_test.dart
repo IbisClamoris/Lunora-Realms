@@ -9,6 +9,15 @@ void main() {
     expect(RealmTheme.all.map((theme) => theme.id).toSet().length, 6);
   });
 
+  test('each theme has its own background ornaments and brand mark', () async {
+    for (final theme in RealmTheme.all) {
+      for (final asset in [theme.decor, theme.decorSecondary, theme.brandMark]) {
+        final svg = await rootBundle.loadString(asset);
+        expect(svg, contains('<svg'), reason: '${theme.name}: $asset');
+      }
+    }
+  });
+
   test('each Lunora theme has a matching Windows icon asset', () async {
     for (final theme in RealmTheme.all) {
       final icon = await rootBundle.load('assets/icons/themes/${theme.id}.ico');

@@ -1414,25 +1414,33 @@ class _ShellState extends State<Shell>{
       },
     );
 
-  String _formatCharacterAttributes(String raw) {
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is Map) return decoded.entries.map((e) => '${e.key}: ${e.value}').join('\n');
-      if (decoded is List) return decoded.map((e) => e.toString()).join('\n');
-    } catch (_) {}
-    return raw;
-  }
-
-  String _parseCharacterAttributes(String raw) {
-    final values = <String, String>{};
-    for (final line in raw.split('\n')) {
-      final separator = line.indexOf(':');
-      if (separator <= 0) continue;
-      final key = line.substring(0, separator).trim();
-      final value = line.substring(separator + 1).trim();
-      if (key.isNotEmpty && value.isNotEmpty) values[key] = value;
+  List<MapEntry<String, String>> _characterStats(RealmCharacter character, List<GameBuild> builds) {
+    final result = <MapEntry<String, String>>[];
+    for (final build in builds) {
+      final values = BuildEngine.decode(build.data);
+      final schema = BuildEngine.byId(build.schemaId);
+      for (final field in schema.fields.where((field) => field.type == BuildFieldType.statList)) {
+        try {
+          final rows = jsonDecode(values[field.key] ?? '[]');
+          if (rows is List) {
+            for (final row in rows) {
+              if (row is Map) {
+                final name = row['name']?.toString().trim() ?? '';
+                final value = row['value']?.toString().trim() ?? '';
+                if (name.isNotEmpty) result.add(MapEntry(name, value));
+              }
+            }
+          }
+        } catch (_) {}
+      }
     }
-    return jsonEncode(values);
+    if (result.isNotEmpty) return result;
+    try {
+      final legacy = jsonDecode(character.attributes);
+      if (legacy is Map) return legacy.entries.map((e) => MapEntry(e.key.toString(), e.value.toString())).toList();
+      if (legacy is List) return legacy.whereType<Map>().map((e) => MapEntry(e['name']?.toString() ?? '', e['value']?.toString() ?? '')).where((e) => e.key.isNotEmpty).toList();
+    } catch (_) {}
+    return [];
   }
 
   Future<void> _editCharacter(RealmTheme t, RealmCharacter? character) async {
@@ -1441,7 +1449,6 @@ class _ShellState extends State<Shell>{
     final biography = TextEditingController(text: character?.biography ?? '');
     final notes = TextEditingController(text: character?.notes ?? '');
     final appearance = TextEditingController(text: character?.appearance ?? '');
-    final attributes = TextEditingController(text: _formatCharacterAttributes(character?.attributes ?? '[]'));
     String imagePath = character?.imagePath ?? '';
     final games = await GameStore.instance.games();
     final allBuilds = await GameStore.instance.builds();
@@ -1525,8 +1532,6 @@ class _ShellState extends State<Shell>{
             const SizedBox(height: 8),
             TextFormField(controller: appearance, maxLines: 2,
               decoration: const InputDecoration(labelText: 'Внешность / описание образа')),
-            TextFormField(controller: attributes, maxLines: 4,
-              decoration: const InputDecoration(labelText: 'Характеристики (одна на строку: Сила: 10)')),
             TextFormField(controller: biography, maxLines: 4,
               decoration: const InputDecoration(labelText: 'Биография и история')),
             TextFormField(controller: notes, maxLines: 3,
@@ -1547,11 +1552,11 @@ class _ShellState extends State<Shell>{
       await GameStore.instance.saveCharacter(RealmCharacter(
         id: character?.id, gameId: gameId, name: name.text.trim(), role: role.text.trim(),
         imagePath: imagePath, biography: biography.text.trim(), notes: notes.text.trim(),
-        appearance: appearance.text.trim(), attributes: _parseCharacterAttributes(attributes.text),
+        appearance: appearance.text.trim(), attributes: character?.attributes ?? '[]',
       ), allowedBuildIds);
       if (mounted) setState(() => refresh++);
     }
-    for (final c in [name, role, biography, notes, appearance, attributes]) { c.dispose(); }
+    for (final c in [name, role, biography, notes, appearance]) { c.dispose(); }
   }
 
   Future<void> _showCharacter(RealmTheme t, RealmCharacter c) async {
@@ -1575,12 +1580,6 @@ class _ShellState extends State<Shell>{
               Text('ОБРАЗ', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 1.2)),
               Text(c.appearance, style: TextStyle(color: t.text)),
             ],
-            if (c.attributes.isNotEmpty && c.attributes != '[]') ...[
-              const SizedBox(height: 10),
-              Text('ХАРАКТЕРИСТИКИ', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 1.2)),
-              ..._formatCharacterAttributes(c.attributes).split('\n').where((line) => line.trim().isNotEmpty).map((line) =>
-                Padding(padding: const EdgeInsets.only(top: 3), child: Text(line, style: TextStyle(color: t.text)))),
-            ],
             if (c.biography.isNotEmpty) ...[
               const SizedBox(height: 12), Text('БИОГРАФИЯ', style: TextStyle(color: t.accent, fontSize: 10)),
               Text(c.biography, style: TextStyle(color: t.text)),
@@ -1590,7 +1589,14 @@ class _ShellState extends State<Shell>{
               key: ValueKey(refresh), future: GameStore.instance.characterBuilds(c.id!),
               builder: (context, s) {
                 final list = s.data ?? [];
-                return Column(children: [
+                final stats = _characterStats(c, list);
+                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (stats.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text('ХАРАКТЕРИСТИКИ ИЗ БИЛДА', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 1.2)),
+                    const SizedBox(height: 6),
+                    Wrap(spacing: 7, runSpacing: 7, children: stats.map((stat) => _detailChip(t, '${stat.key}: ${stat.value}')).toList()),
+                  ],
                   if (list.isEmpty) Text('Пока нет привязанных билдов', style: TextStyle(color: t.muted)),
                   ...list.map((b) => ListTile(dense: true, title: Text(b.title, style: TextStyle(color: t.text)),
                     subtitle: Text(BuildEngine.byId(b.schemaId).name),
@@ -2148,7 +2154,7 @@ class _ShellState extends State<Shell>{
         else ...characters.map((c) {
           final history = diary.where((entry) => entry.characterId == c.id).toList()
             ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-          final attributeCount = _formatCharacterAttributes(c.attributes).split('\n').where((v) => v.trim().isNotEmpty).length;
+
           return Padding(padding: const EdgeInsets.only(top: 12), child: InkWell(
             borderRadius: BorderRadius.circular(12), onTap: () => _showCharacter(t, c),
             child: Container(padding: const EdgeInsets.all(11), decoration: BoxDecoration(
@@ -2168,16 +2174,22 @@ class _ShellState extends State<Shell>{
                     Text(c.appearance, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.muted, fontSize: 11))),
                   const SizedBox(height: 7),
                   Wrap(spacing: 6, runSpacing: 5, children: [
-                    _detailChip(t, '${attributeCount} характеристик'), _detailChip(t, '${history.length} записей'),
+                    _detailChip(t, '${history.length} записей дневника'),
                   ]),
                   if (history.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child:
                     Text('Последнее: ${history.first.title} · ${history.first.createdAt.toLocal().toString().substring(0, 10)}',
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.muted, fontSize: 10))),
                   FutureBuilder<List<GameBuild>>(future: GameStore.instance.characterBuilds(c.id!), builder: (context, snap) {
                     final linked = snap.data ?? [];
-                    return Padding(padding: const EdgeInsets.only(top: 6), child: Text(
-                      linked.isEmpty ? 'Нет привязанных билдов' : 'Билды: ${linked.map((b) => b.title).join(', ')}',
-                      maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.accent, fontSize: 10)));
+                    final stats = _characterStats(c, linked);
+                    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Padding(padding: const EdgeInsets.only(top: 6), child: Text(
+                        linked.isEmpty ? 'Нет привязанных билдов' : 'Билды: ${linked.map((b) => b.title).join(', ')}',
+                        maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.accent, fontSize: 10))),
+                      if (stats.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7), child:
+                        Wrap(spacing: 5, runSpacing: 5, children: stats.take(6).map((stat) =>
+                          _detailChip(t, '${stat.key}: ${stat.value}')).toList())),
+                    ]);
                   }),
                 ])),
                 Icon(Icons.chevron_right, color: t.muted),

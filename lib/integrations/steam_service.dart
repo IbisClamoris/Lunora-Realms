@@ -161,6 +161,7 @@ class SteamService {
   }
 
   Future<String?> _token() => _storage.read(key: _tokenKey);
+  Future<bool> hasSavedSession() async => (await _token())?.isNotEmpty ?? false;
   Future<void> disconnect() async { await _storage.delete(key: _tokenKey); await _storage.delete(key: _steamIdKey); }
 
   Future<Map<String, dynamic>> _get(String path, {String? token}) async {
@@ -181,7 +182,6 @@ class SteamService {
   Future<SteamProfile?> profile() async {
     final token = await _token();
     if (token == null) return null;
-    final steamId = await _storage.read(key: _steamIdKey) ?? '';
     try {
       return SteamProfile.fromJson(await _get('/api/steam/me', token: token));
     } catch (error) {
@@ -189,8 +189,7 @@ class SteamService {
         await disconnect();
         return null;
       }
-      if (steamId.isEmpty) rethrow;
-      return SteamProfile(steamId: steamId, personaName: 'Steam user');
+      rethrow;
     }
   }
 

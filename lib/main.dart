@@ -573,6 +573,8 @@ class _ShellState extends State<Shell>{
   String _libraryStatus = 'Все статусы';
   SteamProfile? _steamProfile;
   bool _steamBusy=false;
+  bool _steamNeedsReconnect = false;
+  bool _steamBackendUnavailable = false;
   String? _steamError;
   String _gameAchievementFilter = 'Все';
   bool _genreSyncBusy = false;
@@ -598,9 +600,19 @@ class _ShellState extends State<Shell>{
   Future<void> _restoreSteam() async {
     try {
       final profile = await SteamService.instance.profile();
-      if (mounted && profile != null) setState(() => _steamProfile = profile);
-    } catch (_) {
-      // Keep the account linked; the backend may simply be offline.
+      final hasSession = await SteamService.instance.hasSavedSession();
+      if (mounted) setState(() {
+        _steamProfile = profile;
+        _steamNeedsReconnect = profile == null && hasSession;
+        _steamBackendUnavailable = false;
+        _steamError = null;
+      });
+    } catch (error) {
+      if (mounted) setState(() {
+        _steamProfile = null;
+        _steamBackendUnavailable = true;
+        _steamError = '\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0441\u0432\u044f\u0437\u0430\u0442\u044c\u0441\u044f \u0441 Steam backend: ${error.toString().replaceFirst('Exception: ', '')}';
+      });
     }
   }
 
@@ -608,7 +620,7 @@ class _ShellState extends State<Shell>{
     setState(() { _steamBusy = true; _steamError = null; });
     try {
       final profile = await SteamService.instance.connect();
-      if (mounted) setState(() => _steamProfile = profile);
+      if (mounted) setState(() { _steamProfile = profile; _steamNeedsReconnect = false; _steamBackendUnavailable = false; });
     } catch (error) {
       if (mounted) setState(() => _steamError = error.toString().replaceFirst('Exception: ', ''));
     } finally {
@@ -1772,7 +1784,7 @@ class _ShellState extends State<Shell>{
     ])),
     if (_steamBusy) const SizedBox(width:22,height:22,child:CircularProgressIndicator(strokeWidth:2))
     else if (_steamProfile == null)
-      OutlinedButton(onPressed:()=>_connectSteam(t),child:Text('\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c Steam',style:TextStyle(color:t.accent,fontSize:11)))
+      OutlinedButton(onPressed: _steamBackendUnavailable ? _restoreSteam : () => _connectSteam(t), child: Text(_steamBackendUnavailable ? '\u041f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0443' : (_steamNeedsReconnect ? '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c \u0437\u0430\u043d\u043e\u0432\u043e' : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c Steam'), style: TextStyle(color:t.accent,fontSize:11)))
     else
       Wrap(spacing:6,children:[
         OutlinedButton(onPressed:()=>_importSteam(t),child:Text('\u0418\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0438\u0433\u0440\u044b',style:TextStyle(color:t.accent,fontSize:11))),

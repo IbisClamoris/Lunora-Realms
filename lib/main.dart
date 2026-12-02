@@ -382,7 +382,7 @@ class _ShellState extends State<Shell>{
             onChanged:(value)=>setState(()=>_gameQuery=value),
             style:TextStyle(color:t.text,fontSize:13),
             decoration:InputDecoration(
-              hintText:'РџРѕРёСЃРє РїРѕ РЅР°Р·РІР°РЅРёСЋ, Р¶Р°РЅСЂСѓ РёР»Рё РїР»Р°С‚С„РѕСЂРјРµ',
+              hintText: '\u041f\u043e\u0438\u0441\u043a \u043f\u043e \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u044e, \u0436\u0430\u043d\u0440\u0443 \u0438\u043b\u0438 \u043f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u0435',
               hintStyle:TextStyle(color:t.muted,fontSize:12),
               prefixIcon:Padding(padding:const EdgeInsets.all(12),child:ThemeIcon(theme:t,name:'search',size:19)),
               suffixIcon:_gameQuery.isEmpty?null:IconButton(onPressed:()=>setState(()=>_gameQuery=''),icon:ThemeIcon(theme:t,name:'close',size:17)),
@@ -675,7 +675,7 @@ class _ShellState extends State<Shell>{
                     style: TextStyle(color: t.text, fontSize: 13),
                     decoration: InputDecoration(
                       labelText: field.label,
-                      hintText: field.hint,
+              hintText: '\u041f\u043e\u0438\u0441\u043a \u043f\u043e \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u044e, \u0436\u0430\u043d\u0440\u0443 \u0438\u043b\u0438 \u043f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u0435',
                       alignLabelWithHint: multiline,
                       filled: true,
                       fillColor: t.panel.withValues(alpha: .55),

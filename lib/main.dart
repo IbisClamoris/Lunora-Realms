@@ -614,7 +614,7 @@ class _ShellState extends State<Shell>{
     final link = TextEditingController();
     int gameId = entry?.gameId ?? games.first.id!;
     int? characterId = entry?.characterId;
-    final createdAt = entry?.createdAt ?? DateTime.now();
+    DateTime createdAt = entry?.createdAt ?? DateTime.now();
     List<Map<String, dynamic>> attachments = [];
     try { attachments = (jsonDecode(entry?.attachments ?? '[]') as List).map((v) => Map<String, dynamic>.from(v)).toList(); } catch (_) {}
     final form = GlobalKey<FormState>();

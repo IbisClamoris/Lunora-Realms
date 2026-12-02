@@ -67,6 +67,42 @@ flutter:
   uses-material-design: true
   assets:
     - assets/themes/
+    - assets/themes/botanical/decor/
+    - assets/themes/botanical/icons/16/
+    - assets/themes/botanical/icons/20/
+    - assets/themes/botanical/icons/24/
+    - assets/themes/botanical/icons/32/
+    - assets/themes/botanical/icons/48/
+    - assets/themes/lavender/decor/
+    - assets/themes/lavender/icons/16/
+    - assets/themes/lavender/icons/20/
+    - assets/themes/lavender/icons/24/
+    - assets/themes/lavender/icons/32/
+    - assets/themes/lavender/icons/48/
+    - assets/themes/midnight/decor/
+    - assets/themes/midnight/icons/16/
+    - assets/themes/midnight/icons/20/
+    - assets/themes/midnight/icons/24/
+    - assets/themes/midnight/icons/32/
+    - assets/themes/midnight/icons/48/
+    - assets/themes/moonlight/decor/
+    - assets/themes/moonlight/icons/16/
+    - assets/themes/moonlight/icons/20/
+    - assets/themes/moonlight/icons/24/
+    - assets/themes/moonlight/icons/32/
+    - assets/themes/moonlight/icons/48/
+    - assets/themes/rose_garden/decor/
+    - assets/themes/rose_garden/icons/16/
+    - assets/themes/rose_garden/icons/20/
+    - assets/themes/rose_garden/icons/24/
+    - assets/themes/rose_garden/icons/32/
+    - assets/themes/rose_garden/icons/48/
+    - assets/themes/vintage_library/decor/
+    - assets/themes/vintage_library/icons/16/
+    - assets/themes/vintage_library/icons/20/
+    - assets/themes/vintage_library/icons/24/
+    - assets/themes/vintage_library/icons/32/
+    - assets/themes/vintage_library/icons/48/
     - assets/icons/themes/
 
   # To add assets to your application, add an assets section, like this:

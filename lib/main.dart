@@ -34,6 +34,34 @@ class RealmTheme {
   bool get dark => id == 'midnight' || id == 'moonlight';
 }
 
+class ThemeIcon extends StatelessWidget {
+  final RealmTheme theme;
+  final String name;
+  final double size;
+  final double opacity;
+
+  const ThemeIcon({
+    super.key,
+    required this.theme,
+    required this.name,
+    this.size = 24,
+    this.opacity = 1,
+  });
+
+  int get _assetSize => size <= 16 ? 16 : size <= 20 ? 20 : size <= 24 ? 24 : size <= 32 ? 32 : 48;
+
+  @override
+  Widget build(BuildContext context) => Opacity(
+    opacity: opacity,
+    child: SvgPicture.asset(
+      'assets/themes/${theme.id}/icons/$_assetSize/$name.svg',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      errorBuilder: (_, _, _) => SizedBox(width: size, height: size),
+    ),
+  );
+}
 class Game {
   final int? id;
   final String title, platform, status, genre;
@@ -166,15 +194,15 @@ class Shell extends StatefulWidget {
 }
 class _ShellState extends State<Shell>{
   int page=0,refresh=0;
-  final nav=<({IconData icon,String title})>[
-    (icon:Icons.auto_awesome_outlined,title:'Обзор'),
-    (icon:Icons.sports_esports_outlined,title:'Библиотека'),
-    (icon:Icons.shield_outlined,title:'Билды'),
-    (icon:Icons.person_outline,title:'Персонажи'),
-    (icon:Icons.menu_book_outlined,title:'Дневник'),
-    (icon:Icons.emoji_events_outlined,title:'Достижения'),
-    (icon:Icons.query_stats_outlined,title:'Статистика'),
-    (icon:Icons.settings_outlined,title:'Настройки'),
+  final nav=<({String icon,String title})>[
+    (icon:'home',title:'Обзор'),
+    (icon:'games',title:'Библиотека'),
+    (icon:'tasks',title:'Билды'),
+    (icon:'diary',title:'Персонажи'),
+    (icon:'books',title:'Дневник'),
+    (icon:'success',title:'Достижения'),
+    (icon:'study',title:'Статистика'),
+    (icon:'settings',title:'Настройки'),
   ];
   @override Widget build(BuildContext context){
     final t=widget.theme;
@@ -195,7 +223,7 @@ class _ShellState extends State<Shell>{
     child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const SizedBox(height:28),
       Padding(padding:const EdgeInsets.symmetric(horizontal:22),child:Row(children:[
-        Icon(Icons.nights_stay,color:t.accent,size:27),const SizedBox(width:10),
+        ThemeIcon(theme:t,name:'reminder',size:27),const SizedBox(width:10),
         Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text('LUNORA',style:TextStyle(color:t.text,letterSpacing:3,fontSize:13,fontWeight:FontWeight.bold)),
           Text('REALMS',style:TextStyle(color:t.accent,letterSpacing:4,fontSize:10,fontWeight:FontWeight.bold))
@@ -212,23 +240,23 @@ class _ShellState extends State<Shell>{
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
             selected: page == i,
             selectedTileColor: t.accent.withValues(alpha: .14),
-            leading: Icon(nav[i].icon, color: page == i ? t.accent : t.muted, size: 19),
+            leading: ThemeIcon(theme:t,name:nav[i].icon,size:19,opacity:page==i?1:.68),
             title: Text(nav[i].title, style: TextStyle(color: page == i ? t.text : t.muted, fontSize: 13)),
             onTap: () => setState(() => page = i),
           ),
         ),
       )),
       const Spacer(),Divider(color:t.accent.withValues(alpha: .18)),
-      Padding(padding:const EdgeInsets.all(17),child:Row(children:[Icon(Icons.cloud_off_outlined,color:t.muted,size:17),const SizedBox(width:8),Text('Локальный режим',style:TextStyle(color:t.muted,fontSize:11))]))
+      Padding(padding:const EdgeInsets.all(17),child:Row(children:[ThemeIcon(theme:t,name:'warning',size:17,opacity:.75),const SizedBox(width:8),Text('Локальный режим',style:TextStyle(color:t.muted,fontSize:11))]))
     ]));
   Widget _topbar(RealmTheme t,bool compact)=>Container(height:72,padding:EdgeInsets.symmetric(horizontal:compact?12:28),
     decoration:BoxDecoration(color:t.surface.withValues(alpha: .82),border:Border(bottom:BorderSide(color:t.accent.withValues(alpha: .16)))),
     child:Row(children:[
-      if(compact) IconButton(onPressed:()=>showModalBottomSheet(context:context,backgroundColor:t.surface,builder:(_)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:List.generate(nav.length,(i)=>ListTile(leading:Icon(nav[i].icon,color:t.accent),title:Text(nav[i].title),onTap:(){Navigator.pop(context);setState(()=>page=i);}))))),icon:Icon(Icons.menu,color:t.text)),
+      if(compact) IconButton(onPressed:()=>showModalBottomSheet(context:context,backgroundColor:t.surface,builder:(_)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:List.generate(nav.length,(i)=>ListTile(leading:ThemeIcon(theme:t,name:nav[i].icon,size:20),title:Text(nav[i].title),onTap:(){Navigator.pop(context);setState(()=>page=i);}))))),icon:ThemeIcon(theme:t,name:'menu',size:22)),
       const Spacer(),Text(t.name,style:TextStyle(color:t.muted,fontSize:12)),const SizedBox(width:12),
-      PopupMenuButton<RealmTheme>(onSelected:widget.onTheme,itemBuilder:(_)=>RealmTheme.all.map((x)=>PopupMenuItem(value:x,child:Row(children:[CircleAvatar(radius:6,backgroundColor:x.accent),const SizedBox(width:10),Text(x.name),if(x.id==t.id)const Spacer(),if(x.id==t.id)const Icon(Icons.check,size:16)]) )).toList(),
-        child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:9),decoration:BoxDecoration(border:Border.all(color:t.accent.withValues(alpha: .35)),borderRadius:BorderRadius.circular(22)),child:Row(children:[Icon(Icons.palette_outlined,color:t.accent,size:16),const SizedBox(width:7),Text('Темы',style:TextStyle(color:t.text,fontSize:12)),Icon(Icons.expand_more,color:t.muted,size:16)]))),
-      const SizedBox(width:8),IconButton(onPressed:()=>setState(()=>page=7),icon:Icon(Icons.tune,color:t.muted))
+      PopupMenuButton<RealmTheme>(onSelected:widget.onTheme,itemBuilder:(_)=>RealmTheme.all.map((x)=>PopupMenuItem(value:x,child:Row(children:[CircleAvatar(radius:6,backgroundColor:x.accent),const SizedBox(width:10),Text(x.name),if(x.id==t.id)const Spacer(),if(x.id==t.id)ThemeIcon(theme:x,name:'check',size:16)]) )).toList(),
+        child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:9),decoration:BoxDecoration(border:Border.all(color:t.accent.withValues(alpha: .35)),borderRadius:BorderRadius.circular(22)),child:Row(children:[ThemeIcon(theme:t,name:'view',size:16),const SizedBox(width:7),Text('Темы',style:TextStyle(color:t.text,fontSize:12)),ThemeIcon(theme:t,name:'expand',size:16)]))),
+      const SizedBox(width:8),IconButton(onPressed:()=>setState(()=>page=7),icon:ThemeIcon(theme:t,name:'filter',size:20))
     ]));
   Widget _body(RealmTheme t,bool compact){
     if(page==0||page==1)return _libraryHome(t,compact,showAll:page==1);
@@ -236,32 +264,32 @@ class _ShellState extends State<Shell>{
     if(page==7)return _settings(t);
     final title=nav[page].title;
     final subtitle=switch(page){2=>'Сборки персонажей и планы прокачки.',3=>'Герои и их игровые истории.',4=>'Заметки и хроники прохождения.',5=>'Трофеи из твоих игр.',_=>'Игровое время и статистика.'};
-    return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.auto_awesome,color:t.accent,size:40),const SizedBox(height:14),Text(title,style:TextStyle(color:t.text,fontSize:27)),const SizedBox(height:8),Text(subtitle,style:TextStyle(color:t.muted))]));
+    return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[ThemeIcon(theme:t,name:'wishes',size:40),const SizedBox(height:14),Text(title,style:TextStyle(color:t.text,fontSize:27)),const SizedBox(height:8),Text(subtitle,style:TextStyle(color:t.muted))]));
   }
   Widget _libraryHome(RealmTheme t,bool compact,{required bool showAll})=>FutureBuilder<List<Game>>(
     key:ValueKey(refresh),future:GameStore.instance.games(),builder:(context,s){
       final games=s.data??[];
       return SingleChildScrollView(padding:EdgeInsets.all(compact?18:32),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(showAll?'КОЛЛЕКЦИЯ':'ТВОИ МИРЫ, ТВОИ ПРАВИЛА',style:TextStyle(color:t.accent,fontSize:10,letterSpacing:2)),
-        const SizedBox(height:8),Row(children:[Expanded(child:Text(showAll?'Моя библиотека':'Добро пожаловать в Realms',style:TextStyle(color:t.text,fontSize:compact?24:31))),if(showAll)FilledButton.icon(onPressed:()=>_addGame(t),icon:const Icon(Icons.add,size:17),label:const Text('Добавить'))]),
+        const SizedBox(height:8),Row(children:[Expanded(child:Text(showAll?'Моя библиотека':'Добро пожаловать в Realms',style:TextStyle(color:t.text,fontSize:compact?24:31))),if(showAll)FilledButton.icon(onPressed:()=>_addGame(t),icon:ThemeIcon(theme:t,name:'add',size:17),label:const Text('Добавить'))]),
         const SizedBox(height:8),Text('Игровая библиотека, персонажи и истории прохождения.',style:TextStyle(color:t.muted,fontSize:12)),
         const SizedBox(height:22),_steamCard(t),if(!showAll)const SizedBox(height:20),
-        if(!showAll)Wrap(spacing:12,runSpacing:12,children:[_stat(t,'ИГРЫ',games.length.toString(),Icons.sports_esports),_stat(t,'БИЛДЫ','0',Icons.shield_outlined),_stat(t,'ИГРОВЫЕ ЧАСЫ','Steam',Icons.schedule)]),
+        if(!showAll)Wrap(spacing:12,runSpacing:12,children:[_stat(t,'ИГРЫ',games.length.toString(),'games'),_stat(t,'БИЛДЫ','0','tasks'),_stat(t,'ИГРОВЫЕ ЧАСЫ','Steam','calendar')]),
         const SizedBox(height:26),if(!showAll)Text('Твоя библиотека',style:TextStyle(color:t.text,fontSize:20)),
         if(!showAll)const SizedBox(height:12),
         if(games.isEmpty)_empty(t)else _gameGrid(t,showAll?games:games.take(4).toList(),compact),
       ]));
     });
   Widget _steamCard(RealmTheme t)=>_card(t,Row(children:[
-    Icon(Icons.sports_esports,color:t.accent,size:25),const SizedBox(width:12),
+    ThemeIcon(theme:t,name:'games',size:25),const SizedBox(width:12),
     Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Text('Steam',style:TextStyle(color:t.text,fontWeight:FontWeight.w600)),
       const SizedBox(height:3),Text('Подключение и импорт библиотеки будут добавлены следующим этапом.',style:TextStyle(color:t.muted,fontSize:11))
     ])),OutlinedButton(onPressed:()=>_showInfo(t),child:Text('Подробнее',style:TextStyle(color:t.accent,fontSize:11)))
   ]));
   void _showInfo(RealmTheme t)=>showDialog(context:context,builder:(_)=>AlertDialog(backgroundColor:t.surface,title:const Text('Интеграция Steam'),content:const Text('Подключение будет реализовано через Steam OpenID и Steam Web API. Для импорта личной библиотеки потребуется публичный доступ к сведениям об играх.'),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Понятно'))]));
-  Widget _stat(RealmTheme t,String label,String value,IconData icon)=>Container(width:170,padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:t.surface,borderRadius:BorderRadius.circular(15),border:Border.all(color:t.accent.withValues(alpha: .17))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(icon,color:t.accent),const SizedBox(height:12),Text(value,style:TextStyle(color:t.text,fontSize:22)),Text(label,style:TextStyle(color:t.muted,fontSize:9,letterSpacing:1))]));
-  Widget _empty(RealmTheme t)=>_card(t,Padding(padding:const EdgeInsets.symmetric(vertical:28),child:Center(child:Column(children:[Icon(Icons.auto_awesome,color:t.accent,size:38),const SizedBox(height:12),Text('Твоя коллекция пока пуста',style:TextStyle(color:t.text,fontSize:17)),const SizedBox(height:6),Text('Добавь игру вручную или подключи Steam.',style:TextStyle(color:t.muted,fontSize:12)),const SizedBox(height:15),FilledButton.icon(onPressed:()=>_addGame(t),icon:const Icon(Icons.add),label:const Text('Добавить игру'))]))));
+  Widget _stat(RealmTheme t,String label,String value,String icon)=>Container(width:170,padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:t.surface,borderRadius:BorderRadius.circular(15),border:Border.all(color:t.accent.withValues(alpha: .17))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[ThemeIcon(theme:t,name:icon,size:24),const SizedBox(height:12),Text(value,style:TextStyle(color:t.text,fontSize:22)),Text(label,style:TextStyle(color:t.muted,fontSize:9,letterSpacing:1))]));
+  Widget _empty(RealmTheme t)=>_card(t,Padding(padding:const EdgeInsets.symmetric(vertical:28),child:Center(child:Column(children:[ThemeIcon(theme:t,name:'wishes',size:38),const SizedBox(height:12),Text('Твоя коллекция пока пуста',style:TextStyle(color:t.text,fontSize:17)),const SizedBox(height:6),Text('Добавь игру вручную или подключи Steam.',style:TextStyle(color:t.muted,fontSize:12)),const SizedBox(height:15),FilledButton.icon(onPressed:()=>_addGame(t),icon:ThemeIcon(theme:t,name:'add',size:24),label:const Text('Добавить игру'))]))));
   Widget _gameGrid(RealmTheme t, List<Game> games, bool compact) {
     return Wrap(
       spacing: 13,
@@ -285,7 +313,7 @@ class _ShellState extends State<Shell>{
                 height: 78,
                 width: double.infinity,
                 decoration: BoxDecoration(color: t.panel, borderRadius: BorderRadius.circular(10)),
-                child: Icon(Icons.sports_esports_outlined, color: t.accent, size: 31),
+                child: ThemeIcon(theme:t,name:'games',size:31),
               ),
               const SizedBox(height: 10),
               Text(g.title, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -338,7 +366,7 @@ class _ShellState extends State<Shell>{
                     _card(t, Padding(
                       padding: const EdgeInsets.symmetric(vertical: 25),
                       child: Column(children: [
-                        Icon(Icons.shield_moon_outlined, color: t.accent, size: 38),
+                        ThemeIcon(theme:t,name:'planner',size:38),
                         const SizedBox(height: 12),
                         Text('Здесь пока нет билдов', style: TextStyle(color: t.text, fontSize: 17)),
                         const SizedBox(height: 7),
@@ -359,7 +387,7 @@ class _ShellState extends State<Shell>{
                           borderRadius: BorderRadius.circular(15),
                           border: Border.all(color: t.accent.withValues(alpha: .18))),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Icon(Icons.shield_outlined, color: t.accent, size: 23),
+                          ThemeIcon(theme:t,name:'tasks',size:23),
                           const SizedBox(height: 10),
                           Text(build.title, style: TextStyle(color: t.text, fontWeight: FontWeight.w600)),
                           const SizedBox(height: 4),
@@ -402,7 +430,7 @@ class _ShellState extends State<Shell>{
                   decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(18),
                     border: Border.all(color: t.accent.withValues(alpha: .2))),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Icon(Icons.sports_esports_outlined, color: t.accent, size: 34),
+                    ThemeIcon(theme:t,name:'games',size:34),
                     const SizedBox(height: 16),
                     Text(game.title, style: TextStyle(color: t.text, fontSize: 26)),
                     const SizedBox(height: 8),
@@ -424,7 +452,7 @@ class _ShellState extends State<Shell>{
                         _openGame(game, t);
                       }
                     },
-                    icon: const Icon(Icons.add, size: 17),
+                    icon: ThemeIcon(theme:t,name:'add',size:17),
                     label: const Text('Новый билд'),
                   ),
                 ]),
@@ -433,7 +461,7 @@ class _ShellState extends State<Shell>{
                   _card(t, Padding(
                     padding: const EdgeInsets.all(20),
                     child: Column(children: [
-                      Icon(Icons.auto_awesome, color: t.accent, size: 30),
+                      ThemeIcon(theme:t,name:'wishes',size:30),
                       const SizedBox(height: 9),
                       Text('Пока нет сборок для этой игры', style: TextStyle(color: t.text)),
                       const SizedBox(height: 5),
@@ -446,7 +474,7 @@ class _ShellState extends State<Shell>{
                     padding: const EdgeInsets.only(bottom: 12),
                     child: _card(t, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
-                        Icon(Icons.shield_outlined, color: t.accent),
+                        ThemeIcon(theme:t,name:'tasks',size:22),
                         const SizedBox(width: 9),
                         Expanded(child: Text(build.title, style: TextStyle(color: t.text, fontWeight: FontWeight.w600))),
                       ]),
@@ -550,7 +578,7 @@ class _ShellState extends State<Shell>{
 
   Widget _settings(RealmTheme t)=>SingleChildScrollView(padding:const EdgeInsets.all(30),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Text('ПЕРСОНАЛИЗАЦИЯ',style:TextStyle(color:t.accent,fontSize:10,letterSpacing:2)),const SizedBox(height:8),Text('Темы оформления',style:TextStyle(color:t.text,fontSize:27)),const SizedBox(height:18),
-    Wrap(spacing:12,runSpacing:12,children:RealmTheme.all.map((x)=>InkWell(onTap:()=>widget.onTheme(x),child:Container(width:155,padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:x.surface,borderRadius:BorderRadius.circular(14),border:Border.all(color:x.id==t.id?x.accent:x.accent.withValues(alpha: .2),width:x.id==t.id?2:1)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Container(height:48,decoration:BoxDecoration(color:x.bg,borderRadius:BorderRadius.circular(9)),child:Center(child:Icon(Icons.auto_awesome,color:x.accent))),const SizedBox(height:8),Text(x.name,style:TextStyle(color:x.text,fontWeight:FontWeight.w600))])))).toList()),
+    Wrap(spacing:12,runSpacing:12,children:RealmTheme.all.map((x)=>InkWell(onTap:()=>widget.onTheme(x),child:Container(width:155,padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:x.surface,borderRadius:BorderRadius.circular(14),border:Border.all(color:x.id==t.id?x.accent:x.accent.withValues(alpha: .2),width:x.id==t.id?2:1)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Container(height:48,decoration:BoxDecoration(color:x.bg,borderRadius:BorderRadius.circular(9)),child:Center(child:ThemeIcon(theme:x,name:'wishes',size:24))),const SizedBox(height:8),Text(x.name,style:TextStyle(color:x.text,fontWeight:FontWeight.w600))])))).toList()),
     const SizedBox(height:25),_steamCard(t),const SizedBox(height:12),_card(t,Text('Данные игр сохраняются локально. Облачная синхронизация будет добавлена отдельно.',style:TextStyle(color:t.muted,fontSize:12)))
   ]));
   Widget _card(RealmTheme t,Widget child)=>Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:t.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:t.accent.withValues(alpha: .17))),child:child);

@@ -184,7 +184,11 @@ class SteamService {
     final steamId = await _storage.read(key: _steamIdKey) ?? '';
     try {
       return SteamProfile.fromJson(await _get('/api/steam/me', token: token));
-    } catch (_) {
+    } catch (error) {
+      if (error.toString().contains('Steam session missing or expired')) {
+        await disconnect();
+        return null;
+      }
       if (steamId.isEmpty) rethrow;
       return SteamProfile(steamId: steamId, personaName: 'Steam user');
     }

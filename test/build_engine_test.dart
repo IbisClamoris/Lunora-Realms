@@ -9,6 +9,16 @@ void main() {
       expect(BuildEngine.universal.fields.first.key, 'name');
     });
 
+    test('provides specialized templates for supported genres', () {
+      expect(BuildEngine.all.map((schema) => schema.id), containsAll([
+        'universal-v1', 'rpg-v1', 'soulslike-v1',
+        'shooter-v1', 'strategy-v1', 'survival-v1',
+      ]));
+      expect(BuildEngine.soulslike.fields.map((field) => field.key),
+        containsAll(['level', 'weapon', 'armor', 'talismans']));
+      expect(BuildEngine.byId('unknown-template').id, 'universal-v1');
+    });
+
     test('requires a build name', () {
       final values = BuildEngine.emptyValues(BuildEngine.universal);
       expect(BuildEngine.validate(BuildEngine.universal, values), isNotEmpty);

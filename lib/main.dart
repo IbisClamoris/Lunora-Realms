@@ -223,6 +223,16 @@ class GameStore {
       'updated_at': build.updatedAt.toIso8601String(),
     });
   }
+
+  Future<void> updateBuild(GameBuild build) async {
+    if (build.id == null) throw ArgumentError('Для обновления билда нужен ID');
+    await db!.update('builds', {
+      'title': build.title,
+      'schema_id': build.schemaId,
+      'data': build.data,
+      'updated_at': build.updatedAt.toIso8601String(),
+    }, where: 'id = ?', whereArgs: [build.id]);
+  }
 }
 
 class RealmsApp extends StatefulWidget {
@@ -803,9 +813,20 @@ class _ShellState extends State<Shell>{
                         ThemeIcon(theme:t,name:'tasks',size:22),
                         const SizedBox(width: 9),
                         Expanded(child: Text(build.title, style: TextStyle(color: t.text, fontWeight: FontWeight.w600))),
+                        IconButton(
+                          tooltip: 'Редактировать билд',
+                          onPressed: () async {
+                            await _editBuild(game, t, build);
+                            if (context.mounted) {
+                              Navigator.pop(context);
+                              _openGame(game, t);
+                            }
+                          },
+                          icon: Icon(Icons.edit_outlined, color: t.accent, size: 19),
+                        ),
                       ]),
                       const SizedBox(height: 8),
-                      Text('Универсальный шаблон', style: TextStyle(color: t.muted, fontSize: 11)),
+                      Text(BuildEngine.byId(build.schemaId).name, style: TextStyle(color: t.muted, fontSize: 11)),
                       const SizedBox(height: 5),
                       Text('Сохранено ${build.updatedAt.toLocal().toString().substring(0, 16)}',
                         style: TextStyle(color: t.muted, fontSize: 10)),
@@ -858,7 +879,7 @@ class _ShellState extends State<Shell>{
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: Image.network(details.headerImage,
-              width: double.infinity, fit: BoxFit.cover,
+              width: double.infinity, height: 230, fit: BoxFit.cover,
               errorBuilder: (_, _, _) => const SizedBox.shrink()),
           ),
         ],
@@ -911,74 +932,131 @@ class _ShellState extends State<Shell>{
     child: Text(label, style: TextStyle(color: t.accent, fontSize: 11)),
   );
 
-  Future<void> _createBuild(Game game, RealmTheme t) async {
-    final schema = BuildEngine.universal;
-    final values = BuildEngine.emptyValues(schema);
-    final controllers = <String, TextEditingController>{
-      for (final field in schema.fields) field.key: TextEditingController(),
-    };
+  Future<void> _createBuild(Game game, RealmTheme t) =>
+      _editBuild(game, t, null);
+
+  Future<void> _editBuild(Game game, RealmTheme t, GameBuild? existing) async {
+    final initialSchema = BuildEngine.byId(existing?.schemaId ?? BuildEngine.universal.id);
+    final savedValues = existing == null
+        ? <String, String>{}
+        : BuildEngine.decode(existing.data);
+    final controllers = <String, TextEditingController>{};
+    for (final schema in BuildEngine.all) {
+      for (final field in schema.fields) {
+        controllers.putIfAbsent(field.key, () => TextEditingController(
+          text: savedValues[field.key] ?? '',
+        ));
+      }
+    }
+    var selectedSchema = initialSchema;
     final formKey = GlobalKey<FormState>();
     final saved = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: t.surface,
-        title: Text('Новый билд · ${game.title}', style: TextStyle(color: t.text, fontSize: 18)),
-        content: SizedBox(
-          width: 520,
-          child: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, children: schema.fields.map((field) {
-                final multiline = field.type == BuildFieldType.multiline;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 13),
-                  child: TextFormField(
-                    controller: controllers[field.key],
-                    maxLines: multiline ? 3 : 1,
-                    minLines: multiline ? 2 : 1,
-                    style: TextStyle(color: t.text, fontSize: 13),
-                    decoration: InputDecoration(
-                      labelText: field.label,
-              hintText: '\u041f\u043e\u0438\u0441\u043a \u043f\u043e \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u044e, \u0436\u0430\u043d\u0440\u0443 \u0438\u043b\u0438 \u043f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u0435',
-                      alignLabelWithHint: multiline,
-                      filled: true,
-                      fillColor: t.panel.withValues(alpha: .55),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: t.accent.withValues(alpha: .2))),
-                    ),
-                    validator: field.required
-                        ? (value) => (value == null || value.trim().isEmpty) ? 'Обязательное поле' : null
-                        : null,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          backgroundColor: t.surface,
+          title: Text(
+            existing == null ? 'Новый билд · \${game.title}' : 'Редактировать · \${game.title}',
+            style: TextStyle(color: t.text, fontSize: 18),
+          ),
+          content: SizedBox(
+            width: 540,
+            child: Form(
+              key: formKey,
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedSchema.id,
+                    decoration: const InputDecoration(labelText: 'Шаблон билда'),
+                    dropdownColor: t.surface,
+                    items: BuildEngine.all.map((schema) => DropdownMenuItem(
+                      value: schema.id,
+                      child: Text(schema.name),
+                    )).toList(),
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setDialogState(() => selectedSchema = BuildEngine.byId(value));
+                    },
                   ),
-                );
-              }).toList()),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(selectedSchema.description,
+                      style: TextStyle(color: t.muted, fontSize: 11)),
+                  ),
+                  const SizedBox(height: 14),
+                  ...selectedSchema.fields.map((field) {
+                    final multiline = field.type == BuildFieldType.multiline ||
+                        field.type == BuildFieldType.tags;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 13),
+                      child: TextFormField(
+                        controller: controllers[field.key],
+                        keyboardType: field.type == BuildFieldType.number
+                            ? TextInputType.number
+                            : TextInputType.text,
+                        maxLines: multiline ? 3 : 1,
+                        minLines: multiline ? 2 : 1,
+                        style: TextStyle(color: t.text, fontSize: 13),
+                        decoration: InputDecoration(
+                          labelText: field.label,
+                          hintText: field.hint,
+                          alignLabelWithHint: multiline,
+                          filled: true,
+                          fillColor: t.panel.withValues(alpha: .55),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: t.accent.withValues(alpha: .2)),
+                          ),
+                        ),
+                        validator: field.required
+                            ? (value) => (value == null || value.trim().isEmpty)
+                                ? 'Обязательное поле' : null
+                            : null,
+                      ),
+                    );
+                  }),
+                ]),
+              ),
             ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (formKey.currentState?.validate() ?? false) {
+                  Navigator.pop(dialogContext, true);
+                }
+              },
+              child: Text(existing == null ? 'Сохранить билд' : 'Сохранить изменения'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Отмена')),
-          FilledButton(onPressed: () {
-            if (formKey.currentState?.validate() ?? false) {
-              Navigator.pop(dialogContext, true);
-            }
-          }, child: const Text('Сохранить билд')),
-        ],
       ),
     );
-    if (saved == true) {
-      for (final field in schema.fields) {
+
+    if (saved == true && game.id != null) {
+      final values = BuildEngine.emptyValues(selectedSchema);
+      for (final field in selectedSchema.fields) {
         values[field.key] = controllers[field.key]!.text.trim();
       }
-      final errors = BuildEngine.validate(schema, values);
-      if (errors.isEmpty && game.id != null) {
-        await GameStore.instance.addBuild(GameBuild(
+      if (BuildEngine.validate(selectedSchema, values).isEmpty) {
+        final build = GameBuild(
+          id: existing?.id,
           gameId: game.id!,
           title: values['name']!.isEmpty ? 'Без названия' : values['name']!,
-          schemaId: schema.id,
+          schemaId: selectedSchema.id,
           data: BuildEngine.encode(values),
           updatedAt: DateTime.now(),
-        ));
+        );
+        if (existing == null) {
+          await GameStore.instance.addBuild(build);
+        } else {
+          await GameStore.instance.updateBuild(build);
+        }
         if (mounted) setState(() => refresh++);
       }
     }

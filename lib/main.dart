@@ -532,6 +532,9 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell>{
   int page=0,refresh=0;
   String _gameQuery = '';
+  String _librarySort = 'Добавлены недавно';
+  bool _libraryAscending = false;
+  String _libraryStatus = 'Все статусы';
   SteamProfile? _steamProfile;
   bool _steamBusy=false;
   String? _steamError;
@@ -1594,8 +1597,21 @@ class _ShellState extends State<Shell>{
     key:ValueKey(refresh),future:GameStore.instance.games(),builder:(context,s){
       final games=s.data??[];
       final query = _gameQuery.trim().toLowerCase();
-      final filteredGames = query.isEmpty ? games : games.where((g) =>
-        g.title.toLowerCase().contains(query) || g.genre.toLowerCase().contains(query) || g.platform.toLowerCase().contains(query) || g.status.toLowerCase().contains(query)).toList();
+      final filteredGames = games.where((g) {
+        final matchesQuery = query.isEmpty || g.title.toLowerCase().contains(query) || g.genre.toLowerCase().contains(query) || g.platform.toLowerCase().contains(query) || g.status.toLowerCase().contains(query);
+        return matchesQuery && (_libraryStatus == 'Все статусы' || g.status == _libraryStatus);
+      }).toList();
+      filteredGames.sort((a,b) {
+        int result;
+        switch (_librarySort) {
+          case 'По названию': result = a.title.toLowerCase().compareTo(b.title.toLowerCase()); break;
+          case 'Время в Steam': result = (a.playtimeMinutes ?? 0).compareTo(b.playtimeMinutes ?? 0); break;
+          case 'По статусу': result = a.status.toLowerCase().compareTo(b.status.toLowerCase()); break;
+          case 'По жанру': result = a.genre.toLowerCase().compareTo(b.genre.toLowerCase()); break;
+          default: result = (a.id ?? 0).compareTo(b.id ?? 0);
+        }
+        return _libraryAscending ? result : -result;
+      });
       return SingleChildScrollView(padding:EdgeInsets.all(compact?18:32),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(showAll?'\u041a\u041e\u041b\u041b\u0415\u041a\u0426\u0418\u042f':'\u0422\u0412\u041e\u0418 \u041c\u0418\u0420\u042b, \u0422\u0412\u041e\u0418 \u041f\u0420\u0410\u0412\u0418\u041b\u0410',style:TextStyle(color:t.accent,fontSize:10,letterSpacing:2)),
         const SizedBox(height:8),Row(children:[Expanded(child:Text(showAll?'\u041c\u043e\u044f \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0430':'\u0414\u043e\u0431\u0440\u043e \u043f\u043e\u0436\u0430\u043b\u043e\u0432\u0430\u0442\u044c \u0432 Realms',style:TextStyle(color:t.text,fontSize:compact?24:31))),if(showAll)Wrap(spacing:8,children:[OutlinedButton.icon(onPressed:()=>_searchSteamCatalog(t),icon:ThemeIcon(theme:t,name:'search',size:16),label:const Text('\u041d\u0430\u0439\u0442\u0438 \u0432 Steam')),FilledButton.icon(onPressed:()=>_addGame(t),icon:ThemeIcon(theme:t,name:'add',size:17),label:const Text('\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c'))])]),
@@ -1621,6 +1637,13 @@ class _ShellState extends State<Shell>{
               contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:14),
             ),
           ),
+          const SizedBox(height:12),
+          Wrap(spacing:10,runSpacing:10,crossAxisAlignment:WrapCrossAlignment.center,children:[
+            SizedBox(width:220,child:DropdownButtonFormField<String>(initialValue:_librarySort,isExpanded:true,decoration:const InputDecoration(labelText:'Сортировка',prefixIcon:Icon(Icons.sort)),items:['Добавлены недавно','По названию','Время в Steam','По статусу','По жанру'].map((v)=>DropdownMenuItem(value:v,child:Text(v,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setState(()=>_librarySort=v??_librarySort))),
+            IconButton(tooltip:_libraryAscending?'По возрастанию':'По убыванию',onPressed:()=>setState(()=>_libraryAscending=!_libraryAscending),icon:Icon(_libraryAscending?Icons.arrow_upward:Icons.arrow_downward,color:t.accent)),
+            SizedBox(width:190,child:DropdownButtonFormField<String>(initialValue:_libraryStatus,isExpanded:true,decoration:const InputDecoration(labelText:'Статус',prefixIcon:Icon(Icons.filter_list)),items:['Все статусы','Не начата','Играю','Пройдена','На паузе','Заброшена'].map((v)=>DropdownMenuItem(value:v,child:Text(v,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setState(()=>_libraryStatus=v??_libraryStatus))),
+            Text('${filteredGames.length} из ${games.length}',style:TextStyle(color:t.muted,fontSize:11)),
+          ]),
           const SizedBox(height:18),
         ],
         if(games.isEmpty)_empty(t)
@@ -1941,10 +1964,23 @@ class _ShellState extends State<Shell>{
             child: Transform.rotate(angle: 3.14,
               child: SvgPicture.asset(t.decorSecondary, fit: BoxFit.contain,
                 errorBuilder: (_, _, _) => const SizedBox()))))),
-        FutureBuilder<List<GameBuild>>(
-          future: GameStore.instance.builds(gameId: game.id),
+        FutureBuilder<List<dynamic>>(
+          future: Future.wait<dynamic>([
+            GameStore.instance.builds(gameId: game.id),
+            GameStore.instance.diaryEntries(gameId: game.id),
+            GameStore.instance.achievements(gameId: game.id),
+            GameStore.instance.characters().then((items) => items.where((c) => c.gameId == game.id).toList()),
+            GameStore.instance.playSessions().then((items) => items.where((session) => session.gameId == game.id).toList()),
+          ]),
           builder: (context, snapshot) {
-            final builds = snapshot.data ?? [];
+            final data = snapshot.data ?? const <dynamic>[];
+            final builds = data.isEmpty ? <GameBuild>[] : data[0] as List<GameBuild>;
+            final diary = data.length < 2 ? <DiaryEntry>[] : data[1] as List<DiaryEntry>;
+            final achievements = data.length < 3 ? <RealmAchievement>[] : data[2] as List<RealmAchievement>;
+            final characters = data.length < 4 ? <RealmCharacter>[] : data[3] as List<RealmCharacter>;
+            final sessions = data.length < 5 ? <PlaySession>[] : data[4] as List<PlaySession>;
+            final unlocked = achievements.where((a) => a.achieved).length;
+            final sessionMinutes = sessions.fold<int>(0, (sum, item) => sum + item.durationMinutes);
             return SingleChildScrollView(
               padding: const EdgeInsets.all(24),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1964,11 +2000,28 @@ class _ShellState extends State<Shell>{
                     ]),
                   ]),
                 ),
+                const SizedBox(height:18),
+                Wrap(spacing:10,runSpacing:10,children:[
+                  _stat(t,'ПЕРСОНАЖИ','${characters.length}','books'),
+                  _stat(t,'БИЛДЫ','${builds.length}','tasks'),
+                  _stat(t,'ДОСТИЖЕНИЯ','$unlocked/${achievements.length}','success'),
+                  _stat(t,'ЗАПИСИ ДНЕВНИКА','${diary.length}','diary'),
+                  _stat(t,'СЕССИИ','${sessions.length}','calendar'),
+                  _stat(t,'ВРЕМЯ В СЕССИЯХ','${sessionMinutes ~/ 60} ч ${sessionMinutes % 60} м','calendar'),
+                ]),
                 if (game.steamAppId != null) ...[
                   const SizedBox(height: 20),
                   _steamDetails(t, game.steamAppId!),
                 ],
-                const SizedBox(height: 26),
+                const SizedBox(height:12),
+                _gameSection(t,'Персонажи',characters.isEmpty ? 'Для этой игры пока нет персонажей.' : characters.take(4).map((c)=>'${c.name}${c.role.isEmpty ? '' : ' · ${c.role}'}').join('  •  ')),
+                const SizedBox(height:12),
+                _gameSection(t,'Дневник прохождения',diary.isEmpty ? 'Записей пока нет.' : diary.take(4).map((entry)=>'${entry.title} · ${entry.createdAt.toLocal().toString().substring(0,10)}').join('  •  ')),
+                const SizedBox(height:12),
+                _gameSection(t,'Достижения',achievements.isEmpty ? 'Достижения ещё не синхронизированы или не добавлены.' : achievements.take(5).map((a)=>'${a.achieved ? '✓' : '○'} ${a.title}').join('  •  ')),
+                const SizedBox(height:12),
+                _gameSection(t,'Последние игровые сессии',sessions.isEmpty ? 'Игровые сессии пока не записаны.' : sessions.take(4).map((session)=>'${session.playedAt.toLocal().toString().substring(0,10)} · ${session.durationMinutes} мин${session.note.isEmpty ? '' : ' · ${session.note}'}').join('  •  ')),
+                const SizedBox(height:26),
                 Row(children: [
                   Expanded(child: Text('Сборки игры', style: TextStyle(color: t.text, fontSize: 20))),
                   FilledButton.icon(
@@ -2030,6 +2083,16 @@ class _ShellState extends State<Shell>{
       ]),
     )));
   }
+
+  Widget _gameSection(RealmTheme t, String title, String content) => _card(t,
+    Padding(padding:const EdgeInsets.all(17),child:Column(
+      crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(title,style:TextStyle(color:t.text,fontSize:16,fontWeight:FontWeight.w600)),
+        const SizedBox(height:8),
+        Text(content,style:TextStyle(color:t.muted,fontSize:12,height:1.55)),
+      ],
+    )),
+  );
 
   Widget _steamDetails(RealmTheme t, int appId) => FutureBuilder<SteamGameDetails>(
     future: SteamService.instance.gameDetails(appId),

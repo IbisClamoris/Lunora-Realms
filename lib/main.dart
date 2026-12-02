@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'integrations/steam_service.dart';
+import 'integrations/build_ai_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -573,6 +574,7 @@ class _ShellState extends State<Shell>{
   String _libraryStatus = 'Все статусы';
   SteamProfile? _steamProfile;
   bool _steamBusy=false;
+  bool _buildAiBusy = false;
   bool _steamNeedsReconnect = false;
   bool _steamBackendUnavailable = false;
   String? _steamError;
@@ -2522,6 +2524,131 @@ class _ShellState extends State<Shell>{
     }));
   }
 
+  Future<bool> _configureBuildAi(RealmTheme t) async {
+    final controller = TextEditingController();
+    final configured = (await BuildAiService.readApiKey())?.isNotEmpty == true;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: t.surface,
+        title: Text('OpenAI для генерации билдов', style: TextStyle(color: t.text)),
+        content: SizedBox(
+          width: 460,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(configured ? 'Ключ уже сохранён. Введи новый, чтобы заменить его.' : 'Добавь свой API-ключ OpenAI. Он будет храниться в защищённом хранилище устройства.',
+              style: TextStyle(color: t.muted, fontSize: 12)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              obscureText: true,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'OpenAI API key', hintText: 'sk-...'),
+            ),
+            const SizedBox(height: 10),
+            Text('Для личной сборки ключ хранится локально. Для публичного распространения приложения понадобится серверный прокси: ключ, встроенный в клиентское приложение, можно извлечь.',
+              style: TextStyle(color: t.muted, fontSize: 11)),
+          ]),
+        ),
+        actions: [
+          if (configured) TextButton(
+            onPressed: () async {
+              await BuildAiService.clearApiKey();
+              if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+            },
+            child: const Text('Удалить ключ'),
+          ),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+          FilledButton(
+            onPressed: () async {
+              if (controller.text.trim().length < 20) return;
+              await BuildAiService.saveApiKey(controller.text);
+              if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+            },
+            child: const Text('Сохранить'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return saved == true;
+  }
+
+  Future<void> _generateBuildWithAi({
+    required Game game,
+    required BuildSchema schema,
+    required Map<String, TextEditingController> controllers,
+    required Map<String, List<List<TextEditingController>>> statRows,
+    required void Function(void Function()) setDialogState,
+    required RealmTheme theme,
+  }) async {
+    if (_buildAiBusy) return;
+    var apiKey = await BuildAiService.readApiKey();
+    if (apiKey == null || apiKey.isEmpty) {
+      final configured = await _configureBuildAi(theme);
+      if (!configured) return;
+      apiKey = await BuildAiService.readApiKey();
+    }
+    if (apiKey == null || apiKey.isEmpty) return;
+
+    setDialogState(() => _buildAiBusy = true);
+    try {
+      final currentValues = <String, String>{};
+      for (final field in schema.fields) {
+        if (field.type == BuildFieldType.statList) {
+          currentValues[field.key] = jsonEncode((statRows[field.key] ?? [])
+              .map((row) => {'name': row[0].text.trim(), 'value': row[1].text.trim()})
+              .where((row) => (row['name'] as String).isNotEmpty)
+              .toList());
+        } else {
+          currentValues[field.key] = controllers[field.key]?.text.trim() ?? '';
+        }
+      }
+
+      final generated = await BuildAiService.generate(
+        apiKey: apiKey,
+        gameTitle: game.title,
+        genre: game.genre,
+        schema: schema,
+        preferences: currentValues['notes'] ?? '',
+        currentValues: currentValues,
+      );
+
+      for (final field in schema.fields) {
+        final value = generated[field.key]?.toString() ?? '';
+        if (field.type == BuildFieldType.statList) {
+          List<dynamic> rows = [];
+          try {
+            final decoded = jsonDecode(value);
+            if (decoded is List) rows = decoded;
+          } catch (_) {}
+          final target = statRows[field.key]!;
+          for (final row in target) {
+            for (final controller in row) { controller.dispose(); }
+          }
+          target
+            ..clear()
+            ..addAll(rows.whereType<Map>().map((row) => <TextEditingController>[
+              TextEditingController(text: row['name']?.toString() ?? ''),
+              TextEditingController(text: row['value']?.toString() ?? ''),
+            ]));
+          if (target.isEmpty) target.add([TextEditingController(), TextEditingController()]);
+        } else {
+          controllers[field.key]?.text = value;
+        }
+      }
+      setDialogState(() {});
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Билд составлен. Проверь детали и сохрани его.')),
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось составить билд: ${error.toString().replaceFirst('Exception: ', '')}')),
+      );
+    } finally {
+      setDialogState(() => _buildAiBusy = false);
+    }
+  }
+
   Future<void> _editBuild(Game game, RealmTheme t, GameBuild? existing) async {
     final initialSchema = BuildEngine.byId(existing?.schemaId ?? BuildEngine.universal.id);
     final savedValues = existing == null
@@ -2589,6 +2716,17 @@ class _ShellState extends State<Shell>{
                     child: Text(selectedSchema.description,
                       style: TextStyle(color: t.muted, fontSize: 11)),
                   ),
+                  Align(alignment: Alignment.centerLeft, child: FilledButton.icon(
+                    onPressed: _buildAiBusy ? null : () => _generateBuildWithAi(
+                      game: game, schema: selectedSchema, controllers: controllers,
+                      statRows: statRows, setDialogState: setDialogState, theme: t,
+                    ),
+                    icon: _buildAiBusy
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.auto_awesome, size: 17),
+                    label: Text(_buildAiBusy ? '\u0421\u043e\u0441\u0442\u0430\u0432\u043b\u044f\u0435\u043c \u043f\u043e\u043b\u043d\u044b\u0439 \u0431\u0438\u043b\u0434...' : '\u0421\u043e\u0441\u0442\u0430\u0432\u0438\u0442\u044c \u043f\u043e\u043b\u043d\u044b\u0439 \u0431\u0438\u043b\u0434 \u0441 \u0418\u0418'),
+                  )),
+                  const SizedBox(height: 12),
                   const SizedBox(height: 14),
                   ...selectedSchema.fields.map((field) {
                     if (field.type == BuildFieldType.statList) {
@@ -2653,13 +2791,6 @@ class _ShellState extends State<Shell>{
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 13),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        if (field.key == 'progression') Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () {
-                          final role = controllers['role']?.text ?? controllers['class']?.text ?? controllers['character']?.text ?? '';
-                          final statField = selectedSchema.fields.where((item) => item.type == BuildFieldType.statList).firstOrNull;
-                          final stats = statField == null ? <String>[] : (statRows[statField.key] ?? []).where((row) => row[0].text.trim().isNotEmpty).map((row) => row[0].text.trim()).toList();
-                          controllers[field.key]!.text = BuildProgressionPlanner.generate(gameTitle: game.title, genre: game.genre, schema: selectedSchema, role: role, stats: stats);
-                          setDialogState(() {});
-                        }, icon: Icon(Icons.auto_awesome, color: t.accent, size: 17), label: Text('\u0421\u043e\u0441\u0442\u0430\u0432\u0438\u0442\u044c \u044d\u0442\u0430\u043f\u044b \u043f\u0440\u043e\u043a\u0447\u0430\u0447\u043a\u0438', style: TextStyle(color: t.accent, fontSize: 12)))),
                         TextFormField(
                         controller: controllers[field.key],
                         keyboardType: field.type == BuildFieldType.number
@@ -2744,10 +2875,27 @@ class _ShellState extends State<Shell>{
     }
   }
 
+  Widget _buildAiSettingsCard(RealmTheme t) => FutureBuilder<String?>(
+    future: BuildAiService.readApiKey(),
+    builder: (context, snapshot) {
+      final configured = (snapshot.data ?? '').isNotEmpty;
+      return _card(t, Row(children: [
+        Icon(Icons.auto_awesome, color: t.accent, size: 24),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('\u0418\u0418-\u0433\u0435\u043d\u0435\u0440\u0430\u0442\u043e\u0440 \u0431\u0438\u043b\u0434\u043e\u0432', style: TextStyle(color: t.text, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 3),
+          Text(configured ? 'OpenAI \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0451\u043d \u00b7 ${BuildAiService.model}' : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438 OpenAI API \u0434\u043b\u044f \u0430\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u043e\u0439 \u0441\u0431\u043e\u0440\u043a\u0438 \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u0436\u0435\u0439', style: TextStyle(color: t.muted, fontSize: 11)),
+        ])),
+        TextButton(onPressed: () async { await _configureBuildAi(t); if (mounted) setState(() {}); }, child: Text(configured ? '\u041d\u0430\u0441\u0442\u0440\u043e\u0438\u0442\u044c' : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c')),
+      ]));
+    },
+  );
+
   Widget _settings(RealmTheme t)=>SingleChildScrollView(padding:const EdgeInsets.all(30),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Text('ПЕРСОНАЛИЗАЦИЯ',style:TextStyle(color:t.accent,fontSize:10,letterSpacing:2)),const SizedBox(height:8),Text('Темы оформления',style:TextStyle(color:t.text,fontSize:27)),const SizedBox(height:18),
     Wrap(spacing:12,runSpacing:12,children:RealmTheme.all.map((x)=>InkWell(onTap:()=>widget.onTheme(x),child:Container(width:155,padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:x.surface,borderRadius:BorderRadius.circular(14),border:Border.all(color:x.id==t.id?x.accent:x.accent.withValues(alpha: .2),width:x.id==t.id?2:1)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Container(height:48,decoration:BoxDecoration(color:x.bg,borderRadius:BorderRadius.circular(9)),child:Center(child:ThemeIcon(theme:x,name:'wishes',size:24))),const SizedBox(height:8),Text(x.name,style:TextStyle(color:x.text,fontWeight:FontWeight.w600))])))).toList()),
-    const SizedBox(height:25),_steamCard(t),const SizedBox(height:12),_card(t,Text('Данные игр сохраняются локально. Облачная синхронизация будет добавлена отдельно.',style:TextStyle(color:t.muted,fontSize:12)))
+    const SizedBox(height:25),_buildAiSettingsCard(t),const SizedBox(height:12),_steamCard(t),const SizedBox(height:12),_card(t,Text('Данные игр сохраняются локально. Облачная синхронизация будет добавлена отдельно.',style:TextStyle(color:t.muted,fontSize:12)))
   ]));
   Widget _card(RealmTheme t,Widget child)=>Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:t.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:t.accent.withValues(alpha: .17))),child:child);
 }

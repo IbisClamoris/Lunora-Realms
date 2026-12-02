@@ -26,6 +26,14 @@ void main() {
       expect(BuildEngine.validate(BuildEngine.universal, values), isEmpty);
     });
 
+    test('round-trips user-defined stat names and values', () {
+      final values = BuildEngine.emptyValues(BuildEngine.soulslike)
+        ..['name'] = 'Moon knight'
+        ..['attributes'] = '[{"name":"Сила","value":"40"},{"name":"Ловкость","value":"25"}]';
+      final decoded = BuildEngine.decode(BuildEngine.encode(values));
+      expect(decoded['attributes'], values['attributes']);
+    });
+
     test('round-trips saved build data', () {
       final values = BuildEngine.emptyValues(BuildEngine.universal)
         ..['name'] = 'Frost guardian'

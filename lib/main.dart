@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -941,11 +942,29 @@ class _ShellState extends State<Shell>{
         ? <String, String>{}
         : BuildEngine.decode(existing.data);
     final controllers = <String, TextEditingController>{};
+    final statRows = <String, List<List<TextEditingController>>>{};
     for (final schema in BuildEngine.all) {
       for (final field in schema.fields) {
         controllers.putIfAbsent(field.key, () => TextEditingController(
           text: savedValues[field.key] ?? '',
         ));
+      }
+    }
+    for (final schema in BuildEngine.all) {
+      for (final field in schema.fields) {
+        if (field.type == BuildFieldType.statList && !statRows.containsKey(field.key)) {
+          List<dynamic> decodedRows = [];
+          try {
+            final decoded = jsonDecode(savedValues[field.key] ?? '[]');
+            if (decoded is List) decodedRows = decoded;
+          } catch (_) {}
+          final rows = decodedRows.map((row) => <TextEditingController>[
+            TextEditingController(text: row is Map ? (row['name']?.toString() ?? '') : ''),
+            TextEditingController(text: row is Map ? (row['value']?.toString() ?? '') : ''),
+          ]).toList();
+          if (rows.isEmpty) rows.add([TextEditingController(), TextEditingController()]);
+          statRows[field.key] = rows;
+        }
       }
     }
     var selectedSchema = initialSchema;
@@ -986,6 +1005,63 @@ class _ShellState extends State<Shell>{
                   ),
                   const SizedBox(height: 14),
                   ...selectedSchema.fields.map((field) {
+                    if (field.type == BuildFieldType.statList) {
+                      final rows = statRows[field.key]!;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(field.label, style: TextStyle(color: t.text, fontSize: 13, fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 4),
+                          Text('Добавляй только те параметры, которые есть в этой игре.',
+                            style: TextStyle(color: t.muted, fontSize: 11)),
+                          const SizedBox(height: 9),
+                          ...rows.asMap().entries.map((entry) => Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Row(children: [
+                              Expanded(flex: 3, child: TextFormField(
+                                controller: entry.value[0],
+                                style: TextStyle(color: t.text, fontSize: 12),
+                                decoration: InputDecoration(
+                                  hintText: 'Название характеристики',
+                                  filled: true, fillColor: t.panel.withValues(alpha: .55),
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                              )),
+                              const SizedBox(width: 8),
+                              Expanded(flex: 2, child: TextFormField(
+                                controller: entry.value[1],
+                                style: TextStyle(color: t.text, fontSize: 12),
+                                decoration: InputDecoration(
+                                  hintText: 'Значение',
+                                  filled: true, fillColor: t.panel.withValues(alpha: .55),
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                              )),
+                              IconButton(
+                                tooltip: 'Удалить характеристику',
+                                onPressed: rows.length <= 1 ? null : () => setDialogState(() {
+                                  final removed = rows.removeAt(entry.key);
+                                  for (final controller in removed) { controller.dispose(); }
+                                }),
+                                icon: Icon(Icons.remove_circle_outline, color: t.muted, size: 19),
+                              ),
+                            ]),
+                          )),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: () => setDialogState(() => rows.add([
+                                TextEditingController(), TextEditingController(),
+                              ])),
+                              icon: Icon(Icons.add, color: t.accent, size: 17),
+                              label: Text('Добавить характеристику', style: TextStyle(color: t.accent, fontSize: 12)),
+                            ),
+                          ),
+                        ]),
+                      );
+                    }
                     final multiline = field.type == BuildFieldType.multiline ||
                         field.type == BuildFieldType.tags;
                     return Padding(
@@ -1041,7 +1117,14 @@ class _ShellState extends State<Shell>{
     if (saved == true && game.id != null) {
       final values = BuildEngine.emptyValues(selectedSchema);
       for (final field in selectedSchema.fields) {
-        values[field.key] = controllers[field.key]!.text.trim();
+        if (field.type == BuildFieldType.statList) {
+          values[field.key] = jsonEncode(statRows[field.key]!
+            .where((row) => row[0].text.trim().isNotEmpty)
+            .map((row) => {'name': row[0].text.trim(), 'value': row[1].text.trim()})
+            .toList());
+        } else {
+          values[field.key] = controllers[field.key]!.text.trim();
+        }
       }
       if (BuildEngine.validate(selectedSchema, values).isEmpty) {
         final build = GameBuild(
@@ -1060,8 +1143,9 @@ class _ShellState extends State<Shell>{
         if (mounted) setState(() => refresh++);
       }
     }
-    for (final controller in controllers.values) {
-      controller.dispose();
+    for (final controller in controllers.values) { controller.dispose(); }
+    for (final rows in statRows.values) {
+      for (final row in rows) { for (final controller in row) { controller.dispose(); } }
     }
   }
 

@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-enum BuildFieldType { text, multiline, number, tags }
+enum BuildFieldType { text, multiline, number, tags, statList }
 
 class BuildField {
   final String key;
@@ -41,7 +41,7 @@ class BuildEngine {
       BuildField(key: 'name', label: 'Название билда', hint: 'Например, Странник', type: BuildFieldType.text, required: true),
       BuildField(key: 'role', label: 'Роль / архетип', hint: 'Танк, маг, скрытный стиль, поддержка…', type: BuildFieldType.text),
       BuildField(key: 'progression', label: 'Уровень / прогрессия', hint: 'Уровень, этап игры, порядок развития…', type: BuildFieldType.text),
-      BuildField(key: 'attributes', label: 'Характеристики', hint: 'Статы, параметры, распределение очков…'),
+      BuildField(key: 'attributes', label: 'Характеристики', hint: 'Добавь нужные характеристики и их значения', type: BuildFieldType.statList),
       BuildField(key: 'loadout', label: 'Снаряжение / комплект', hint: 'Оружие, броня, предметы, модификации…'),
       BuildField(key: 'abilities', label: 'Навыки / способности', hint: 'Умения, перки, таланты, заклинания…'),
       BuildField(key: 'strategy', label: 'Стиль игры / тактика', hint: 'Ротация, тактика боя, сильные стороны…'),
@@ -57,7 +57,7 @@ class BuildEngine {
       BuildField(key: 'name', label: 'Название билда', hint: 'Название сборки', type: BuildFieldType.text, required: true),
       BuildField(key: 'class', label: 'Класс / происхождение', hint: 'Класс, раса, происхождение', type: BuildFieldType.text),
       BuildField(key: 'role', label: 'Роль и специализация', hint: 'Урон, танк, поддержка, гибрид', type: BuildFieldType.text),
-      BuildField(key: 'attributes', label: 'Характеристики', hint: 'Распределение атрибутов и приоритеты'),
+      BuildField(key: 'attributes', label: 'Характеристики', hint: 'Добавь нужные характеристики и их значения', type: BuildFieldType.statList),
       BuildField(key: 'skills', label: 'Навыки и таланты', hint: 'Навыки, перки, заклинания'),
       BuildField(key: 'equipment', label: 'Экипировка', hint: 'Оружие, броня, аксессуары'),
       BuildField(key: 'companions', label: 'Спутники', hint: 'Группа, роли спутников и их снаряжение'),
@@ -73,7 +73,7 @@ class BuildEngine {
     fields: [
       BuildField(key: 'name', label: 'Название билда', hint: 'Название сборки', type: BuildFieldType.text, required: true),
       BuildField(key: 'level', label: 'Уровень и лимит', hint: 'Текущий уровень и целевой лимит', type: BuildFieldType.text),
-      BuildField(key: 'attributes', label: 'Распределение характеристик', hint: 'HP, FP, выносливость, сила, ловкость и прочее'),
+      BuildField(key: 'attributes', label: 'Характеристики', hint: 'Добавь нужные характеристики и их значения', type: BuildFieldType.statList),
       BuildField(key: 'weapon', label: 'Оружие и скейлинг', hint: 'Основное и дополнительное оружие, улучшение'),
       BuildField(key: 'armor', label: 'Броня и нагрузка', hint: 'Комплект брони, вес и порог переката'),
       BuildField(key: 'talismans', label: 'Талисманы / кольца', hint: 'Пассивные бонусы и альтернативы'),
@@ -94,7 +94,7 @@ class BuildEngine {
       BuildField(key: 'secondary', label: 'Дополнительное оружие', hint: 'Пистолет, вторичное оружие, гаджеты'),
       BuildField(key: 'equipment', label: 'Снаряжение', hint: 'Гранаты, броня, гаджеты'),
       BuildField(key: 'perks', label: 'Перки и навыки', hint: 'Пассивные бонусы и способности'),
-      BuildField(key: 'stats', label: 'Параметры', hint: 'Урон, отдача, точность, мобильность'),
+      BuildField(key: 'stats', label: 'Характеристики', hint: 'Добавь нужные характеристики и их значения', type: BuildFieldType.statList),
       BuildField(key: 'tactics', label: 'Тактика', hint: 'Дистанция, позиционирование, роль в команде'),
       BuildField(key: 'notes', label: 'Заметки', hint: 'Карты, режимы, альтернативы'),
     ],

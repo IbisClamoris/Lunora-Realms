@@ -248,8 +248,44 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && /^\/api\/steam\/achievements\/\d+$/.test(url.pathname)) {
       const appId = url.pathname.split('/').pop();
-      const result = await steamApi('ISteamUserStats/GetPlayerAchievements/v1/', { steamid: session.steamId, appid: appId });
-      return json(res, 200, result.playerstats || {});
+      const [playerResult, schemaResult, globalResult] = await Promise.allSettled([
+        steamApi('ISteamUserStats/GetPlayerAchievements/v1/', { steamid: session.steamId, appid: appId }),
+        steamApi('ISteamUserStats/GetSchemaForGame/v2/', { appid: appId }),
+        steamApi('ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/', { gameid: appId }),
+      ]);
+      if (playerResult.status !== 'fulfilled') throw playerResult.reason;
+      const player = playerResult.value.playerstats || {};
+      if (player.success === false) {
+        return json(res, 404, { error: player.error || 'Steam achievements are unavailable for this game.' });
+      }
+      const schema = schemaResult.status === 'fulfilled'
+        ? schemaResult.value.game?.availableGameStats?.achievements || [] : [];
+      const global = globalResult.status === 'fulfilled'
+        ? globalResult.value.achievementpercentages?.achievements || [] : [];
+      const playerByName = new Map((player.achievements || []).map((item) => [item.apiname, item]));
+      const globalByName = new Map(global.map((item) => [item.name, Number(item.percent)]));
+      const names = new Set([...schema.map((item) => item.name), ...playerByName.keys()]);
+      const achievements = [...names].map((apiName) => {
+        const definition = schema.find((item) => item.name === apiName) || {};
+        const progress = playerByName.get(apiName) || {};
+        return {
+          apiName,
+          name: definition.displayName || apiName,
+          description: definition.description || '',
+          icon: definition.icon || '',
+          iconGray: definition.icongray || '',
+          hidden: Number(definition.hidden || 0) === 1,
+          achieved: Number(progress.achieved || 0) === 1,
+          unlockTime: Number(progress.unlocktime || 0),
+          rarity: globalByName.get(apiName) ?? null,
+        };
+      });
+      return json(res, 200, {
+        appId: Number(appId),
+        gameName: player.gameName || '',
+        achievements,
+        source: { player: true, schema: schemaResult.status === 'fulfilled', global: globalResult.status === 'fulfilled' },
+      });
     }
 
     return json(res, 404, { error: 'Not found.' });

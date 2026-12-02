@@ -149,6 +149,27 @@ class DiaryEntry {
     createdAt: DateTime.parse(m['created_at'] as String));
 }
 
+class RealmAchievement {
+  final int? id;
+  final int gameId;
+  final String source, title, description, apiName, iconUrl;
+  final bool achieved;
+  final int unlockTime;
+  final double? rarity;
+  const RealmAchievement({this.id, required this.gameId, required this.source,
+    required this.title, required this.description, this.apiName = '',
+    this.iconUrl = '', this.achieved = false, this.unlockTime = 0, this.rarity});
+  factory RealmAchievement.fromMap(Map<String, Object?> m) => RealmAchievement(
+    id: m['id'] as int?, gameId: m['game_id'] as int,
+    source: m['source'] as String, title: m['title'] as String,
+    description: m['description'] as String? ?? '',
+    apiName: m['api_name'] as String? ?? '',
+    iconUrl: m['icon_url'] as String? ?? '',
+    achieved: (m['achieved'] as int? ?? 0) == 1,
+    unlockTime: m['unlock_time'] as int? ?? 0,
+    rarity: (m['rarity'] as num?)?.toDouble());
+}
+
 class GameStore {
   GameStore._();
   static final instance=GameStore._();
@@ -159,7 +180,7 @@ class GameStore {
     await Directory(dir.path).create(recursive:true);
     db=await openDatabase(
       p.join(dir.path,'lunora_realms.db'),
-      version: 6,
+      version: 7,
       onCreate: (d,v) async {
         await d.execute('CREATE TABLE games(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,platform TEXT NOT NULL,status TEXT NOT NULL,genre TEXT NOT NULL,steam_app_id INTEGER,playtime_minutes INTEGER,icon_url TEXT,header_url TEXT)');
         await d.execute('CREATE TABLE builds(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,title TEXT NOT NULL,schema_id TEXT NOT NULL,data TEXT NOT NULL,updated_at TEXT NOT NULL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)');
@@ -169,8 +190,16 @@ class GameStore {
         await d.execute('CREATE UNIQUE INDEX idx_games_steam_app_id ON games(steam_app_id) WHERE steam_app_id IS NOT NULL');
         await d.execute("CREATE TABLE diary_entries(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,character_id INTEGER,title TEXT NOT NULL,content TEXT NOT NULL,attachments TEXT NOT NULL DEFAULT '[]',created_at TEXT NOT NULL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE,FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE SET NULL)");
         await d.execute('CREATE INDEX idx_diary_created_at ON diary_entries(created_at DESC)');
+        await d.execute("CREATE TABLE achievements(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,source TEXT NOT NULL,api_name TEXT,title TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',icon_url TEXT NOT NULL DEFAULT '',achieved INTEGER NOT NULL DEFAULT 0,unlock_time INTEGER NOT NULL DEFAULT 0,rarity REAL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)");
+        await d.execute('CREATE UNIQUE INDEX idx_achievements_steam_api ON achievements(game_id,api_name) WHERE api_name IS NOT NULL AND api_name != \'\'');
+        await d.execute('CREATE INDEX idx_achievements_game ON achievements(game_id,achieved)');
       },
       onUpgrade: (d, oldVersion, newVersion) async {
+        if (oldVersion < 7) {
+        await d.execute("CREATE TABLE achievements(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,source TEXT NOT NULL,api_name TEXT,title TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',icon_url TEXT NOT NULL DEFAULT '',achieved INTEGER NOT NULL DEFAULT 0,unlock_time INTEGER NOT NULL DEFAULT 0,rarity REAL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)");
+        await d.execute('CREATE UNIQUE INDEX idx_achievements_steam_api ON achievements(game_id,api_name) WHERE api_name IS NOT NULL AND api_name != \'\'');
+        await d.execute('CREATE INDEX idx_achievements_game ON achievements(game_id,achieved)');
+        }
         if (oldVersion < 6) {
         await d.execute("CREATE TABLE diary_entries(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,character_id INTEGER,title TEXT NOT NULL,content TEXT NOT NULL,attachments TEXT NOT NULL DEFAULT '[]',created_at TEXT NOT NULL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE,FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE SET NULL)");
         await d.execute('CREATE INDEX idx_diary_created_at ON diary_entries(created_at DESC)');
@@ -314,6 +343,54 @@ class GameStore {
   Future<void> deleteDiaryEntry(int id) async =>
       db!.delete('diary_entries', where: 'id = ?', whereArgs: [id]);
 
+  Future<List<RealmAchievement>> achievements({int? gameId}) async {
+    final rows = await db!.query('achievements',
+      where: gameId == null ? null : 'game_id = ?',
+      whereArgs: gameId == null ? null : [gameId],
+      orderBy: 'achieved DESC, title COLLATE NOCASE');
+    return rows.map(RealmAchievement.fromMap).toList();
+  }
+
+  Future<void> syncSteamAchievements(int gameId, List<SteamAchievement> items) async {
+    await db!.transaction((txn) async {
+      for (final item in items) {
+        final values = {
+          'game_id': gameId, 'source': 'steam', 'api_name': item.apiName,
+          'title': item.name, 'description': item.description,
+          'icon_url': item.achieved ? item.icon : (item.iconGray.isNotEmpty ? item.iconGray : item.icon),
+          'achieved': item.achieved ? 1 : 0, 'unlock_time': item.unlockTime,
+          'rarity': item.rarity,
+        };
+        final existing = await txn.query('achievements',
+          where: 'game_id = ? AND api_name = ?', whereArgs: [gameId, item.apiName], limit: 1);
+        if (existing.isEmpty) {
+          await txn.insert('achievements', values);
+        } else {
+          await txn.update('achievements', values,
+            where: 'game_id = ? AND api_name = ?', whereArgs: [gameId, item.apiName]);
+        }
+      }
+    });
+  }
+
+  Future<void> saveCustomAchievement(RealmAchievement item) async {
+    final values = {
+      'game_id': item.gameId, 'source': 'custom', 'api_name': null,
+      'title': item.title, 'description': item.description, 'icon_url': '',
+      'achieved': item.achieved ? 1 : 0, 'unlock_time': item.unlockTime,
+      'rarity': null,
+    };
+    if (item.id == null) {
+      await db!.insert('achievements', values);
+    } else {
+      await db!.update('achievements', values,
+        where: 'id = ? AND source = ?', whereArgs: [item.id, 'custom']);
+    }
+  }
+
+  Future<void> deleteAchievement(int id) async =>
+      db!.delete('achievements', where: 'id = ? AND source = ?', whereArgs: [id, 'custom']);
+
   Future<List<RealmCharacter>> characters() async =>
       (await db!.query('characters', orderBy: 'name COLLATE NOCASE'))
           .map(RealmCharacter.fromMap).toList();
@@ -422,6 +499,8 @@ class _ShellState extends State<Shell>{
   bool _steamBusy=false;
   String? _steamError;
   int? _steamImported;
+  int? _achievementGameId;
+  bool _achievementSyncing = false;
   final nav=<({String icon,String title})>[
     (icon:'home',title:'Обзор'),
     (icon:'games',title:'Библиотека'),
@@ -529,11 +608,167 @@ class _ShellState extends State<Shell>{
     if(page==2)return _buildLibrary(t,compact);
     if(page==3)return _charactersPage(t,compact);
     if(page==4)return _diaryPage(t,compact);
+    if(page==5)return _achievementsPage(t,compact);
     if(page==7)return _settings(t);
     final title=nav[page].title;
     final subtitle=switch(page){2=>'Сборки персонажей и планы прокачки.',3=>'Герои и их игровые истории.',4=>'Заметки и хроники прохождения.',5=>'Трофеи из твоих игр.',_=>'Игровое время и статистика.'};
     return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[ThemeIcon(theme:t,name:'wishes',size:40),const SizedBox(height:14),Text(title,style:TextStyle(color:t.text,fontSize:27)),const SizedBox(height:8),Text(subtitle,style:TextStyle(color:t.muted))]));
   }
+  Widget _achievementsPage(RealmTheme t, bool compact) =>
+    FutureBuilder<List<Game>>(future: GameStore.instance.games(), builder: (context, gs) {
+      final games = gs.data ?? [];
+      if (gs.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+      if (games.isEmpty) return Center(child: Text('Сначала добавь игры в библиотеку.', style: TextStyle(color: t.muted)));
+      final selectedId = games.any((g) => g.id == _achievementGameId) ? _achievementGameId! : games.first.id!;
+      final game = games.firstWhere((g) => g.id == selectedId);
+      return FutureBuilder<List<RealmAchievement>>(key: ValueKey('ach-\$refresh-\$selectedId'),
+        future: GameStore.instance.achievements(gameId: selectedId), builder: (context, snap) {
+        final items = snap.data ?? [];
+        final unlocked = items.where((a) => a.achieved).length;
+        final steam = items.where((a) => a.source == 'steam').toList();
+        final custom = items.where((a) => a.source == 'custom').toList();
+        final progress = items.isEmpty ? 0.0 : unlocked / items.length;
+        return SingleChildScrollView(padding: EdgeInsets.all(compact ? 18 : 30),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('КОЛЛЕКЦИЯ ТРОФЕЕВ', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 2)),
+            const SizedBox(height: 7),
+            Text('Достижения', style: TextStyle(color: t.text, fontSize: 29)),
+            Text('Собирай игровые награды и отмечай собственные цели.', style: TextStyle(color: t.muted, fontSize: 12)),
+            const SizedBox(height: 20),
+            _card(t, Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('ВЫБРАННАЯ ИГРА', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 1.5)),
+              DropdownButtonFormField<int>(value: selectedId, isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Игра'),
+                items: games.map((g) => DropdownMenuItem(value: g.id, child: Text(g.title, overflow: TextOverflow.ellipsis))).toList(),
+                onChanged: (v) => setState(() => _achievementGameId = v)),
+              const SizedBox(height: 14),
+              Row(children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('\$unlocked из ${items.length} получено', style: TextStyle(color: t.text, fontSize: 16, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 7),
+                  ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: progress, minHeight: 8, backgroundColor: t.panel, color: t.accent)),
+                ])),
+                const SizedBox(width: 14),
+                Text('${(progress * 100).round()}%', style: TextStyle(color: t.accent, fontSize: 19, fontWeight: FontWeight.w600)),
+              ]),
+              const SizedBox(height: 14),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                if (game.steamAppId != null) FilledButton.icon(
+                  onPressed: _achievementSyncing || _steamProfile == null ? null : () => _syncAchievements(game),
+                  icon: _achievementSyncing ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.sync, size: 17),
+                  label: Text(_achievementSyncing ? 'Синхронизация…' : 'Синхронизировать Steam')),
+                OutlinedButton.icon(onPressed: () => _editCustomAchievement(t, game, null),
+                  icon: const Icon(Icons.add, size: 17), label: const Text('Своё достижение')),
+              ]),
+              if (game.steamAppId != null && _steamProfile == null)
+                Padding(padding: const EdgeInsets.only(top: 8), child: Text('Подключи Steam в настройках, чтобы импортировать достижения.', style: TextStyle(color: t.muted, fontSize: 11))),
+            ]))),
+            const SizedBox(height: 20),
+            if (snap.connectionState == ConnectionState.waiting) const Center(child: CircularProgressIndicator()),
+            if (items.isEmpty && snap.connectionState == ConnectionState.done)
+              _card(t, Padding(padding: const EdgeInsets.all(25), child: Center(child: Column(children: [
+                ThemeIcon(theme: t, name: 'success', size: 38), const SizedBox(height: 10),
+                Text('Пока нет достижений', style: TextStyle(color: t.text, fontSize: 16)),
+                Text(game.steamAppId == null ? 'Добавь собственные достижения для этой игры.' : 'Синхронизируй Steam или добавь собственные цели.', textAlign: TextAlign.center, style: TextStyle(color: t.muted, fontSize: 12)),
+              ])))),
+            if (steam.isNotEmpty) ...[
+              Text('STEAM', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 1.7)),
+              const SizedBox(height: 9), ...steam.map((a) => _achievementTile(t, a)),
+            ],
+            if (custom.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text('СОБСТВЕННЫЕ ДОСТИЖЕНИЯ', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 1.7)),
+              const SizedBox(height: 9), ...custom.map((a) => _achievementTile(t, a)),
+            ],
+          ]));
+      });
+    });
+
+  Widget _achievementTile(RealmTheme t, RealmAchievement item) =>
+    Padding(padding: const EdgeInsets.only(bottom: 9), child: _card(t, Padding(
+      padding: const EdgeInsets.all(13), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ClipRRect(borderRadius: BorderRadius.circular(9), child: item.iconUrl.isNotEmpty
+          ? Image.network(item.iconUrl, width: 48, height: 48, fit: BoxFit.cover, errorBuilder: (_, _, _) => _achievementFallback(t, item.achieved))
+          : _achievementFallback(t, item.achieved)),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(item.title, style: TextStyle(color: t.text, fontWeight: FontWeight.w600)),
+          if (item.description.isNotEmpty) ...[const SizedBox(height: 3), Text(item.description, style: TextStyle(color: t.muted, fontSize: 11))],
+          const SizedBox(height: 5),
+          Wrap(spacing: 10, runSpacing: 4, children: [
+            Text(item.achieved ? 'Получено' : 'Не получено', style: TextStyle(color: item.achieved ? t.accent : t.muted, fontSize: 10)),
+            if (item.source == 'steam' && item.rarity != null) Text('Редкость ${item.rarity!.toStringAsFixed(1)}%', style: TextStyle(color: t.muted, fontSize: 10)),
+            if (item.achieved && item.unlockTime > 0) Text(_achievementDate(item.unlockTime), style: TextStyle(color: t.muted, fontSize: 10)),
+          ]),
+        ])),
+        if (item.source == 'custom') PopupMenuButton<String>(
+          icon: Icon(Icons.more_vert, color: t.muted, size: 19),
+          onSelected: (action) async {
+            if (action == 'edit') await _editCustomAchievement(t, null, item);
+            if (action == 'delete') { await GameStore.instance.deleteAchievement(item.id!); if (mounted) setState(() => refresh++); }
+          },
+          itemBuilder: (_) => const [PopupMenuItem(value: 'edit', child: Text('Изменить')), PopupMenuItem(value: 'delete', child: Text('Удалить'))]),
+      ]))));
+
+  Widget _achievementFallback(RealmTheme t, bool achieved) =>
+    Container(width: 48, height: 48, color: t.panel,
+      child: Icon(achieved ? Icons.emoji_events : Icons.lock_outline, color: achieved ? t.accent : t.muted, size: 25));
+
+  String _achievementDate(int timestamp) {
+    final date = DateTime.fromMillisecondsSinceEpoch(timestamp * 1000).toLocal();
+    return 'Получено ${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}';
+  }
+
+  Future<void> _syncAchievements(Game game) async {
+    if (game.steamAppId == null || _steamProfile == null) return;
+    setState(() => _achievementSyncing = true);
+    try {
+      final result = await SteamService.instance.achievements(game.steamAppId!);
+      await GameStore.instance.syncSteamAchievements(game.id!, result.achievements);
+      if (mounted) {
+        setState(() => refresh++);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Синхронизировано достижений: ${result.achievements.length}')));
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))));
+    } finally { if (mounted) setState(() => _achievementSyncing = false); }
+  }
+
+  Future<void> _editCustomAchievement(RealmTheme t, Game? game, RealmAchievement? existing) async {
+    final games = await GameStore.instance.games();
+    if (games.isEmpty) return;
+    final title = TextEditingController(text: existing?.title ?? '');
+    final description = TextEditingController(text: existing?.description ?? '');
+    int gameId = existing?.gameId ?? game?.id ?? games.first.id!;
+    bool achieved = existing?.achieved ?? false;
+    final form = GlobalKey<FormState>();
+    final saved = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, update) => AlertDialog(backgroundColor: t.surface,
+        title: Text(existing == null ? 'Новое достижение' : 'Изменить достижение', style: TextStyle(color: t.text)),
+        content: SizedBox(width: 480, child: Form(key: form, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextFormField(controller: title, decoration: const InputDecoration(labelText: 'Название'), validator: (v) => v == null || v.trim().isEmpty ? 'Укажи название' : null),
+          TextFormField(controller: description, maxLines: 3, decoration: const InputDecoration(labelText: 'Описание')),
+          if (game == null) DropdownButtonFormField<int>(value: gameId,
+            items: games.map((g) => DropdownMenuItem(value: g.id, child: Text(g.title))).toList(),
+            onChanged: (v) => update(() => gameId = v!), decoration: const InputDecoration(labelText: 'Игра')),
+          CheckboxListTile(value: achieved, contentPadding: EdgeInsets.zero, title: const Text('Уже получено'),
+            onChanged: (v) => update(() => achieved = v ?? false)),
+        ])))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена')),
+          FilledButton(onPressed: () { if (form.currentState!.validate()) Navigator.pop(ctx, true); }, child: const Text('Сохранить')),
+        ],
+      )));
+    if (saved == true) {
+      await GameStore.instance.saveCustomAchievement(RealmAchievement(
+        id: existing?.id, gameId: gameId, source: 'custom', title: title.text.trim(),
+        description: description.text.trim(), achieved: achieved,
+        unlockTime: achieved ? (existing?.unlockTime ?? DateTime.now().millisecondsSinceEpoch ~/ 1000) : 0));
+      if (mounted) setState(() => refresh++);
+    }
+    title.dispose(); description.dispose();
+  }
+
   Widget _diaryPage(RealmTheme t, bool compact) =>
     FutureBuilder<List<DiaryEntry>>(
       key: ValueKey(refresh), future: GameStore.instance.diaryEntries(),
@@ -1035,12 +1270,12 @@ class _ShellState extends State<Shell>{
       const SizedBox(height:3),
       Text(_steamProfile == null
         ? '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438 \u0430\u043a\u043a\u0430\u0443\u043d\u0442 Steam, \u0447\u0442\u043e\u0431\u044b \u0438\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0443 \u0438 \u0438\u0433\u0440\u043e\u0432\u043e\u0435 \u0432\u0440\u0435\u043c\u044f.'
-        : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0451\u043d \u0430\u043a\u043a\u0430\u0443\u043d\u0442 \${_steamProfile!.personaName}',
+        : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0451\u043d \u0430\u043a\u043a\u0430\u0443\u043d\u0442 ${_steamProfile!.personaName}',
         style:TextStyle(color:t.muted,fontSize:11)),
       if (_steamError != null) Padding(padding:const EdgeInsets.only(top:5),
         child:Text(_steamError!,style:TextStyle(color:t.dark?const Color(0xFFFFB4AB):const Color(0xFFB3261E),fontSize:11))),
       if (_steamImported != null) Padding(padding:const EdgeInsets.only(top:4),
-        child:Text('\u041d\u043e\u0432\u044b\u0445 \u0438\u0433\u0440 \u0434\u043e\u0431\u0430\u0432\u043b\u0435\u043d\u043e: \${_steamImported}',style:TextStyle(color:t.accent,fontSize:11))),
+        child:Text('\u041d\u043e\u0432\u044b\u0445 \u0438\u0433\u0440 \u0434\u043e\u0431\u0430\u0432\u043b\u0435\u043d\u043e: ${_steamImported}',style:TextStyle(color:t.accent,fontSize:11))),
     ])),
     if (_steamBusy) const SizedBox(width:22,height:22,child:CircularProgressIndicator(strokeWidth:2))
     else if (_steamProfile == null)
@@ -1565,7 +1800,7 @@ class _ShellState extends State<Shell>{
         builder: (dialogContext, setDialogState) => AlertDialog(
           backgroundColor: t.surface,
           title: Text(
-            existing == null ? 'Новый билд · \${game.title}' : 'Редактировать · \${game.title}',
+            existing == null ? 'Новый билд · ${game.title}' : 'Редактировать · ${game.title}',
             style: TextStyle(color: t.text, fontSize: 18),
           ),
           content: SizedBox(

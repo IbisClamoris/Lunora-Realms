@@ -102,6 +102,45 @@ class SteamGameDetails {
     price: json['price'] as String? ?? '',
   );
 }
+class SteamAchievement {
+  final String apiName, name, description, icon, iconGray;
+  final bool hidden, achieved;
+  final int unlockTime;
+  final double? rarity;
+  const SteamAchievement({required this.apiName, required this.name,
+    required this.description, required this.icon, required this.iconGray,
+    required this.hidden, required this.achieved, required this.unlockTime,
+    this.rarity});
+  factory SteamAchievement.fromJson(Map<String, dynamic> json) => SteamAchievement(
+    apiName: json['apiName'] as String? ?? '',
+    name: json['name'] as String? ?? '',
+    description: json['description'] as String? ?? '',
+    icon: json['icon'] as String? ?? '',
+    iconGray: json['iconGray'] as String? ?? '',
+    hidden: json['hidden'] as bool? ?? false,
+    achieved: json['achieved'] as bool? ?? false,
+    unlockTime: (json['unlockTime'] as num?)?.toInt() ?? 0,
+    rarity: (json['rarity'] as num?)?.toDouble(),
+  );
+}
+
+class SteamAchievementSet {
+  final int appId;
+  final String gameName;
+  final List<SteamAchievement> achievements;
+  final bool schemaAvailable, rarityAvailable;
+  const SteamAchievementSet({required this.appId, required this.gameName,
+    required this.achievements, required this.schemaAvailable, required this.rarityAvailable});
+  factory SteamAchievementSet.fromJson(Map<String, dynamic> json) => SteamAchievementSet(
+    appId: (json['appId'] as num).toInt(),
+    gameName: json['gameName'] as String? ?? '',
+    achievements: (json['achievements'] as List<dynamic>? ?? [])
+      .map((item) => SteamAchievement.fromJson(item as Map<String, dynamic>)).toList(),
+    schemaAvailable: (json['source'] as Map<String, dynamic>?)?['schema'] as bool? ?? false,
+    rarityAvailable: (json['source'] as Map<String, dynamic>?)?['global'] as bool? ?? false,
+  );
+}
+
 class SteamService {
   SteamService._();
   static final instance = SteamService._();
@@ -187,6 +226,9 @@ class SteamService {
         .map((item) => SteamCatalogGame.fromJson(item as Map<String, dynamic>))
         .toList();
   }
+  Future<SteamAchievementSet> achievements(int appId) async =>
+      SteamAchievementSet.fromJson(await _get('/api/steam/achievements/$appId'));
+
   Future<List<SteamGame>> games() async {
     final data = await _get('/api/steam/games');
     return (data['games'] as List<dynamic>? ?? [])

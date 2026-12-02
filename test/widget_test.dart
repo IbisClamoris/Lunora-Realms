@@ -80,6 +80,32 @@ void main() {
     expect(details.releaseDate, '18 May, 2015');
     expect(details.storeUrl, contains('/app/292030/'));
   });
+  test('Steam achievement payload preserves unlock state and rarity', () {
+    final set = SteamAchievementSet.fromJson({
+      'appId': 292030,
+      'gameName': 'The Witcher 3',
+      'source': {'player': true, 'schema': true, 'global': true},
+      'achievements': [{
+        'apiName': 'ACH_TEST',
+        'name': 'A Test',
+        'description': 'A test achievement',
+        'icon': 'https://example.test/unlocked.jpg',
+        'iconGray': 'https://example.test/locked.jpg',
+        'hidden': false,
+        'achieved': true,
+        'unlockTime': 1700000000,
+        'rarity': 12.5,
+      }],
+    });
+    expect(set.appId, 292030);
+    expect(set.schemaAvailable, isTrue);
+    expect(set.rarityAvailable, isTrue);
+    expect(set.achievements.single.name, 'A Test');
+    expect(set.achievements.single.achieved, isTrue);
+    expect(set.achievements.single.rarity, 12.5);
+    expect(set.achievements.single.unlockTime, 1700000000);
+  });
+
   test('Steam profile payload reads the linked account', () {
     final profile = SteamProfile.fromJson({
       'steamId': '76561198000000000',

@@ -10,13 +10,16 @@ A cross-platform PC game library and build tracker for the Lunora ecosystem.
 - Theme preference persisted locally.
 - Local SQLite game library.
 - Manual game creation with platform, genre and play status.
+- Game detail pages with per-game build collections.
+- Universal, schema-driven build editor (role, progression, attributes, loadout, abilities, strategy and notes).
+- SQLite schema migration from version 1 to version 2 for build storage.
 - Responsive desktop/mobile navigation.
 
-## Planned modules
+## Next milestones
 
 1. Steam integration (OpenID sign-in, owned games import, playtime and achievements where the Steam API exposes them).
-2. Game detail pages and metadata providers.
-3. Build editor with game-specific schemas.
+2. Game metadata providers and cover artwork.
+3. Game-specific build schemas on top of the universal BuildEngine.
 4. Character profiles and progression planner.
 5. Play journal, achievements and statistics.
 6. Windows/Android sync and backup/restore.

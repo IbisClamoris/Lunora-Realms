@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'domain/build_engine.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -39,17 +40,80 @@ class Game {
   Map<String,Object?> toMap()=>{'title':title,'platform':platform,'status':status,'genre':genre};
   factory Game.fromMap(Map<String,Object?> m)=>Game(id:m['id'] as int,title:m['title'] as String,platform:m['platform'] as String,status:m['status'] as String,genre:m['genre'] as String);
 }
+class GameBuild {
+  final int? id;
+  final int gameId;
+  final String title;
+  final String schemaId;
+  final String data;
+  final DateTime updatedAt;
+
+  const GameBuild({this.id, required this.gameId, required this.title,
+    required this.schemaId, required this.data, required this.updatedAt});
+
+  factory GameBuild.fromMap(Map<String, Object?> m) => GameBuild(
+    id: m['id'] as int,
+    gameId: m['game_id'] as int,
+    title: m['title'] as String,
+    schemaId: m['schema_id'] as String,
+    data: m['data'] as String,
+    updatedAt: DateTime.parse(m['updated_at'] as String),
+  );
+}
+
 class GameStore {
   GameStore._();
   static final instance=GameStore._();
   Database? db;
+
   Future<void> init() async {
     final dir=await getApplicationSupportDirectory();
     await Directory(dir.path).create(recursive:true);
-    db=await openDatabase(p.join(dir.path,'lunora_realms.db'),version:1,onCreate:(d,v)=>d.execute('CREATE TABLE games(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,platform TEXT NOT NULL,status TEXT NOT NULL,genre TEXT NOT NULL)'));
+    db=await openDatabase(
+      p.join(dir.path,'lunora_realms.db'),
+      version: 2,
+      onCreate: (d,v) async {
+        await d.execute('CREATE TABLE games(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,platform TEXT NOT NULL,status TEXT NOT NULL,genre TEXT NOT NULL)');
+        await d.execute('CREATE TABLE builds(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,title TEXT NOT NULL,schema_id TEXT NOT NULL,data TEXT NOT NULL,updated_at TEXT NOT NULL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)');
+        await d.execute('CREATE INDEX idx_builds_game_id ON builds(game_id)');
+      },
+      onUpgrade: (d, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await d.execute('CREATE TABLE builds(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,title TEXT NOT NULL,schema_id TEXT NOT NULL,data TEXT NOT NULL,updated_at TEXT NOT NULL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)');
+          await d.execute('CREATE INDEX idx_builds_game_id ON builds(game_id)');
+        }
+      },
+    );
+    await db!.execute('PRAGMA foreign_keys = ON');
   }
-  Future<List<Game>> games() async => (await db!.query('games',orderBy:'id DESC')).map(Game.fromMap).toList();
+
+  Future<List<Game>> games() async =>
+      (await db!.query('games',orderBy:'id DESC')).map(Game.fromMap).toList();
+
+  Future<Game?> game(int id) async {
+    final rows = await db!.query('games', where: 'id = ?', whereArgs: [id], limit: 1);
+    return rows.isEmpty ? null : Game.fromMap(rows.first);
+  }
+
   Future<void> add(Game g) async { await db!.insert('games',g.toMap()); }
+
+  Future<List<GameBuild>> builds({int? gameId}) async {
+    final rows = await db!.query('builds',
+      where: gameId == null ? null : 'game_id = ?',
+      whereArgs: gameId == null ? null : [gameId],
+      orderBy: 'updated_at DESC');
+    return rows.map(GameBuild.fromMap).toList();
+  }
+
+  Future<void> addBuild(GameBuild build) async {
+    await db!.insert('builds', {
+      'game_id': build.gameId,
+      'title': build.title,
+      'schema_id': build.schemaId,
+      'data': build.data,
+      'updated_at': build.updatedAt.toIso8601String(),
+    });
+  }
 }
 
 class RealmsApp extends StatefulWidget {
@@ -148,6 +212,7 @@ class _ShellState extends State<Shell>{
     ]));
   Widget _body(RealmTheme t,bool compact){
     if(page==0||page==1)return _libraryHome(t,compact,showAll:page==1);
+    if(page==2)return _buildLibrary(t,compact);
     if(page==7)return _settings(t);
     final title=nav[page].title;
     final subtitle=switch(page){2=>'Сборки персонажей и планы прокачки.',3=>'Герои и их игровые истории.',4=>'Заметки и хроники прохождения.',5=>'Трофеи из твоих игр.',_=>'Игровое время и статистика.'};
@@ -182,7 +247,10 @@ class _ShellState extends State<Shell>{
       spacing: 13,
       runSpacing: 13,
       children: games.map((g) {
-        return Container(
+        return InkWell(
+          borderRadius: BorderRadius.circular(15),
+          onTap: () => _openGame(g, t),
+          child: Container(
           width: compact ? 175 : 220,
           padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
@@ -208,6 +276,7 @@ class _ShellState extends State<Shell>{
               Text(g.status, style: TextStyle(color: t.accent, fontSize: 10)),
             ],
           ),
+          ),
         );
       }).toList(),
     );
@@ -224,6 +293,241 @@ class _ShellState extends State<Shell>{
     if(ok==true&&title.text.trim().isNotEmpty){await GameStore.instance.add(Game(title:title.text.trim(),genre:genre.text.trim(),platform:platform,status:status));setState(()=>refresh++);}
     title.dispose();genre.dispose();
   }
+  Widget _buildLibrary(RealmTheme t, bool compact) =>
+      FutureBuilder<List<GameBuild>>(
+        future: GameStore.instance.builds(),
+        builder: (context, snapshot) {
+          final builds = snapshot.data ?? [];
+          return FutureBuilder<List<Game>>(
+            future: GameStore.instance.games(),
+            builder: (context, gameSnapshot) {
+              final games = gameSnapshot.data ?? [];
+              return SingleChildScrollView(
+                padding: EdgeInsets.all(compact ? 18 : 32),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('КОНСТРУКТОР СБОРОК', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 2)),
+                  const SizedBox(height: 8),
+                  Text('Твои билды', style: TextStyle(color: t.text, fontSize: 29)),
+                  const SizedBox(height: 8),
+                  Text('Универсальные сборки для разных жанров и игровых систем.',
+                    style: TextStyle(color: t.muted, fontSize: 12)),
+                  const SizedBox(height: 22),
+                  if (snapshot.connectionState == ConnectionState.waiting)
+                    const Center(child: CircularProgressIndicator())
+                  else if (builds.isEmpty)
+                    _card(t, Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 25),
+                      child: Column(children: [
+                        Icon(Icons.shield_moon_outlined, color: t.accent, size: 38),
+                        const SizedBox(height: 12),
+                        Text('Здесь пока нет билдов', style: TextStyle(color: t.text, fontSize: 17)),
+                        const SizedBox(height: 7),
+                        Text('Открой игру в библиотеке и создай первую сборку.',
+                          textAlign: TextAlign.center, style: TextStyle(color: t.muted, fontSize: 12)),
+                        const SizedBox(height: 15),
+                        OutlinedButton(onPressed: () => setState(() => page = 1),
+                          child: const Text('Перейти в библиотеку')),
+                      ]),
+                    ))
+                  else
+                    Wrap(spacing: 12, runSpacing: 12, children: builds.map((build) {
+                      final game = games.where((g) => g.id == build.gameId).firstOrNull;
+                      return Container(
+                        width: compact ? 260 : 300,
+                        padding: const EdgeInsets.all(15),
+                        decoration: BoxDecoration(color: t.surface,
+                          borderRadius: BorderRadius.circular(15),
+                          border: Border.all(color: t.accent.withValues(alpha: .18))),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Icon(Icons.shield_outlined, color: t.accent, size: 23),
+                          const SizedBox(height: 10),
+                          Text(build.title, style: TextStyle(color: t.text, fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 4),
+                          Text(game?.title ?? 'Игра удалена', style: TextStyle(color: t.muted, fontSize: 11)),
+                          const SizedBox(height: 10),
+                          Text('Изменён: ${build.updatedAt.toLocal().toString().substring(0, 16)}',
+                            style: TextStyle(color: t.muted, fontSize: 10)),
+                        ]),
+                      );
+                    }).toList()),
+                ]),
+              );
+            },
+          );
+        },
+      );
+
+  Future<void> _openGame(Game game, RealmTheme t) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(
+      backgroundColor: t.bg,
+      appBar: AppBar(
+        backgroundColor: t.surface,
+        foregroundColor: t.text,
+        title: Text(game.title),
+      ),
+      body: Stack(children: [
+        Positioned(right: -40, top: -30, width: 280, height: 280,
+          child: IgnorePointer(child: Opacity(opacity: t.dark ? .15 : .2,
+            child: SvgPicture.asset(t.decor, fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => const SizedBox())))),
+        FutureBuilder<List<GameBuild>>(
+          future: GameStore.instance.builds(gameId: game.id),
+          builder: (context, snapshot) {
+            final builds = snapshot.data ?? [];
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  width: double.infinity, padding: const EdgeInsets.all(22),
+                  decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: t.accent.withValues(alpha: .2))),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Icon(Icons.sports_esports_outlined, color: t.accent, size: 34),
+                    const SizedBox(height: 16),
+                    Text(game.title, style: TextStyle(color: t.text, fontSize: 26)),
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      _detailChip(t, game.platform),
+                      _detailChip(t, game.status),
+                      if (game.genre.isNotEmpty) _detailChip(t, game.genre),
+                    ]),
+                  ]),
+                ),
+                const SizedBox(height: 26),
+                Row(children: [
+                  Expanded(child: Text('Сборки игры', style: TextStyle(color: t.text, fontSize: 20))),
+                  FilledButton.icon(
+                    onPressed: () async {
+                      await _createBuild(game, t);
+                      if (context.mounted) {
+                        Navigator.pop(context);
+                        _openGame(game, t);
+                      }
+                    },
+                    icon: const Icon(Icons.add, size: 17),
+                    label: const Text('Новый билд'),
+                  ),
+                ]),
+                const SizedBox(height: 12),
+                if (builds.isEmpty)
+                  _card(t, Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(children: [
+                      Icon(Icons.auto_awesome, color: t.accent, size: 30),
+                      const SizedBox(height: 9),
+                      Text('Пока нет сборок для этой игры', style: TextStyle(color: t.text)),
+                      const SizedBox(height: 5),
+                      Text('Создай первую и сохрани характеристики, экипировку и тактику.',
+                        textAlign: TextAlign.center, style: TextStyle(color: t.muted, fontSize: 12)),
+                    ]),
+                  ))
+                else
+                  ...builds.map((build) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _card(t, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Icon(Icons.shield_outlined, color: t.accent),
+                        const SizedBox(width: 9),
+                        Expanded(child: Text(build.title, style: TextStyle(color: t.text, fontWeight: FontWeight.w600))),
+                      ]),
+                      const SizedBox(height: 8),
+                      Text('Универсальный шаблон', style: TextStyle(color: t.muted, fontSize: 11)),
+                      const SizedBox(height: 5),
+                      Text('Сохранено ${build.updatedAt.toLocal().toString().substring(0, 16)}',
+                        style: TextStyle(color: t.muted, fontSize: 10)),
+                    ])),
+                  )),
+              ]),
+            );
+          },
+        ),
+      ]),
+    )));
+  }
+
+  Widget _detailChip(RealmTheme t, String label) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+    decoration: BoxDecoration(color: t.accent.withValues(alpha: .12),
+      borderRadius: BorderRadius.circular(20)),
+    child: Text(label, style: TextStyle(color: t.accent, fontSize: 11)),
+  );
+
+  Future<void> _createBuild(Game game, RealmTheme t) async {
+    final schema = BuildEngine.universal;
+    final values = BuildEngine.emptyValues(schema);
+    final controllers = <String, TextEditingController>{
+      for (final field in schema.fields) field.key: TextEditingController(),
+    };
+    final formKey = GlobalKey<FormState>();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: t.surface,
+        title: Text('Новый билд · ${game.title}', style: TextStyle(color: t.text, fontSize: 18)),
+        content: SizedBox(
+          width: 520,
+          child: Form(
+            key: formKey,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: schema.fields.map((field) {
+                final multiline = field.type == BuildFieldType.multiline;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 13),
+                  child: TextFormField(
+                    controller: controllers[field.key],
+                    maxLines: multiline ? 3 : 1,
+                    minLines: multiline ? 2 : 1,
+                    style: TextStyle(color: t.text, fontSize: 13),
+                    decoration: InputDecoration(
+                      labelText: field.label,
+                      hintText: field.hint,
+                      alignLabelWithHint: multiline,
+                      filled: true,
+                      fillColor: t.panel.withValues(alpha: .55),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: t.accent.withValues(alpha: .2))),
+                    ),
+                    validator: field.required
+                        ? (value) => (value == null || value.trim().isEmpty) ? 'Обязательное поле' : null
+                        : null,
+                  ),
+                );
+              }).toList()),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Отмена')),
+          FilledButton(onPressed: () {
+            if (formKey.currentState?.validate() ?? false) {
+              Navigator.pop(dialogContext, true);
+            }
+          }, child: const Text('Сохранить билд')),
+        ],
+      ),
+    );
+    if (saved == true) {
+      for (final field in schema.fields) {
+        values[field.key] = controllers[field.key]!.text.trim();
+      }
+      final errors = BuildEngine.validate(schema, values);
+      if (errors.isEmpty && game.id != null) {
+        await GameStore.instance.addBuild(GameBuild(
+          gameId: game.id!,
+          title: values['name']!.isEmpty ? 'Без названия' : values['name']!,
+          schemaId: schema.id,
+          data: BuildEngine.encode(values),
+          updatedAt: DateTime.now(),
+        ));
+        if (mounted) setState(() => refresh++);
+      }
+    }
+    for (final controller in controllers.values) {
+      controller.dispose();
+    }
+  }
+
   Widget _settings(RealmTheme t)=>SingleChildScrollView(padding:const EdgeInsets.all(30),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Text('ПЕРСОНАЛИЗАЦИЯ',style:TextStyle(color:t.accent,fontSize:10,letterSpacing:2)),const SizedBox(height:8),Text('Темы оформления',style:TextStyle(color:t.text,fontSize:27)),const SizedBox(height:18),
     Wrap(spacing:12,runSpacing:12,children:RealmTheme.all.map((x)=>InkWell(onTap:()=>widget.onTheme(x),child:Container(width:155,padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:x.surface,borderRadius:BorderRadius.circular(14),border:Border.all(color:x.id==t.id?x.accent:x.accent.withValues(alpha: .2),width:x.id==t.id?2:1)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Container(height:48,decoration:BoxDecoration(color:x.bg,borderRadius:BorderRadius.circular(9)),child:Center(child:Icon(Icons.auto_awesome,color:x.accent))),const SizedBox(height:8),Text(x.name,style:TextStyle(color:x.text,fontWeight:FontWeight.w600))])))).toList()),

@@ -2100,6 +2100,8 @@ class _ShellState extends State<Shell>{
                 const SizedBox(height:26),
                 Row(children: [
                   Expanded(child: Text('Сборки игры', style: TextStyle(color: t.text, fontSize: 20))),
+                  if (builds.length >= 2) IconButton(tooltip: '???????? ?????', onPressed: () => _compareBuilds(t, builds), icon: Icon(Icons.compare_arrows, color: t.accent)),
+                  IconButton(tooltip: '????????????? ????', onPressed: () async { await _importBuild(game); if (mounted) setState(() => refresh++); }, icon: Icon(Icons.file_upload_outlined, color: t.accent)),
                   FilledButton.icon(
                     onPressed: () async {
                       await _createBuild(game, t);
@@ -2148,9 +2150,10 @@ class _ShellState extends State<Shell>{
                           onSelected: (action) async {
                             if (action == 'copy') await GameStore.instance.addBuild(GameBuild(gameId: build.gameId, title: '${build.title} (copy)', schemaId: build.schemaId, data: build.data, updatedAt: DateTime.now()));
                             if (action == 'delete') await GameStore.instance.deleteBuild(build.id!);
+                            if (action == 'export') await _exportBuild(build);
                             if (mounted) setState(() => refresh++);
                           },
-                          itemBuilder: (_) => const [PopupMenuItem(value: 'copy', child: Text('\u0421\u043e\u0437\u0434\u0430\u0442\u044c \u043a\u043e\u043f\u0438\u044e')), PopupMenuItem(value: 'delete', child: Text('\u0423\u0434\u0430\u043b\u0438\u0442\u044c'))],
+                          itemBuilder: (_) => const [PopupMenuItem(value: 'copy', child: Text('\u0421\u043e\u0437\u0434\u0430\u0442\u044c \u043a\u043e\u043f\u0438\u044e')), PopupMenuItem(value: 'export', child: Text('\u042d\u043a\u0441\u043f\u043e\u0440\u0442 JSON')), PopupMenuItem(value: 'delete', child: Text('\u0423\u0434\u0430\u043b\u0438\u0442\u044c'))],
                         ),
                       ]),
                       const SizedBox(height: 8),
@@ -2381,6 +2384,46 @@ class _ShellState extends State<Shell>{
 
   Future<void> _createBuild(Game game, RealmTheme t) =>
       _editBuild(game, t, null);
+
+  Future<void> _exportBuild(GameBuild build) async {
+    final directory = await FilePicker.getDirectoryPath(dialogTitle: '????? ??? ???????? ?????');
+    if (directory == null) return;
+    final name = build.title.replaceAll(RegExp(r'[^a-zA-Z0-9?-??-? _-]'), '_').trim();
+    final file = File(p.join(directory, '${name.isEmpty ? 'build' : name}.json'));
+    final payload = {'format': 'lunora-realms-build', 'version': 1, 'title': build.title, 'schemaId': build.schemaId, 'data': jsonDecode(build.data), 'updatedAt': build.updatedAt.toIso8601String()};
+    await file.writeAsString(const JsonEncoder.withIndent('  ').convert(payload));
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('???? ?????????????: ${file.path}')));
+  }
+  Future<void> _importBuild(Game game) async {
+    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['json']);
+    if (picked.isEmpty || game.id == null) return;
+    try {
+      final path = picked.first.path;
+      if (path == null) throw const FormatException('?? ??????? ????????? ????');
+      final payload = jsonDecode(await File(path).readAsString());
+      if (payload is! Map || payload['format'] != 'lunora-realms-build' || payload['version'] != 1 || payload['data'] is! Map) throw const FormatException('???????????????? ?????? ?????');
+      final schema = BuildEngine.byId(payload['schemaId']?.toString() ?? '');
+      final values = Map<String,String>.from((payload['data'] as Map).map((k,v) => MapEntry(k.toString(), v?.toString() ?? '')));
+      if (BuildEngine.validate(schema, values).isNotEmpty) throw const FormatException('??????????? ???????? ?????');
+      await GameStore.instance.addBuild(GameBuild(gameId: game.id!, title: payload['title']?.toString() ?? values['name'] ?? '??????????????? ????', schemaId: schema.id, data: BuildEngine.encode(values), updatedAt: DateTime.now()));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('???? ????????????')));
+    } catch (error) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('?????? ???????: $error'))); }
+  }
+  Future<void> _compareBuilds(RealmTheme t, List<GameBuild> builds) async {
+    if (builds.length < 2) return;
+    var left = builds[0]; var right = builds[1];
+    await showDialog<void>(context: context, builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, setDialogState) {
+      final a = BuildEngine.decode(left.data); final b = BuildEngine.decode(right.data);
+      final fields = BuildEngine.byId(left.schemaId).fields.where((f) => f.key != 'name').toList();
+      Widget selector(GameBuild selected, ValueChanged<GameBuild> changed) => DropdownButton<GameBuild>(value: selected, isExpanded: true, dropdownColor: t.surface, items: builds.map((x) => DropdownMenuItem(value: x, child: Text(x.title, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.text)))).toList(), onChanged: (v) { if (v != null) changed(v); });
+      String showValue(Map<String,String> values, BuildField field) { final v = values[field.key] ?? ''; if (field.type == BuildFieldType.statList) { try { return (jsonDecode(v) as List).map((x) => '${x['name']}: ${x['value']}').join('\n'); } catch (_) {} } return v; }
+      return AlertDialog(backgroundColor: t.surface, title: Text('????????? ??????', style: TextStyle(color: t.text)), content: SizedBox(width: 650, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [Expanded(child: selector(left, (v) => setDialogState(() => left = v))), const SizedBox(width: 12), Expanded(child: selector(right, (v) => setDialogState(() => right = v)))]),
+        if (left.schemaId != right.schemaId) Text('??? ????????? ?????? ????? ?????? ???????.', style: TextStyle(color: t.accent))
+        else ...fields.map((f) => Padding(padding: const EdgeInsets.only(top: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(f.label, style: TextStyle(color: t.accent, fontSize: 11)), Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Text(showValue(a, f).isEmpty ? '?' : showValue(a, f), style: TextStyle(color: t.text, fontSize: 12))), const SizedBox(width: 12), Expanded(child: Text(showValue(b, f).isEmpty ? '?' : showValue(b, f), style: TextStyle(color: t.text, fontSize: 12)))]),]))),
+      ]))), actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('???????'))]);
+    }));
+  }
 
   Future<void> _editBuild(Game game, RealmTheme t, GameBuild? existing) async {
     final initialSchema = BuildEngine.byId(existing?.schemaId ?? BuildEngine.universal.id);

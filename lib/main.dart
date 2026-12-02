@@ -2052,8 +2052,11 @@ class _ShellState extends State<Shell>{
                           const SizedBox(height: 4),
                           Text(game?.title ?? 'Игра удалена', style: TextStyle(color: t.muted, fontSize: 11)),
                           const SizedBox(height: 10),
-                          Text('???????: ${build.updatedAt.toLocal().toString().substring(0, 16)}', style: TextStyle(color: t.muted, fontSize: 10)),
-                          TextButton(onPressed: () => _viewBuild(build, game, t), child: const Text('??????? ????')),
+                          Text('\u0418\u0437\u043c\u0435\u043d\u0451\u043d: ${build.updatedAt.toLocal().toString().substring(0, 16)}', style: TextStyle(color: t.muted, fontSize: 10)),
+                          Wrap(spacing: 4, children: [
+                            TextButton(onPressed: () => _viewBuild(build, game, t), child: const Text('\u041e\u0442\u043a\u0440\u044b\u0442\u044c')),
+                            TextButton(onPressed: game == null ? null : () => _editBuild(game, t, build), child: const Text('\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c')),
+                          ]),
                         ]),
                       );
                     }).toList()),
@@ -2452,7 +2455,7 @@ class _ShellState extends State<Shell>{
     final values = BuildEngine.decode(build.data);
     String display(BuildField field) {
       final value = values[field.key] ?? '';
-      if (value.trim().isEmpty) return '?';
+      if (value.trim().isEmpty) return '\u2014';
       if (field.type == BuildFieldType.statList) {
         try { return (jsonDecode(value) as List).map((row) => '${row['name']}: ${row['value']}').join(String.fromCharCode(10)); } catch (_) { return value; }
       }
@@ -2462,7 +2465,7 @@ class _ShellState extends State<Shell>{
       backgroundColor: t.surface, title: Text(build.title, style: TextStyle(color: t.text)),
       content: SizedBox(width: 620, child: SingleChildScrollView(child: Column(
         mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
-        children: [Text('${game?.title ?? '????'} ? ${schema.name}', style: TextStyle(color: t.accent, fontSize: 12)), const SizedBox(height: 14),
+        children: [Text('${game?.title ?? '\u0418\u0433\u0440\u0430'} \u00b7 ${schema.name}', style: TextStyle(color: t.accent, fontSize: 12)), const SizedBox(height: 14),
           ...schema.fields.where((field) => field.key != 'name').map((field) => Padding(
             padding: const EdgeInsets.only(bottom: 13), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(field.label, style: TextStyle(color: t.accent, fontSize: 11, fontWeight: FontWeight.w600)),
@@ -2472,9 +2475,9 @@ class _ShellState extends State<Shell>{
         ],
       ))),
       actions: [
-        TextButton(onPressed: () { Navigator.pop(dialogContext); _exportBuild(build); }, child: const Text('???????')),
-        TextButton(onPressed: () { Navigator.pop(dialogContext); if (game != null) _editBuild(game, t, build); }, child: const Text('????????')),
-        FilledButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('???????')),
+        TextButton(onPressed: () { Navigator.pop(dialogContext); _exportBuild(build); }, child: const Text('\u042d\u043a\u0441\u043f\u043e\u0440\u0442')) ,
+        TextButton(onPressed: () { Navigator.pop(dialogContext); if (game != null) _editBuild(game, t, build); }, child: const Text('\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c')) ,
+        FilledButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('\u0417\u0430\u043a\u0440\u044b\u0442\u044c')),
       ],
     ));
   }
@@ -2656,7 +2659,7 @@ class _ShellState extends State<Shell>{
                           final stats = statField == null ? <String>[] : (statRows[statField.key] ?? []).where((row) => row[0].text.trim().isNotEmpty).map((row) => row[0].text.trim()).toList();
                           controllers[field.key]!.text = BuildProgressionPlanner.generate(gameTitle: game.title, genre: game.genre, schema: selectedSchema, role: role, stats: stats);
                           setDialogState(() {});
-                        }, icon: Icon(Icons.auto_awesome, color: t.accent, size: 17), label: Text('????????? ????? ????????', style: TextStyle(color: t.accent, fontSize: 12)))),
+                        }, icon: Icon(Icons.auto_awesome, color: t.accent, size: 17), label: Text('\u0421\u043e\u0441\u0442\u0430\u0432\u0438\u0442\u044c \u044d\u0442\u0430\u043f\u044b \u043f\u0440\u043e\u043a\u0447\u0430\u0447\u043a\u0438', style: TextStyle(color: t.accent, fontSize: 12)))),
                         TextFormField(
                         controller: controllers[field.key],
                         keyboardType: field.type == BuildFieldType.number

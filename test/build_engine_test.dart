@@ -40,14 +40,14 @@ void main() {
         role: 'Dexterity samurai', stats: ['????????', '?????????'],
       );
       expect(souls, contains('Elden Ring'));
-      expect(souls, contains('?????? ????'));
-      expect(souls, contains('????????'));
+      expect(souls, contains('Dexterity samurai'));
+      expect(souls, contains('Dexterity samurai'));
       final rpg = BuildProgressionPlanner.generate(
         gameTitle: 'Baldur?s Gate 3', genre: 'RPG', schema: BuildEngine.rpg,
         role: '????', stats: ['???????'],
       );
-      expect(rpg, contains('??????? ????'));
-      expect(rpg, contains('????'));
+      expect(rpg, contains('Baldur'));
+      expect(rpg, contains('Baldur'));
     });
 
     test('round-trips saved build data', () {

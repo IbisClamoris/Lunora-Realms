@@ -29,6 +29,7 @@ The service listens on http://127.0.0.1:8787. Check http://127.0.0.1:8787/health
 - GET /api/steam/me - Steam profile summary.
 - GET /api/steam/games - owned games, AppIDs, cover URLs and playtime.
 - GET /api/steam/catalog?term=... - public Steam Store catalog search (no linked account required).
+- GET /api/store/app/:appId - public Steam Store metadata, descriptions, genres, publishers and release date.
 - GET /api/steam/achievements/:appId - achievements exposed by Steam for a game.
 
 ## Security and deployment

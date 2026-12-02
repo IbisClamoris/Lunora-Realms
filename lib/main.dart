@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'domain/build_engine.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:path/path.dart' as p;
@@ -762,6 +763,10 @@ class _ShellState extends State<Shell>{
                     ]),
                   ]),
                 ),
+                if (game.steamAppId != null) ...[
+                  const SizedBox(height: 20),
+                  _steamDetails(t, game.steamAppId!),
+                ],
                 const SizedBox(height: 26),
                 Row(children: [
                   Expanded(child: Text('Сборки игры', style: TextStyle(color: t.text, fontSize: 20))),
@@ -814,6 +819,91 @@ class _ShellState extends State<Shell>{
     )));
   }
 
+  Widget _steamDetails(RealmTheme t, int appId) => FutureBuilder<SteamGameDetails>(
+    future: SteamService.instance.gameDetails(appId),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return _card(t, const Padding(
+          padding: EdgeInsets.all(18),
+          child: Center(child: CircularProgressIndicator()),
+        ));
+      }
+      if (snapshot.hasError || !snapshot.hasData) {
+        return _card(t, Padding(
+          padding: const EdgeInsets.all(15),
+          child: Row(children: [
+            ThemeIcon(theme:t,name:'warning',size:19),
+            const SizedBox(width:10),
+            Expanded(child: Text(
+              '\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c \u0441\u0432\u0435\u0434\u0435\u043d\u0438\u044f Steam. \u041b\u043e\u043a\u0430\u043b\u044c\u043d\u0430\u044f \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0430 \u0438 \u0431\u0438\u043b\u0434\u044b \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u044b.',
+              style: TextStyle(color:t.muted,fontSize:12),
+            )),
+            TextButton(
+              onPressed: () => setState(() => refresh++),
+              child: const Text('\u041f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c'),
+            ),
+          ]),
+        ));
+      }
+      final details = snapshot.data!;
+      final supported = <String>[
+        if (details.platforms['windows'] == true) 'Windows',
+        if (details.platforms['mac'] == true) 'macOS',
+        if (details.platforms['linux'] == true) 'Linux',
+      ];
+      return _card(t, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('\u041e\u0411 \u0418\u0413\u0420\u0415', style: TextStyle(color:t.accent,fontSize:10,letterSpacing:2)),
+        if (details.headerImage.isNotEmpty) ...[
+          const SizedBox(height:12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.network(details.headerImage,
+              width: double.infinity, fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => const SizedBox.shrink()),
+          ),
+        ],
+        if (details.shortDescription.isNotEmpty) ...[
+          const SizedBox(height:14),
+          Text(details.shortDescription,
+            style: TextStyle(color:t.text,fontSize:13,height:1.5)),
+        ],
+        const SizedBox(height:14),
+        if (details.genres.isNotEmpty) ...[
+          Text('\u0416\u0410\u041d\u0420\u042b',style:TextStyle(color:t.muted,fontSize:9,letterSpacing:1)),
+          const SizedBox(height:6),
+          Wrap(spacing:6,runSpacing:6,children:details.genres.map((x)=>_detailChip(t,x)).toList()),
+          const SizedBox(height:12),
+        ],
+        if (details.developers.isNotEmpty)
+          _metadataLine(t,'\u0420\u0430\u0437\u0440\u0430\u0431\u043e\u0442\u0447\u0438\u043a',details.developers.join(', ')),
+        if (details.publishers.isNotEmpty)
+          _metadataLine(t,'\u0418\u0437\u0434\u0430\u0442\u0435\u043b\u044c',details.publishers.join(', ')),
+        if (details.releaseDate.isNotEmpty)
+          _metadataLine(t,'\u0414\u0430\u0442\u0430 \u0432\u044b\u0445\u043e\u0434\u0430',details.releaseDate),
+        if (supported.isNotEmpty)
+          _metadataLine(t,'\u041f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u044b',supported.join(' В· ')),
+        if (details.price.isNotEmpty)
+          _metadataLine(t,'\u0426\u0435\u043d\u0430 \u0432 Steam',details.price),
+        if (details.website.isNotEmpty)
+          _metadataLine(t,'\u0421\u0430\u0439\u0442',details.website),
+        const SizedBox(height:12),
+        Align(alignment:Alignment.centerLeft,child:OutlinedButton.icon(
+          onPressed: () => launchUrl(Uri.parse(details.storeUrl),
+            mode: LaunchMode.externalApplication),
+          icon: ThemeIcon(theme:t,name:'view',size:16),
+          label: const Text('\u041e\u0442\u043a\u0440\u044b\u0442\u044c \u0441\u0442\u0440\u0430\u043d\u0438\u0446\u0443 \u0432 Steam'),
+        )),
+      ]));
+    },
+  );
+
+  Widget _metadataLine(RealmTheme t,String label,String value) => Padding(
+    padding: const EdgeInsets.only(bottom:7),
+    child: Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      SizedBox(width:115,child:Text(label,style:TextStyle(color:t.muted,fontSize:11))),
+      Expanded(child:Text(value,style:TextStyle(color:t.text,fontSize:11))),
+    ]),
+  );
   Widget _detailChip(RealmTheme t, String label) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
     decoration: BoxDecoration(color: t.accent.withValues(alpha: .12),

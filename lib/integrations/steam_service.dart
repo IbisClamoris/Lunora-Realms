@@ -57,6 +57,51 @@ class SteamCatalogGame {
     price: json['price'] as String?,
   );
 }
+class SteamGameDetails {
+  final int appId;
+  final String name;
+  final String type;
+  final String shortDescription;
+  final String description;
+  final String headerImage;
+  final List<String> developers;
+  final List<String> publishers;
+  final String releaseDate;
+  final List<String> genres;
+  final List<String> categories;
+  final Map<String, dynamic> platforms;
+  final String website;
+  final String storeUrl;
+  final String price;
+
+  const SteamGameDetails({
+    required this.appId, required this.name, required this.type,
+    required this.shortDescription, required this.description,
+    required this.headerImage, required this.developers,
+    required this.publishers, required this.releaseDate,
+    required this.genres, required this.categories,
+    required this.platforms, required this.website,
+    required this.storeUrl, required this.price,
+  });
+
+  factory SteamGameDetails.fromJson(Map<String, dynamic> json) => SteamGameDetails(
+    appId: (json['appId'] as num).toInt(),
+    name: json['name'] as String? ?? '',
+    type: json['type'] as String? ?? '',
+    shortDescription: json['shortDescription'] as String? ?? '',
+    description: json['description'] as String? ?? '',
+    headerImage: json['headerImage'] as String? ?? '',
+    developers: (json['developers'] as List<dynamic>? ?? []).cast<String>(),
+    publishers: (json['publishers'] as List<dynamic>? ?? []).cast<String>(),
+    releaseDate: json['releaseDate'] as String? ?? '',
+    genres: (json['genres'] as List<dynamic>? ?? []).cast<String>(),
+    categories: (json['categories'] as List<dynamic>? ?? []).cast<String>(),
+    platforms: json['platforms'] as Map<String, dynamic>? ?? const {},
+    website: json['website'] as String? ?? '',
+    storeUrl: json['storeUrl'] as String? ?? '',
+    price: json['price'] as String? ?? '',
+  );
+}
 class SteamService {
   SteamService._();
   static final instance = SteamService._();
@@ -131,6 +176,10 @@ class SteamService {
     throw Exception('Время ожидания авторизации истекло. Попробуй подключить Steam ещё раз.');
   }
 
+  Future<SteamGameDetails> gameDetails(int appId) async {
+    final data = await _get('/api/store/app/$appId', token: '');
+    return SteamGameDetails.fromJson(data);
+  }
   Future<List<SteamCatalogGame>> searchCatalog(String term) async {
     final path = '/api/steam/catalog?term=' + Uri.encodeQueryComponent(term.trim());
     final data = await _get(path, token: '');

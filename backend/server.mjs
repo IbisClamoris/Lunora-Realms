@@ -189,6 +189,37 @@ const server = http.createServer(async (req, res) => {
         }));
       return json(res, 200, { total: payload.total || games.length, games });
     }
+    if (req.method === 'GET' && /^\/api\/store\/app\/\d+$/.test(url.pathname)) {
+      const appId = url.pathname.split('/').pop();
+      const storeUrl = new URL('https://store.steampowered.com/api/appdetails');
+      storeUrl.search = new URLSearchParams({ appids: appId, l: 'english', cc: 'de' }).toString();
+      const response = await fetch(storeUrl, {
+        headers: { 'user-agent': 'LunoraRealms/1.0' },
+        signal: AbortSignal.timeout(12_000),
+      });
+      if (!response.ok) return json(res, 502, { error: 'Steam Store returned HTTP ' + response.status });
+      const payload = await response.json();
+      const entry = payload[appId];
+      if (!entry?.success || !entry.data) return json(res, 404, { error: 'Steam Store details are unavailable for this app.' });
+      const game = entry.data;
+      return json(res, 200, {
+        appId: Number(appId),
+        name: game.name || '',
+        type: game.type || '',
+        shortDescription: game.short_description || '',
+        description: game.detailed_description || '',
+        headerImage: game.header_image || '',
+        developers: game.developers || [],
+        publishers: game.publishers || [],
+        releaseDate: game.release_date?.date || '',
+        genres: (game.genres || []).map((item) => item.description).filter(Boolean),
+        categories: (game.categories || []).map((item) => item.description).filter(Boolean),
+        platforms: game.platforms || {},
+        website: game.website || '',
+        storeUrl: 'https://store.steampowered.com/app/' + appId + '/',
+        price: game.price_overview?.final_formatted || (game.is_free ? 'Free to Play' : ''),
+      });
+    }
     const session = authenticate(req);
     if (url.pathname.startsWith('/api/steam/') && !session) {
       return json(res, 401, { error: 'Steam session missing or expired.' });

@@ -56,6 +56,30 @@ void main() {
     expect(game.name, 'Dota 2');
   });
 
+  test('Steam game details payload preserves store metadata', () {
+    final details = SteamGameDetails.fromJson({
+      'appId': 292030,
+      'name': 'The Witcher 3',
+      'type': 'game',
+      'shortDescription': 'An open-world RPG.',
+      'description': '<p>Long description</p>',
+      'headerImage': 'https://example.test/header.jpg',
+      'developers': ['CD PROJEKT RED'],
+      'publishers': ['CD PROJEKT RED'],
+      'releaseDate': '18 May, 2015',
+      'genres': ['RPG'],
+      'categories': ['Single-player'],
+      'platforms': {'windows': true, 'mac': false, 'linux': true},
+      'storeUrl': 'https://store.steampowered.com/app/292030/',
+      'price': '19,99 в‚¬',
+    });
+    expect(details.appId, 292030);
+    expect(details.developers, contains('CD PROJEKT RED'));
+    expect(details.genres, contains('RPG'));
+    expect(details.platforms['windows'], isTrue);
+    expect(details.releaseDate, '18 May, 2015');
+    expect(details.storeUrl, contains('/app/292030/'));
+  });
   test('Steam profile payload reads the linked account', () {
     final profile = SteamProfile.fromJson({
       'steamId': '76561198000000000',

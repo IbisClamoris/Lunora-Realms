@@ -469,13 +469,13 @@ class _ShellState extends State<Shell>{
               const SizedBox(height: 8),
               const SizedBox(height: 5),
               PopupMenuButton<String>(
-                tooltip: 'РР·РјРµРЅРёС‚СЊ СЃС‚Р°С‚СѓСЃ РёРіСЂС‹',
+                tooltip: '\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c \u0441\u0442\u0430\u0442\u0443\u0441 \u0438\u0433\u0440\u044b',
                 onSelected: (value) async {
                   if (g.id == null || value == g.status) return;
                   await GameStore.instance.updateStatus(g.id!, value);
                   if (mounted) setState(() => refresh++);
                 },
-                itemBuilder: (context) => ['РќРµ РЅР°С‡Р°С‚Р°','РРіСЂР°СЋ','РџСЂРѕР№РґРµРЅР°','РќР° РїР°СѓР·Рµ','Р—Р°Р±СЂРѕС€РµРЅР°']
+                itemBuilder: (context) => ['\u041d\u0435 \u043d\u0430\u0447\u0430\u0442\u0430','\u0418\u0433\u0440\u0430\u044e','\u041f\u0440\u043e\u0439\u0434\u0435\u043d\u0430','\u041d\u0430 \u043f\u0430\u0443\u0437\u0435','\u0417\u0430\u0431\u0440\u043e\u0448\u0435\u043d\u0430']
                     .map((value) => PopupMenuItem<String>(
                       value: value,
                       child: Row(mainAxisSize: MainAxisSize.min, children: [

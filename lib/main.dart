@@ -294,6 +294,19 @@ class GameStore {
   }
 
 
+  Future<int> syncSteamPlaytime(List<SteamGame> imported) async {
+    return db!.transaction((txn) async {
+      var updated = 0;
+      for (final item in imported) {
+        final existing = await txn.query('games', columns: ['id'], where: 'steam_app_id = ?', whereArgs: [item.appId], limit: 1);
+        if (existing.isEmpty) continue;
+        await txn.update('games', {'playtime_minutes': item.playtimeMinutes, 'icon_url': item.iconUrl, 'header_url': item.headerUrl}, where: 'steam_app_id = ?', whereArgs: [item.appId]);
+        updated++;
+      }
+      return updated;
+    });
+  }
+
   Future<int> importSteamGames(List<SteamGame> imported) async {
     return db!.transaction((txn) async {
       var added = 0;
@@ -649,6 +662,22 @@ class _ShellState extends State<Shell>{
     setState(() { _genreSyncBusy = false; refresh++; });
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 8), content: Text(
       'Жанры добавлены: $updated. Без жанров в Steam: $unavailable. Ошибок после повтора: $errors.')));
+  }
+
+  Future<void> _syncSteamPlaytime(RealmTheme t) async {
+    setState(() { _steamBusy = true; _steamError = null; });
+    try {
+      final steamGames = await SteamService.instance.games();
+      final updated = await GameStore.instance.syncSteamPlaytime(steamGames);
+      if (mounted) {
+        setState(() { refresh++; _steamImported = null; });
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('\u0412\u0440\u0435\u043c\u044f \u0432 Steam \u043e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u043e \u0434\u043b\u044f $updated \u0438\u0433\u0440.')));
+      }
+    } catch (error) {
+      if (mounted) setState(() => _steamError = error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _steamBusy = false);
+    }
   }
 
   Future<void> _importSteam(RealmTheme t) async {
@@ -1747,6 +1776,7 @@ class _ShellState extends State<Shell>{
     else
       Wrap(spacing:6,children:[
         OutlinedButton(onPressed:()=>_importSteam(t),child:Text('\u0418\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0438\u0433\u0440\u044b',style:TextStyle(color:t.accent,fontSize:11))),
+        OutlinedButton(onPressed:()=>_syncSteamPlaytime(t),child:Text('\u0421\u0438\u043d\u0445\u0440\u043e\u043d\u0438\u0437\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0447\u0430\u0441\u044b',style:TextStyle(color:t.accent,fontSize:11))),
         IconButton(tooltip:'\u041e\u0442\u043a\u043b\u044e\u0447\u0438\u0442\u044c Steam',onPressed:() async {
           await SteamService.instance.disconnect();
           if(mounted) setState((){_steamProfile=null;_steamImported=null;_steamError=null;});

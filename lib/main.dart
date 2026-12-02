@@ -153,6 +153,10 @@ class GameStore {
 
   Future<void> add(Game g) async { await db!.insert('games',g.toMap()); }
 
+  Future<void> updateStatus(int id, String status) async {
+    await db!.update('games', {'status': status}, where: 'id = ?', whereArgs: [id]);
+  }
+
 
   Future<int> importSteamGames(List<SteamGame> imported) async {
     return db!.transaction((txn) async {
@@ -463,7 +467,38 @@ class _ShellState extends State<Shell>{
               Text(g.platform, style: TextStyle(color: t.muted, fontSize: 10)),
               if (g.playtimeMinutes != null) Text('Playtime: ${g.playtimeMinutes} min', style: TextStyle(color: t.muted, fontSize: 10)),
               const SizedBox(height: 8),
-              Text(g.status, style: TextStyle(color: t.accent, fontSize: 10)),
+              const SizedBox(height: 5),
+              PopupMenuButton<String>(
+                tooltip: 'РР·РјРµРЅРёС‚СЊ СЃС‚Р°С‚СѓСЃ РёРіСЂС‹',
+                onSelected: (value) async {
+                  if (g.id == null || value == g.status) return;
+                  await GameStore.instance.updateStatus(g.id!, value);
+                  if (mounted) setState(() => refresh++);
+                },
+                itemBuilder: (context) => ['РќРµ РЅР°С‡Р°С‚Р°','РРіСЂР°СЋ','РџСЂРѕР№РґРµРЅР°','РќР° РїР°СѓР·Рµ','Р—Р°Р±СЂРѕС€РµРЅР°']
+                    .map((value) => PopupMenuItem<String>(
+                      value: value,
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (value == g.status) Icon(Icons.check, size: 16, color: t.accent)
+                        else const SizedBox(width: 16),
+                        const SizedBox(width: 7),
+                        Text(value),
+                      ]),
+                    )).toList(),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: t.panel,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: t.accent.withValues(alpha: .22)),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text(g.status, style: TextStyle(color: t.accent, fontSize: 10)),
+                    const SizedBox(width: 5),
+                    Icon(Icons.expand_more,size:16,color:t.accent),
+                  ]),
+                ),
+              ),
             ],
           ),
           ),

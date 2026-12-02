@@ -153,6 +153,28 @@ class GameStore {
 
   Future<void> add(Game g) async { await db!.insert('games',g.toMap()); }
 
+  Future<bool> addCatalogGame(SteamCatalogGame item) async {
+    final existing = await db!.query('games', where: 'steam_app_id = ?',
+      whereArgs: [item.appId], limit: 1);
+    if (existing.isNotEmpty) return false;
+    await db!.insert('games', {
+      'title': item.name,
+      'platform': 'Steam',
+      'status': '\u041d\u0435 \u043d\u0430\u0447\u0430\u0442\u0430',
+      'genre': '',
+      'steam_app_id': item.appId,
+      'playtime_minutes': 0,
+      'icon_url': item.imageUrl,
+      'header_url': item.headerUrl,
+    });
+    return true;
+  }
+
+  Future<bool> containsSteamGame(int appId) async {
+    final rows = await db!.query('games', where: 'steam_app_id = ?',
+      whereArgs: [appId], limit: 1);
+    return rows.isNotEmpty;
+  }
   Future<void> updateStatus(int id, String status) async {
     await db!.update('games', {'status': status}, where: 'id = ?', whereArgs: [id]);
   }
@@ -373,8 +395,8 @@ class _ShellState extends State<Shell>{
       final filteredGames = query.isEmpty ? games : games.where((g) =>
         g.title.toLowerCase().contains(query) || g.genre.toLowerCase().contains(query) || g.platform.toLowerCase().contains(query) || g.status.toLowerCase().contains(query)).toList();
       return SingleChildScrollView(padding:EdgeInsets.all(compact?18:32),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(showAll?'КОЛЛЕКЦИЯ':'ТВОИ МИРЫ, ТВОИ ПРАВИЛА',style:TextStyle(color:t.accent,fontSize:10,letterSpacing:2)),
-        const SizedBox(height:8),Row(children:[Expanded(child:Text(showAll?'Моя библиотека':'Добро пожаловать в Realms',style:TextStyle(color:t.text,fontSize:compact?24:31))),if(showAll)FilledButton.icon(onPressed:()=>_addGame(t),icon:ThemeIcon(theme:t,name:'add',size:17),label:const Text('Добавить'))]),
+        Text(showAll?'\u041a\u041e\u041b\u041b\u0415\u041a\u0426\u0418\u042f':'\u0422\u0412\u041e\u0418 \u041c\u0418\u0420\u042b, \u0422\u0412\u041e\u0418 \u041f\u0420\u0410\u0412\u0418\u041b\u0410',style:TextStyle(color:t.accent,fontSize:10,letterSpacing:2)),
+        const SizedBox(height:8),Row(children:[Expanded(child:Text(showAll?'\u041c\u043e\u044f \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0430':'\u0414\u043e\u0431\u0440\u043e \u043f\u043e\u0436\u0430\u043b\u043e\u0432\u0430\u0442\u044c \u0432 Realms',style:TextStyle(color:t.text,fontSize:compact?24:31))),if(showAll)Wrap(spacing:8,children:[OutlinedButton.icon(onPressed:()=>_searchSteamCatalog(t),icon:ThemeIcon(theme:t,name:'search',size:16),label:const Text('\u041d\u0430\u0439\u0442\u0438 \u0432 Steam')),FilledButton.icon(onPressed:()=>_addGame(t),icon:ThemeIcon(theme:t,name:'add',size:17),label:const Text('\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c'))])]),
         const SizedBox(height:8),Text('Игровая библиотека, персонажи и истории прохождения.',style:TextStyle(color:t.muted,fontSize:12)),
         const SizedBox(height:22),_steamCard(t),if(!showAll)const SizedBox(height:20),
         if(!showAll)Wrap(spacing:12,runSpacing:12,children:[_stat(t,'ИГРЫ',games.length.toString(),'games'),_stat(t,'БИЛДЫ','0','tasks'),_stat(t,'ИГРОВЫЕ ЧАСЫ',(games.fold<int>(0,(sum,g)=>sum+(g.playtimeMinutes??0)) ~/ 60).toString(),'calendar')]),
@@ -505,6 +527,123 @@ class _ShellState extends State<Shell>{
         );
       }).toList(),
     );
+  }
+  Future<void> _searchSteamCatalog(RealmTheme t) async {
+    final controller = TextEditingController();
+    List<SteamCatalogGame> results = [];
+    final addedIds = <int>{};
+    bool loading = false;
+    bool searched = false;
+    String? error;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          Future<void> search() async {
+            final term = controller.text.trim();
+            if (term.length < 2) {
+              setDialogState(() { error = '\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u0445\u043e\u0442\u044f \u0431\u044b \u0434\u0432\u0430 \u0441\u0438\u043c\u0432\u043e\u043b\u0430.'; results = []; searched = false; });
+              return;
+            }
+            setDialogState(() { loading = true; error = null; searched = true; });
+            try {
+              final found = await SteamService.instance.searchCatalog(term);
+              final existing = <int>{};
+              for (final item in found) {
+                if (await GameStore.instance.containsSteamGame(item.appId)) existing.add(item.appId);
+              }
+              setDialogState(() { results = found; addedIds..clear()..addAll(existing); });
+            } catch (e) {
+              setDialogState(() { error = e.toString().replaceFirst('Exception: ', ''); results = []; });
+            } finally {
+              setDialogState(() => loading = false);
+            }
+          }
+
+          return AlertDialog(
+            backgroundColor: t.surface,
+            title: Text('\u041f\u043e\u0438\u0441\u043a \u0438\u0433\u0440 \u0432 Steam', style: TextStyle(color: t.text)),
+            content: SizedBox(
+              width: 620,
+              height: 480,
+              child: Column(children: [
+                Row(children: [
+                  Expanded(child: TextField(
+                    controller: controller,
+                    autofocus: true,
+                    style: TextStyle(color: t.text),
+                    decoration: InputDecoration(
+                      hintText: '\u041d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0438\u0433\u0440\u044b',
+                      prefixIcon: const Icon(Icons.search),
+                      filled: true,
+                      fillColor: t.panel,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onSubmitted: (_) => search(),
+                  )),
+                  const SizedBox(width: 8),
+                  FilledButton(onPressed: loading ? null : search,
+                    child: const Text('\u041d\u0430\u0439\u0442\u0438')),
+                ]),
+                const SizedBox(height: 14),
+                Expanded(child: loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : error != null
+                    ? Center(child: Text(error!, style: TextStyle(color: t.muted), textAlign: TextAlign.center))
+                    : results.isEmpty
+                      ? Center(child: Text(searched ? '\u041d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d\u043e' : '\u0412\u0432\u0435\u0434\u0438 \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0438\u0433\u0440\u044b \u0434\u043b\u044f \u043f\u043e\u0438\u0441\u043a\u0430 \u0432 \u043a\u0430\u0442\u0430\u043b\u043e\u0433\u0435 Steam.',
+                          style: TextStyle(color: t.muted), textAlign: TextAlign.center))
+                      : ListView.separated(
+                          itemCount: results.length,
+                          separatorBuilder: (_, _) => Divider(color: t.accent.withValues(alpha: .14)),
+                          itemBuilder: (context, index) {
+                            final item = results[index];
+                            final added = addedIds.contains(item.appId);
+                            return Row(children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(7),
+                                child: SizedBox(width: 112, height: 53,
+                                  child: item.imageUrl == null
+                                    ? ColoredBox(color: t.panel, child: Icon(Icons.videogame_asset, color: t.muted))
+                                    : Image.network(item.imageUrl!, fit: BoxFit.cover,
+                                        errorBuilder: (_, _, _) => ColoredBox(color: t.panel,
+                                          child: Icon(Icons.videogame_asset, color: t.muted))),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(color: t.text, fontWeight: FontWeight.w600)),
+                                const SizedBox(height: 3),
+                                Text('AppID ' + item.appId.toString() + (item.price == null ? '' : ' В· ' + item.price!),
+                                  style: TextStyle(color: t.muted, fontSize: 11)),
+                              ])),
+                              const SizedBox(width: 8),
+                              if (added)
+                                Text('\u0412 \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0435', style: TextStyle(color: t.accent, fontSize: 11))
+                              else
+                                OutlinedButton(
+                                  onPressed: () async {
+                                    final ok = await GameStore.instance.addCatalogGame(item);
+                                    if (!dialogContext.mounted) return;
+                                    setDialogState(() => addedIds.add(item.appId));
+                                    if (ok && mounted) setState(() => refresh++);
+                                  },
+                                  child: const Text('\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c'),
+                                ),
+                            ]);
+                          },
+                        )),
+              ]),
+            ),
+            actions: [TextButton(onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('\u0417\u0430\u043a\u0440\u044b\u0442\u044c'))],
+          );
+        },
+      ),
+    );
+    controller.dispose();
   }
   Future<void> _addGame(RealmTheme t)async{
     final title=TextEditingController(),genre=TextEditingController();

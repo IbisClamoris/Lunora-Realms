@@ -40,6 +40,23 @@ class SteamGame {
   );
 }
 
+class SteamCatalogGame {
+  final int appId;
+  final String name;
+  final String? imageUrl;
+  final String? headerUrl;
+  final String? price;
+  const SteamCatalogGame({
+    required this.appId, required this.name, this.imageUrl, this.headerUrl, this.price,
+  });
+  factory SteamCatalogGame.fromJson(Map<String, dynamic> json) => SteamCatalogGame(
+    appId: (json['appId'] as num).toInt(),
+    name: json['name'] as String? ?? 'Unknown Steam game',
+    imageUrl: json['imageUrl'] as String?,
+    headerUrl: json['headerUrl'] as String?,
+    price: json['price'] as String?,
+  );
+}
 class SteamService {
   SteamService._();
   static final instance = SteamService._();
@@ -114,6 +131,13 @@ class SteamService {
     throw Exception('Время ожидания авторизации истекло. Попробуй подключить Steam ещё раз.');
   }
 
+  Future<List<SteamCatalogGame>> searchCatalog(String term) async {
+    final path = '/api/steam/catalog?term=' + Uri.encodeQueryComponent(term.trim());
+    final data = await _get(path, token: '');
+    return (data['games'] as List<dynamic>? ?? [])
+        .map((item) => SteamCatalogGame.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
   Future<List<SteamGame>> games() async {
     final data = await _get('/api/steam/games');
     return (data['games'] as List<dynamic>? ?? [])

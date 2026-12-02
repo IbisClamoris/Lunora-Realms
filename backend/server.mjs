@@ -166,6 +166,29 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { status: 'complete', token, steamId: pending.steamId });
     }
 
+    if (req.method === 'GET' && url.pathname === '/api/steam/catalog') {
+      const term = (url.searchParams.get('term') || '').trim().slice(0, 80);
+      if (term.length < 2) return json(res, 400, { error: 'Search term must contain at least 2 characters.' });
+      const storeUrl = new URL('https://store.steampowered.com/api/storesearch/');
+      storeUrl.search = new URLSearchParams({ term, l: 'english', cc: 'de' }).toString();
+      const response = await fetch(storeUrl, {
+        headers: { 'user-agent': 'LunoraRealms/1.0' },
+        signal: AbortSignal.timeout(12_000),
+      });
+      if (!response.ok) return json(res, 502, { error: 'Steam Store returned HTTP ' + response.status });
+      const payload = await response.json();
+      const games = (payload.items || [])
+        .filter((item) => item.type === 'app' && Number.isInteger(item.id))
+        .slice(0, 20)
+        .map((item) => ({
+          appId: item.id,
+          name: item.name,
+          imageUrl: item.tiny_image || null,
+          headerUrl: 'https://cdn.akamai.steamstatic.com/steam/apps/' + item.id + '/header.jpg',
+          price: item.price?.final_formatted || null,
+        }));
+      return json(res, 200, { total: payload.total || games.length, games });
+    }
     const session = authenticate(req);
     if (url.pathname.startsWith('/api/steam/') && !session) {
       return json(res, 401, { error: 'Steam session missing or expired.' });

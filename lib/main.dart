@@ -614,6 +614,85 @@ class _ShellState extends State<Shell>{
     final subtitle=switch(page){2=>'Сборки персонажей и планы прокачки.',3=>'Герои и их игровые истории.',4=>'Заметки и хроники прохождения.',5=>'Трофеи из твоих игр.',_=>'Игровое время и статистика.'};
     return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[ThemeIcon(theme:t,name:'wishes',size:40),const SizedBox(height:14),Text(title,style:TextStyle(color:t.text,fontSize:27)),const SizedBox(height:8),Text(subtitle,style:TextStyle(color:t.muted))]));
   }
+
+  Widget _gamePicker({
+    required RealmTheme theme,
+    required List<Game> games,
+    required int? selectedId,
+    required ValueChanged<int?> onChanged,
+    String label = 'Игра',
+    bool allowNone = false,
+    String noneLabel = 'Не привязывать',
+  }) {
+    final selected = games.where((g) => g.id == selectedId).firstOrNull;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () async {
+        final search = TextEditingController();
+        final result = await showDialog<int>(
+          context: context,
+          builder: (dialogContext) => StatefulBuilder(
+            builder: (dialogContext, update) {
+              final query = search.text.trim().toLowerCase();
+              final filtered = games.where((g) => g.title.toLowerCase().contains(query)).toList();
+              return AlertDialog(
+                backgroundColor: theme.surface,
+                title: Text('Выбрать игру', style: TextStyle(color: theme.text)),
+                content: SizedBox(width: 460, height: 420,
+                  child: Column(children: [
+                    TextField(controller: search, autofocus: true,
+                      onChanged: (_) => update(() {}),
+                      decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Поиск по названию')),
+                    const SizedBox(height: 10),
+                    Expanded(child: ListView(children: [
+                      if (allowNone) ListTile(
+                        leading: Icon(Icons.link_off, color: theme.muted),
+                        title: Text(noneLabel, style: TextStyle(color: theme.text)),
+                        onTap: () => Navigator.pop(dialogContext, -1)),
+                      ...filtered.map((g) => ListTile(
+                        selected: g.id == selectedId, selectedTileColor: theme.panel,
+                        leading: ClipRRect(borderRadius: BorderRadius.circular(7),
+                          child: g.iconUrl != null && g.iconUrl!.isNotEmpty
+                            ? Image.network(g.iconUrl!, width: 42, height: 42, fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => _gamePickerFallback(theme))
+                            : _gamePickerFallback(theme)),
+                        title: Text(g.title, style: TextStyle(color: theme.text), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        subtitle: Text('${g.platform} · ${g.status}', style: TextStyle(color: theme.muted, fontSize: 11)),
+                        trailing: g.id == selectedId ? Icon(Icons.check_circle, color: theme.accent) : null,
+                        onTap: () => Navigator.pop(dialogContext, g.id))),
+                      if (filtered.isEmpty) Padding(padding: const EdgeInsets.all(20),
+                        child: Text('Ничего не найдено', textAlign: TextAlign.center, style: TextStyle(color: theme.muted))),
+                    ])),
+                  ])),
+                actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Отмена'))],
+              );
+            },
+          ),
+        );
+        search.dispose();
+        if (result != null) onChanged(result < 0 ? null : result);
+      },
+      child: InputDecorator(
+        decoration: InputDecoration(labelText: label, suffixIcon: Icon(Icons.expand_more, color: theme.accent)),
+        child: Row(children: [
+          if (selected?.iconUrl != null && selected!.iconUrl!.isNotEmpty)
+            ClipRRect(borderRadius: BorderRadius.circular(6),
+              child: Image.network(selected.iconUrl!, width: 34, height: 34, fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => _gamePickerFallback(theme, size: 34)))
+          else _gamePickerFallback(theme, size: 34),
+          const SizedBox(width: 10),
+          Expanded(child: Text(selected?.title ?? (allowNone ? noneLabel : 'Выбрать игру'),
+            style: TextStyle(color: selected == null ? theme.muted : theme.text),
+            maxLines: 1, overflow: TextOverflow.ellipsis)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _gamePickerFallback(RealmTheme theme, {double size = 42}) =>
+    Container(width: size, height: size, color: theme.panel,
+      child: Icon(Icons.sports_esports_outlined, color: theme.accent, size: size * .55));
+
   Widget _achievementsPage(RealmTheme t, bool compact) =>
     FutureBuilder<List<Game>>(future: GameStore.instance.games(), builder: (context, gs) {
       final games = gs.data ?? [];
@@ -637,14 +716,12 @@ class _ShellState extends State<Shell>{
             const SizedBox(height: 20),
             _card(t, Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('ВЫБРАННАЯ ИГРА', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 1.5)),
-              DropdownButtonFormField<int>(value: selectedId, isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Игра'),
-                items: games.map((g) => DropdownMenuItem(value: g.id, child: Text(g.title, overflow: TextOverflow.ellipsis))).toList(),
+              _gamePicker(theme: t, games: games, selectedId: selectedId,
                 onChanged: (v) => setState(() => _achievementGameId = v)),
               const SizedBox(height: 14),
               Row(children: [
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('\$unlocked из ${items.length} получено', style: TextStyle(color: t.text, fontSize: 16, fontWeight: FontWeight.w600)),
+                  Text('${unlocked} из ${items.length} получено', style: TextStyle(color: t.text, fontSize: 16, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 7),
                   ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: progress, minHeight: 8, backgroundColor: t.panel, color: t.accent)),
                 ])),
@@ -878,13 +955,14 @@ class _ShellState extends State<Shell>{
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextFormField(controller: title, decoration: const InputDecoration(labelText: 'Заголовок'),
               validator: (v) => v == null || v.trim().isEmpty ? 'Укажи заголовок' : null),
-            DropdownButtonFormField<int>(initialValue: gameId, decoration: const InputDecoration(labelText: 'Игра'),
-              items: games.map((g) => DropdownMenuItem(value: g.id, child: Text(g.title))).toList(),
-              onChanged: (v) => update(() { gameId = v!; if (characterId != null && !characters.any((c) => c.id == characterId && c.gameId == gameId)) characterId = null; })),
-            DropdownButtonFormField<int?>(initialValue: characterId, decoration: const InputDecoration(labelText: 'Персонаж (необязательно)'),
-              items: [const DropdownMenuItem<int?>(value: null, child: Text('Без персонажа')),
-                ...characters.where((c) => c.gameId == gameId).map((c) => DropdownMenuItem<int?>(value: c.id, child: Text(c.name)))],
-              onChanged: (v) => update(() => characterId = v)),
+            _gamePicker(theme: t, games: games, selectedId: gameId, label: 'Игра',
+              onChanged: (v) => update(() { if (v != null) { gameId = v; if (characterId != null && !characters.any((c) => c.id == characterId && c.gameId == gameId)) characterId = null; } })),
+            InputDecorator(decoration: const InputDecoration(labelText: 'Персонаж (необязательно)'),
+              child: DropdownButtonHideUnderline(child: DropdownButton<int?>(
+                value: characterId, isExpanded: true, hint: const Text('Без персонажа'),
+                items: [const DropdownMenuItem<int?>(value: null, child: Text('Без персонажа')),
+                  ...characters.where((c) => c.gameId == gameId).map((c) => DropdownMenuItem<int?>(value: c.id, child: Text(c.name)))],
+                onChanged: (v) => update(() => characterId = v)))),
             TextFormField(controller: content, maxLines: 6, decoration: const InputDecoration(labelText: 'Что произошло?')),
             const SizedBox(height: 14),
             Align(alignment: Alignment.centerLeft, child: Text('ВЛОЖЕНИЯ', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 1.5))),
@@ -1067,13 +1145,9 @@ class _ShellState extends State<Shell>{
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Имя'),
               validator: (v) => v == null || v.trim().isEmpty ? 'Укажи имя' : null),
-            DropdownButtonFormField<int?>(
-              initialValue: gameId, decoration: const InputDecoration(labelText: 'Связанная игра'),
-              items: [
-                const DropdownMenuItem<int?>(value: null, child: Text('Не привязывать')),
-                ...games.map((g) => DropdownMenuItem<int?>(value: g.id, child: Text(g.title))),
-              ],
-              onChanged: (v) => update(() => gameId = v)),
+            _gamePicker(theme: t, games: games, selectedId: gameId, allowNone: true,
+              label: 'Связанная игра',
+              onChanged: (v) => update(() { gameId = v; })),
             TextFormField(controller: role, decoration: const InputDecoration(labelText: 'Класс / роль / происхождение')),
             const SizedBox(height: 14),
             Align(alignment: Alignment.centerLeft, child: Text('ПОРТРЕТ ПЕРСОНАЖА',

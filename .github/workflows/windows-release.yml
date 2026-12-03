@@ -111,7 +111,7 @@ jobs:
 
   publish-release:
     name: Publish GitHub Release assets
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'Publish current release notes'))
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -129,7 +129,7 @@ jobs:
       - name: Attach installer and checksum to release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
           body_path: .github/RELEASE_NOTES.md
           files: |
             dist/*.exe

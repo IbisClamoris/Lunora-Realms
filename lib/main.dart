@@ -3802,7 +3802,7 @@ class _ShellState extends State<Shell> {
                     if (mounted) setState(() => refresh++);
                   }
                 },
-                itemBuilder: (_) => const [
+                itemBuilder: (_) => [
                   PopupMenuItem(value: 'edit', child: Text(_realmTr('Изменить', widget.language))),
                   PopupMenuItem(value: 'delete', child: Text(_realmTr('Удалить', widget.language))),
                 ],
@@ -3943,7 +3943,7 @@ class _ShellState extends State<Shell> {
                         labelText: 'Связанный персонаж',
                       ),
                       items: [
-                        const DropdownMenuItem<int?>(
+                        DropdownMenuItem<int?>(
                           value: null,
                           child: Text(_realmTr('Без персонажа', widget.language)),
                         ),
@@ -3966,7 +3966,7 @@ class _ShellState extends State<Shell> {
                         labelText: 'Запись дневника',
                       ),
                       items: [
-                        const DropdownMenuItem<int?>(
+                        DropdownMenuItem<int?>(
                           value: null,
                           child: Text(_realmTr('Без записи дневника', widget.language)),
                         ),
@@ -6896,7 +6896,7 @@ class _ShellState extends State<Shell> {
               ),
               const SizedBox(height: 12),
               SegmentedButton<bool>(
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: false,
                     label: Text(_realmTr('Игры', widget.language)),
@@ -7075,7 +7075,7 @@ class _ShellState extends State<Shell> {
                                     collection['name'] as String,
                                   );
                               },
-                              itemBuilder: (_) => const [
+                              itemBuilder: (_) => [
                                 PopupMenuItem(
                                   value: 'delete',
                                   child: Text(_realmTr('Удалить подборку', widget.language)),
@@ -7448,7 +7448,7 @@ class _ShellState extends State<Shell> {
                                           if (value == 'delete')
                                             _deleteGameCollection(id, name);
                                         },
-                                        itemBuilder: (_) => const [
+                                        itemBuilder: (_) => [
                                           PopupMenuItem(
                                             value: 'delete',
                                             child: Text(_realmTr('Удалить', widget.language)),
@@ -7863,21 +7863,21 @@ class _ShellState extends State<Shell> {
                             }
                           },
                           itemBuilder: (_) => [
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'collections',
                               child: Text(_realmTr('Добавить в подборки', widget.language)),
                             ),
                             if (!g.isHidden)
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 value: 'archive',
                                 child: Text(_realmTr('Убрать в архив', widget.language)),
                               ),
                             if (g.isHidden)
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 value: 'restore',
                                 child: Text(_realmTr('Вернуть в библиотеку', widget.language)),
                               ),
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'delete',
                               child: Text(_realmTr('Удалить навсегда', widget.language)),
                             ),
@@ -7939,7 +7939,7 @@ class _ShellState extends State<Shell> {
                               ),
                             ),
                             if (g.executablePath != null)
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 value: 'remove',
                                 child: Text(_realmTr('Убрать EXE-файл', widget.language)),
                               ),
@@ -9921,7 +9921,7 @@ class _ShellState extends State<Shell> {
                                             if (action == 'copy' && mounted)
                                               setState(() => refresh++);
                                           },
-                                          itemBuilder: (_) => const [
+                                          itemBuilder: (_) => [
                                             PopupMenuItem(
                                               value: 'copy',
                                               child: Text(
@@ -10624,7 +10624,7 @@ class _ShellState extends State<Shell> {
                                         if (mounted) setState(() => refresh++);
                                       }
                                     },
-                                    itemBuilder: (_) => const [
+                                    itemBuilder: (_) => [
                                       PopupMenuItem(
                                         value: 'edit',
                                         child: Text(_realmTr('Изменить', widget.language)),

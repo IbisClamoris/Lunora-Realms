@@ -1,0 +1,26 @@
+name: Update Lunora Realms release notes
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/RELEASE_NOTES.md"
+      - ".github/workflows/update-release-notes.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-release-description:
+    name: Update existing GitHub Release description
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Update release description
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit v1.0.0 --notes-file .github/RELEASE_NOTES.md

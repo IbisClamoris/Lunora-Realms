@@ -1980,13 +1980,27 @@ class _ShellState extends State<Shell>{
                   ],
                   icon: Icon(Icons.settings, color: t.muted, size: 18),
                 ),
-                if (g.executablePath != null)
+                if (g.executablePath != null || g.steamAppId != null)
                   IconButton(
                     tooltip: 'Запустить игру',
                     visualDensity: VisualDensity.compact,
                     onPressed: () async {
                       try {
-                        await Process.start(g.executablePath!, [], mode: ProcessStartMode.detached);
+                        if (g.steamAppId != null) {
+                          final launched = await launchUrl(
+                            Uri.parse('steam://run/${g.steamAppId}'),
+                            mode: LaunchMode.externalApplication,
+                          );
+                          if (!launched) {
+                            throw Exception('Steam не подтвердил запуск игры.');
+                          }
+                        } else if (g.executablePath != null) {
+                          await Process.start(
+                            g.executablePath!,
+                            [],
+                            mode: ProcessStartMode.detached,
+                          );
+                        }
                       } catch (error) {
                         if (mounted) ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(content: Text('Не удалось запустить игру: $error')),

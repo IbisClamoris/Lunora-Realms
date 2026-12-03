@@ -2326,19 +2326,110 @@ class _ShellState extends State<Shell>{
               padding: const EdgeInsets.all(24),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Container(
-                  width: double.infinity, padding: const EdgeInsets.all(22),
-                  decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: t.accent.withValues(alpha: .2))),
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: t.surface,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: t.accent.withValues(alpha: .22)),
+                  ),
+                  clipBehavior: Clip.antiAlias,
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    ThemeIcon(theme:t,name:'games',size:34),
-                    const SizedBox(height: 16),
-                    Text(game.title, style: TextStyle(color: t.text, fontSize: 26)),
-                    const SizedBox(height: 8),
-                    Wrap(spacing: 8, runSpacing: 8, children: [
-                      _detailChip(t, game.platform),
-                      _detailChip(t, game.status),
-                      if (game.genre.isNotEmpty) _detailChip(t, game.genre),
-                    ]),
+                    SizedBox(
+                      height: 245,
+                      width: double.infinity,
+                      child: Stack(fit: StackFit.expand, children: [
+                        if (game.headerUrl != null)
+                          Image.network(game.headerUrl!, fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Container(color: t.panel,
+                              child: Center(child: ThemeIcon(theme: t, name: 'games', size: 52))))
+                        else
+                          Container(color: t.panel,
+                            child: Center(child: ThemeIcon(theme: t, name: 'games', size: 52))),
+                        Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
+                          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                            colors: [Colors.transparent, t.bg.withValues(alpha: .92)]),
+                        ))),
+                        Positioned(left: 22, right: 22, bottom: 18, child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(game.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: Colors.white, fontSize: 27,
+                                fontWeight: FontWeight.w700, shadows: const [Shadow(blurRadius: 8, color: Colors.black54)])),
+                            const SizedBox(height: 8),
+                            Wrap(spacing: 8, runSpacing: 7, children: [
+                              _detailChip(t, game.platform),
+                              _detailChip(t, game.status),
+                              if (game.genre.isNotEmpty) _detailChip(t, game.genre),
+                              if (game.isFavorite) _detailChip(t, 'Избранное'),
+                            ]),
+                          ],
+                        )),
+                      ]),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+                      child: Wrap(spacing: 9, runSpacing: 9, children: [
+                        if (game.steamAppId != null || game.executablePath != null)
+                          FilledButton.icon(
+                            onPressed: () async {
+                              try {
+                                if (game.steamAppId != null) {
+                                  final launched = await launchUrl(
+                                    Uri.parse('steam://run/${game.steamAppId}'),
+                                    mode: LaunchMode.externalApplication,
+                                  );
+                                  if (!launched) throw Exception('Steam не подтвердил запуск игры.');
+                                } else if (game.executablePath != null) {
+                                  await Process.start(game.executablePath!, [], mode: ProcessStartMode.detached);
+                                }
+                              } catch (error) {
+                                if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('Не удалось запустить игру: $error')));
+                              }
+                            },
+                            icon: const Icon(Icons.play_arrow_rounded),
+                            label: const Text('Играть'),
+                          ),
+                        OutlinedButton.icon(
+                          onPressed: game.id == null ? null : () async {
+                            await GameStore.instance.updateFavorite(game.id!, !game.isFavorite);
+                            if (mounted) setState(() => refresh++);
+                            Navigator.pop(context);
+                            _openGame(Game(
+                              id: game.id,
+                              title: game.title,
+                              platform: game.platform,
+                              status: game.status,
+                              genre: game.genre,
+                              steamAppId: game.steamAppId,
+                              playtimeMinutes: game.playtimeMinutes,
+                              iconUrl: game.iconUrl,
+                              headerUrl: game.headerUrl,
+                              executablePath: game.executablePath,
+                              isFavorite: !game.isFavorite,
+                            ), t);
+                          },
+                          icon: Icon(game.isFavorite ? Icons.star : Icons.star_border),
+                          label: Text(game.isFavorite ? 'Убрать из избранного' : 'В избранное'),
+                        ),
+                        if (game.steamAppId != null)
+                          OutlinedButton.icon(
+                            onPressed: () => launchUrl(Uri.parse('https://store.steampowered.com/app/${game.steamAppId}/'),
+                              mode: LaunchMode.externalApplication),
+                            icon: const Icon(Icons.open_in_new, size: 17),
+                            label: const Text('Страница Steam'),
+                          ),
+                      ]),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+                      child: Row(children: [
+                        Icon(Icons.schedule_rounded, color: t.accent, size: 17),
+                        const SizedBox(width: 7),
+                        Text(game.playtimeMinutes == null ? 'Время игры не синхронизировано' :
+                          'В Steam: ${game.playtimeMinutes! ~/ 60} ч ${game.playtimeMinutes! % 60} мин',
+                          style: TextStyle(color: t.muted, fontSize: 12)),
+                      ]),
+                    ),
                   ]),
                 ),
                 const SizedBox(height:18),
@@ -2609,25 +2700,40 @@ class _ShellState extends State<Shell>{
       ];
       return _card(t, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('\u041e\u0411 \u0418\u0413\u0420\u0415', style: TextStyle(color:t.accent,fontSize:10,letterSpacing:2)),
-        if (details.headerImage.isNotEmpty) ...[
-          const SizedBox(height:12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Image.network(details.headerImage,
-              width: double.infinity, height: 230, fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const SizedBox.shrink()),
-          ),
-        ],
         if (details.shortDescription.isNotEmpty) ...[
           const SizedBox(height:14),
           Text(details.shortDescription,
-            style: TextStyle(color:t.text,fontSize:13,height:1.5)),
+            style: TextStyle(color:t.text,fontSize:13,height:1.55)),
+        ],
+        if (details.description.isNotEmpty &&
+            details.description.trim() != details.shortDescription.trim()) ...[
+          const SizedBox(height:8),
+          Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(bottom: 12),
+              iconColor: t.accent,
+              collapsedIconColor: t.muted,
+              title: Text('Полное описание', style: TextStyle(color:t.accent,fontSize:12,fontWeight:FontWeight.w600)),
+              children: [
+                SelectableText(details.description,
+                  style: TextStyle(color:t.muted,fontSize:12,height:1.6)),
+              ],
+            ),
+          ),
         ],
         const SizedBox(height:14),
         if (details.genres.isNotEmpty) ...[
-          Text('\u0416\u0410\u041d\u0420\u042b',style:TextStyle(color:t.muted,fontSize:9,letterSpacing:1)),
+          Text('\u0416\u0410\u041D\u0420\u042B',style:TextStyle(color:t.muted,fontSize:9,letterSpacing:1)),
           const SizedBox(height:6),
           Wrap(spacing:6,runSpacing:6,children:details.genres.map((x)=>_detailChip(t,x)).toList()),
+          const SizedBox(height:12),
+        ],
+        if (details.categories.isNotEmpty) ...[
+          Text('\u041E\u0421\u041E\u0411\u0415\u041D\u041D\u041E\u0421\u0422\u0418',style:TextStyle(color:t.muted,fontSize:9,letterSpacing:1)),
+          const SizedBox(height:6),
+          Wrap(spacing:6,runSpacing:6,children:details.categories.take(12).map((x)=>_detailChip(t,x)).toList()),
           const SizedBox(height:12),
         ],
         if (details.developers.isNotEmpty)

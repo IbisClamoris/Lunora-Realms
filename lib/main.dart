@@ -1926,22 +1926,73 @@ class _ShellState extends State<Shell>{
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                height: 78,
-                width: double.infinity,
-                decoration: BoxDecoration(color: t.panel, borderRadius: BorderRadius.circular(10)),
-                child: g.headerUrl == null
-                  ? ThemeIcon(theme:t,name:'games',size:31)
-                  : ClipRRect(borderRadius:BorderRadius.circular(9),
-                      child: Image.network(g.headerUrl!,fit:BoxFit.cover,
-                        errorBuilder:(_, _, _) => ThemeIcon(theme:t,name:'games',size:31))),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(11),
+                child: SizedBox(
+                  height: 112,
+                  width: double.infinity,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (g.headerUrl != null)
+                        Image.network(
+                          g.headerUrl!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Container(
+                            color: t.panel,
+                            child: Center(child: ThemeIcon(theme: t, name: 'games', size: 34)),
+                          ),
+                        )
+                      else
+                        Container(
+                          color: t.panel,
+                          child: Center(child: ThemeIcon(theme: t, name: 'games', size: 34)),
+                        ),
+                      if (g.isFavorite)
+                        Positioned(
+                          top: 7,
+                          right: 7,
+                          child: Container(
+                            padding: const EdgeInsets.all(5),
+                            decoration: BoxDecoration(
+                              color: t.bg.withValues(alpha: .82),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(Icons.star, color: t.accent, size: 15),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(height: 10),
-              Text(g.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: t.text, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 4),
-              Text(g.platform, style: TextStyle(color: t.muted, fontSize: 10)),
-              if (g.playtimeMinutes != null) Text('Playtime: ${g.playtimeMinutes} min', style: TextStyle(color: t.muted, fontSize: 10)),
+              const SizedBox(height: 11),
+              Text(g.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: t.text, fontWeight: FontWeight.w600, height: 1.2)),
+              const SizedBox(height: 5),
+              Row(children: [
+                Icon(Icons.videogame_asset_outlined, size: 13, color: t.muted),
+                const SizedBox(width: 4),
+                Expanded(child: Text(g.platform, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: t.muted, fontSize: 10))),
+              ]),
+              if (g.genre.trim().isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(g.genre, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: t.muted, fontSize: 10)),
+              ],
+              if (g.playtimeMinutes != null) ...[
+                const SizedBox(height: 5),
+                Row(children: [
+                  Icon(Icons.schedule_rounded, size: 13, color: t.accent),
+                  const SizedBox(width: 4),
+                  Text(
+                    g.playtimeMinutes! >= 60
+                      ? '${g.playtimeMinutes! ~/ 60} ч ${g.playtimeMinutes! % 60} мин'
+                      : '${g.playtimeMinutes} мин',
+                    style: TextStyle(color: t.muted, fontSize: 10),
+                  ),
+                ]),
+              ],
               const SizedBox(height: 8),
               Row(children: [
                 Expanded(child: Text(

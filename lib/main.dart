@@ -1618,7 +1618,30 @@ String _realmTr(String value, String language) {
     'Новая версия билда': 'New build version',
     'Версии билда': 'Build versions',
   };
-  return translations[value] ?? extraTranslations[value] ?? value;
+  const remainingTranslations = <String, String>{
+    'Темы': 'Themes',
+    'Удалить запись': 'Delete entry',
+    'Подборка «$trimmed» создана.': 'Collection “$trimmed” created.',
+    'Новая': 'New',
+    'Дневник · ${entry.category}': 'Journal · ${entry.category}',
+    'Получено достижение': 'Achievement unlocked',
+    'Игровая сессия · ${session.durationMinutes} мин': 'Play session · ${session.durationMinutes} min',
+    'Игровая активность': 'Gameplay activity',
+    'Сохранена версия билда': 'Build version saved',
+    'Скриншот': 'Screenshot',
+    'Название этапа, например: Раннее развитие': 'Stage name, e.g. Early game',
+    'Удалить этап': 'Delete stage',
+    'Уровни, характеристики, навыки, предметы и цели этого этапа': 'Levels, attributes, skills, items, and goals for this stage',
+    'Удалить характеристику': 'Delete attribute',
+    'Без названия': 'Untitled',
+    'Сохранить резервную копию Lunora Realms': 'Save Lunora Realms backup',
+    'Резервная копия создана: $path': 'Backup created: $path',
+    'Ошибка создания копии: $error': 'Backup creation failed: $error',
+    'Не удалось восстановить копию: $error': 'Failed to restore backup: $error',
+    'Данные восстановлены. Перезапустите Lunora Realms, чтобы обновить все разделы.': 'Data restored. Restart Lunora Realms to refresh all sections.',
+    'Русский': 'Russian',
+  };
+  return translations[value] ?? extraTranslations[value] ?? remainingTranslations[value] ?? value;
 }
 
 class RealmsApp extends StatefulWidget {
@@ -2191,7 +2214,7 @@ class _ShellState extends State<Shell> {
               children: [
                 ThemeIcon(theme: t, name: 'view', size: 16),
                 const SizedBox(width: 7),
-                Text('Темы', style: TextStyle(color: t.text, fontSize: 12)),
+                Text(_realmTr('Темы', widget.language), style: TextStyle(color: t.text, fontSize: 12)),
                 ThemeIcon(theme: t, name: 'expand', size: 16),
               ],
             ),
@@ -3121,7 +3144,7 @@ class _ShellState extends State<Shell> {
                                     ),
                                   ),
                                   IconButton(
-                                    tooltip: 'Удалить запись',
+                                    tooltip: _realmTr('Удалить запись', widget.language),
                                     onPressed: () async {
                                       await GameStore.instance
                                           .deletePlaySession(s.id!);
@@ -4269,7 +4292,7 @@ class _ShellState extends State<Shell> {
                       theme: t,
                       games: games,
                       selectedId: gameId,
-                      label: 'Игра',
+                      label: _realmTr('Игра', widget.language),
                       onChanged: (v) => update(() {
                         if (v != null) {
                           gameId = v;
@@ -8347,7 +8370,7 @@ class _ShellState extends State<Shell> {
       if (mounted)
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Подборка «$trimmed» создана.')));
+        ).showSnackBar(SnackBar(content: Text(_realmTr('Подборка «$trimmed» создана.', widget.language))));
     } catch (_) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
@@ -8436,7 +8459,7 @@ class _ShellState extends State<Shell> {
                 if (mounted) await _manageGameCollections(game, t);
               },
               icon: const Icon(Icons.add, size: 16),
-              label: const Text('Новая'),
+              label: Text(_realmTr('Новая', widget.language)), 
             ),
             FilledButton(
               onPressed: () async {
@@ -8620,7 +8643,7 @@ class _ShellState extends State<Shell> {
                     initialValue: statuses.contains(status)
                         ? status
                         : statuses.first,
-                    decoration: InputDecoration(labelText: 'Статус'),
+                    decoration: InputDecoration(labelText: _realmTr('Статус', widget.language)),
                     items: statuses
                         .map((v) => DropdownMenuItem(value: v, child: Text(v)))
                         .toList(),
@@ -8756,7 +8779,7 @@ class _ShellState extends State<Shell> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField(
                   initialValue: status,
-                  decoration: InputDecoration(labelText: 'Статус'),
+                  decoration: InputDecoration(labelText: _realmTr('Статус', widget.language)),
                   items:
                       [
                             'Не начато',
@@ -9078,7 +9101,7 @@ class _ShellState extends State<Shell> {
       events.add((
         date: entry.createdAt,
         title: entry.title,
-        subtitle: 'Дневник · ${entry.category}',
+        subtitle: _realmTr('Дневник · ${entry.category}', widget.language),
         icon: Icons.menu_book_outlined,
         onTap: () => _showDiaryEntry(t, entry),
       ));
@@ -9091,7 +9114,7 @@ class _ShellState extends State<Shell> {
       events.add((
         date: date,
         title: achievement.title,
-        subtitle: 'Получено достижение',
+        subtitle: _realmTr('Получено достижение', widget.language),
         icon: Icons.emoji_events_outlined,
         onTap: () => _showAchievementDetails(t, achievement),
       ));
@@ -9099,8 +9122,8 @@ class _ShellState extends State<Shell> {
     for (final session in sessions) {
       events.add((
         date: session.playedAt,
-        title: 'Игровая сессия · ${session.durationMinutes} мин',
-        subtitle: session.note.isEmpty ? 'Игровая активность' : session.note,
+        title: _realmTr('Игровая сессия · ${session.durationMinutes} мин', widget.language),
+        subtitle: session.note.isEmpty ? _realmTr('Игровая активность', widget.language) : session.note,
         icon: Icons.sports_esports_outlined,
         onTap: null,
       ));
@@ -9109,7 +9132,7 @@ class _ShellState extends State<Shell> {
       events.add((
         date: build.updatedAt,
         title: build.title,
-        subtitle: 'Сохранена версия билда',
+        subtitle: _realmTr('Сохранена версия билда', widget.language),
         icon: Icons.auto_awesome_mosaic_outlined,
         onTap: () => _openCharacterBuild(build, t),
       ));
@@ -9973,7 +9996,7 @@ class _ShellState extends State<Shell> {
                       t,
                       DiaryEntry(
                         gameId: game.id!,
-                        title: 'Скриншот',
+                        title: _realmTr('Скриншот', widget.language),
                         content: '',
                         attachments: '[]',
                         category: 'Скриншот',
@@ -12381,7 +12404,7 @@ class _ShellState extends State<Shell> {
                                                 fontWeight: FontWeight.w600,
                                               ),
                                               decoration: InputDecoration(
-                                                hintText: 'Название этапа, например: Раннее развитие',
+                                                hintText: _realmTr('Название этапа, например: Раннее развитие', widget.language),
                                                 isDense: true,
                                                 filled: true,
                                                 fillColor: t.panel.withValues(
@@ -12401,7 +12424,7 @@ class _ShellState extends State<Shell> {
                                             ),
                                           ),
                                           IconButton(
-                                            tooltip: 'Удалить этап',
+                                            tooltip: _realmTr('Удалить этап', widget.language),
                                             visualDensity:
                                                 VisualDensity.compact,
                                             onPressed: phases.length <= 1
@@ -12457,7 +12480,7 @@ class _ShellState extends State<Shell> {
                                           fontSize: 12,
                                         ),
                                         decoration: InputDecoration(
-                                          hintText: 'Уровни, характеристики, навыки, предметы и цели этого этапа',
+                                          hintText: _realmTr('Уровни, характеристики, навыки, предметы и цели этого этапа', widget.language),
                                           alignLabelWithHint: true,
                                           filled: true,
                                           fillColor: t.panel.withValues(
@@ -12703,7 +12726,7 @@ class _ShellState extends State<Shell> {
                                         ),
                                       ),
                                       IconButton(
-                                        tooltip: 'Удалить характеристику',
+                                        tooltip: _realmTr('Удалить характеристику', widget.language),
                                         visualDensity: VisualDensity.compact,
                                         onPressed: rows.length <= 1
                                             ? null
@@ -13079,18 +13102,18 @@ class _ShellState extends State<Shell> {
           .replaceAll(':', '-')
           .replaceAll('.', '-');
       final path = await FilePicker.saveFile(
-        dialogTitle: 'Сохранить резервную копию Lunora Realms',
+        dialogTitle: _realmTr('Сохранить резервную копию Lunora Realms', widget.language),
         fileName: 'Lunora_Realms_Backup_$stamp.zip',
         bytes: encoded,
       );
       if (!mounted || path == null) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('Резервная копия создана: $path')));
+      ).showSnackBar(SnackBar(content: Text(_realmTr('Резервная копия создана: $path', widget.language))));
     } catch (error) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Ошибка создания копии: $error')),
+          SnackBar(content: Text('${_realmTr('Ошибка создания копии: $error', widget.language)}')),
         );
     }
   }
@@ -13215,14 +13238,14 @@ class _ShellState extends State<Shell> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Данные восстановлены. Перезапустите Lunora Realms, чтобы обновить все разделы.',
+              _realmTr('Данные восстановлены. Перезапустите Lunora Realms, чтобы обновить все разделы.', widget.language),
             ),
           ),
         );
     } catch (error) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Не удалось восстановить копию: $error')),
+          SnackBar(content: Text(_realmTr('Не удалось восстановить копию: $error', widget.language))),
         );
     }
   }
@@ -13294,7 +13317,7 @@ class _ShellState extends State<Shell> {
                 dropdownColor: t.surface,
                 underline: const SizedBox.shrink(),
                 items: const [
-                  DropdownMenuItem(value: 'ru', child: Text('Русский')),
+                  DropdownMenuItem(value: 'ru', child: Text(_realmTr('Русский', widget.language))),
                   DropdownMenuItem(value: 'en', child: Text('English')),
                 ],
                 onChanged: (value) {

@@ -1668,6 +1668,59 @@ String _realmTr(String value, String language) {
     'Игровая активность': 'Gaming activity',
     'Язык приложения': 'App language',
     'Темы оформления': 'Appearance themes',
+    'Новая игровая сессия': 'New play session',
+    'Игра': 'Game',
+    'Длительность, минут': 'Duration, minutes',
+    'Заметка (необязательно)': 'Note (optional)',
+    'Поиск по названию': 'Search by title',
+    'Название': 'Name',
+    'Укажи название': 'Enter a name',
+    'Запись дневника': 'Journal entry',
+    'Заголовок': 'Title',
+    'Укажи заголовок': 'Enter a title',
+    'Поиск по имени, роли или описанию': 'Search by name, role, or description',
+    'Очистить поиск': 'Clear search',
+    'Имя': 'Name',
+    'Связанная игра': 'Linked game',
+    'ПОРТРЕТ ПЕРСОНАЖА': 'CHARACTER PORTRAIT',
+    'Изображение ещё не выбрано': 'No image selected yet',
+    'ПРИВЯЗАННЫЕ БИЛДЫ': 'LINKED BUILDS',
+    'Для выбранной игры пока нет билдов.': 'There are no builds for the selected game yet.',
+    'Внешность / описание образа': 'Appearance / character description',
+    'Биография и история': 'Biography and story',
+    'Заметки': 'Notes',
+    'Управление подборкой': 'Manage collection',
+    'Сортировка': 'Sort by',
+    'Статус': 'Status',
+    'Размер карточек': 'Card size',
+    'Новая подборка': 'New collection',
+    'Название подборки': 'Collection name',
+    'Например, Сейчас прохожу': 'e.g. Currently playing',
+    'Подборка «$trimmed» создана.': 'Collection “$trimmed” created.',
+    'Удалить подборку?': 'Delete collection?',
+    'Новая': 'New',
+    'Подборки игры': 'Game collections',
+    'Удалить игру навсегда?': 'Delete game permanently?',
+    '«${game.title}» будет удалена из библиотеки. Также будут удалены её билды, записи дневника, достижения и игровые сессии. Персонажи сохранятся, но отвяжутся от игры. Это действие нельзя отменить.': '“${game.title}” will be removed from your library. Its builds, journal entries, achievements, and play sessions will also be deleted. Characters will be kept but unlinked from the game. This action cannot be undone.',
+    'Игра «${game.title}» удалена.': 'Game “${game.title}” deleted.',
+    'Редактировать игру': 'Edit game',
+    'Добавить игру': 'Add game',
+    'Жанр': 'Genre',
+    'Обложка не выбрана': 'No cover selected',
+    'Обложка Steam': 'Steam cover',
+    'Не начато': 'Not started',
+    'Играю': 'Playing',
+    'Пройдена': 'Completed',
+    'На паузе': 'On hold',
+    'Заброшена': 'Abandoned',
+    'Дневник · ${entry.category}': 'Journal · ${entry.category}',
+    'Получено достижение': 'Achievement unlocked',
+    'Игровая сессия · ${session.durationMinutes} мин': 'Play session · ${session.durationMinutes} min',
+    'Игровая активность': 'Gameplay activity',
+    'Сохранена версия билда': 'Build version saved',
+    'Новая версия билда': 'New build version',
+    'Создана отдельная версия «$title»': 'Separate version “$title” created.',
+    'Версии билда': 'Build versions',
     'ПЕРСОНАЛИЗАЦИЯ': 'PERSONALIZATION',
     'Свернуть': 'Minimize',
     'Развернуть или восстановить': 'Maximize or restore',
@@ -3318,7 +3371,7 @@ class _ShellState extends State<Shell> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, update) => AlertDialog(
           backgroundColor: t.surface,
-          title: Text('Новая игровая сессия', style: TextStyle(color: t.text)),
+          title: Text(_realmTr('Новая игровая сессия', widget.language), style: TextStyle(color: t.text)),
           content: SizedBox(
             width: 420,
             child: Column(
@@ -3327,7 +3380,7 @@ class _ShellState extends State<Shell> {
                 DropdownButtonFormField<int>(
                   initialValue: gameId,
                   isExpanded: true,
-                  decoration: InputDecoration(labelText: 'Игра'),
+                  decoration: InputDecoration(labelText: _realmTr('Игра', widget.language)), 
                   items: games
                       .map(
                         (g) => DropdownMenuItem(
@@ -3343,14 +3396,14 @@ class _ShellState extends State<Shell> {
                   controller: duration,
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
-                    labelText: 'Длительность, минут',
+                    labelText: _realmTr('Длительность, минут', widget.language),
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: note,
                   decoration: InputDecoration(
-                    labelText: 'Заметка (необязательно)',
+                    labelText: _realmTr('Заметка (необязательно)', widget.language),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -3463,7 +3516,7 @@ class _ShellState extends State<Shell> {
                         onChanged: (_) => update(() {}),
                         decoration: InputDecoration(
                           prefixIcon: Icon(Icons.search),
-                          hintText: 'Поиск по названию',
+                          hintText: _realmTr('Поиск по названию', widget.language),
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -4000,9 +4053,9 @@ class _ShellState extends State<Shell> {
                   children: [
                     TextFormField(
                       controller: title,
-                      decoration: InputDecoration(labelText: 'Название'),
+                      decoration: InputDecoration(labelText: _realmTr('Название', widget.language)), 
                       validator: (v) => v == null || v.trim().isEmpty
-                          ? 'Укажи название'
+                          ? _realmTr('Укажи название', widget.language)
                           : null,
                     ),
                     TextFormField(
@@ -4032,7 +4085,7 @@ class _ShellState extends State<Shell> {
                           ))
                             diaryEntryId = null;
                         }),
-                        decoration: InputDecoration(labelText: 'Игра'),
+                        decoration: InputDecoration(labelText: _realmTr('Игра', widget.language)), 
                       ),
                     DropdownButtonFormField<int?>(
                       value: characterId,
@@ -4061,7 +4114,7 @@ class _ShellState extends State<Shell> {
                       value: diaryEntryId,
                       isExpanded: true,
                       decoration: InputDecoration(
-                        labelText: 'Запись дневника',
+                        labelText: _realmTr('Запись дневника', widget.language),
                       ),
                       items: [
                         DropdownMenuItem<int?>(
@@ -4409,7 +4462,7 @@ class _ShellState extends State<Shell> {
                   children: [
                     TextFormField(
                       controller: title,
-                      decoration: InputDecoration(labelText: 'Заголовок'),
+                      decoration: InputDecoration(labelText: _realmTr('Заголовок', widget.language)), 
                       validator: (v) => v == null || v.trim().isEmpty
                           ? 'Укажи заголовок'
                           : null,
@@ -5285,13 +5338,13 @@ class _ShellState extends State<Shell> {
               onChanged: (value) => setState(() => _characterQuery = value),
               style: TextStyle(color: t.text, fontSize: 13),
               decoration: InputDecoration(
-                hintText: 'Поиск по имени, роли или описанию',
+                hintText: _realmTr('Поиск по имени, роли или описанию', widget.language),
                 hintStyle: TextStyle(color: t.muted, fontSize: 12),
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _characterQuery.isEmpty
                     ? null
                     : IconButton(
-                        tooltip: 'Очистить поиск',
+                        tooltip: _realmTr('Очистить поиск', widget.language),
                         onPressed: () => setState(() => _characterQuery = ''),
                         icon: const Icon(Icons.close),
                       ),
@@ -5595,16 +5648,16 @@ class _ShellState extends State<Shell> {
                   children: [
                     TextFormField(
                       controller: name,
-                      decoration: InputDecoration(labelText: 'Имя'),
+                      decoration: InputDecoration(labelText: _realmTr('Имя', widget.language)), 
                       validator: (v) =>
-                          v == null || v.trim().isEmpty ? 'Укажи имя' : null,
+                          v == null || v.trim().isEmpty ? _realmTr('Укажи имя', widget.language) : null,
                     ),
                     _gamePicker(
                       theme: t,
                       games: games,
                       selectedId: gameId,
                       allowNone: true,
-                      label: 'Связанная игра',
+                      label: _realmTr('Связанная игра', widget.language),
                       onChanged: (v) => update(() {
                         gameId = v;
                       }),
@@ -5619,7 +5672,7 @@ class _ShellState extends State<Shell> {
                     Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        'ПОРТРЕТ ПЕРСОНАЖА',
+                        _realmTr('ПОРТРЕТ ПЕРСОНАЖА', widget.language),
                         style: TextStyle(
                           color: t.accent,
                           fontSize: 10,
@@ -5653,7 +5706,7 @@ class _ShellState extends State<Shell> {
                                   ),
                                   const SizedBox(height: 7),
                                   Text(
-                                    'Изображение ещё не выбрано',
+                                    _realmTr('Изображение ещё не выбрано', widget.language),
                                     style: TextStyle(
                                       color: t.muted,
                                       fontSize: 12,
@@ -5682,7 +5735,7 @@ class _ShellState extends State<Shell> {
                     Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        'ПРИВЯЗАННЫЕ БИЛДЫ',
+                        _realmTr('ПРИВЯЗАННЫЕ БИЛДЫ', widget.language),
                         style: TextStyle(
                           color: t.accent,
                           fontSize: 10,
@@ -5731,20 +5784,20 @@ class _ShellState extends State<Shell> {
                       controller: appearance,
                       maxLines: 2,
                       decoration: InputDecoration(
-                        labelText: 'Внешность / описание образа',
+                        labelText: _realmTr('Внешность / описание образа', widget.language),
                       ),
                     ),
                     TextFormField(
                       controller: biography,
                       maxLines: 4,
                       decoration: InputDecoration(
-                        labelText: 'Биография и история',
+                        labelText: _realmTr('Биография и история', widget.language),
                       ),
                     ),
                     TextFormField(
                       controller: notes,
                       maxLines: 3,
-                      decoration: InputDecoration(labelText: 'Заметки'),
+                      decoration: InputDecoration(labelText: _realmTr('Заметки', widget.language)),
                     ),
                   ],
                 ),
@@ -6391,7 +6444,7 @@ class _ShellState extends State<Shell> {
     if (builds.isEmpty) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Для этой игры пока нет билдов.')),
+          SnackBar(content: Text(_realmTr('Для выбранной игры пока нет билдов.', widget.language))),
         );
       return;
     }
@@ -7165,7 +7218,7 @@ class _ShellState extends State<Shell> {
                               ),
                             ),
                             PopupMenuButton<String>(
-                              tooltip: 'Управление подборкой',
+                              tooltip: _realmTr('Управление подборкой', widget.language),
                               onSelected: (value) {
                                 if (value == 'delete')
                                   _deleteGameCollection(
@@ -7225,7 +7278,7 @@ class _ShellState extends State<Shell> {
                           initialValue: _librarySort,
                           isExpanded: true,
                           decoration: InputDecoration(
-                            labelText: 'Сортировка',
+                            labelText: _realmTr('Сортировка', widget.language),
                             prefixIcon: Icon(Icons.sort),
                           ),
                           items:
@@ -7270,7 +7323,7 @@ class _ShellState extends State<Shell> {
                           initialValue: _libraryStatus,
                           isExpanded: true,
                           decoration: InputDecoration(
-                            labelText: 'Статус',
+                            labelText: _realmTr('Статус', widget.language),
                             prefixIcon: Icon(Icons.filter_list),
                           ),
                           items:
@@ -7334,7 +7387,7 @@ class _ShellState extends State<Shell> {
                           initialValue: _libraryCardSize,
                           isExpanded: true,
                           decoration: InputDecoration(
-                            labelText: 'Размер карточек',
+                            labelText: _realmTr('Размер карточек', widget.language),
                             prefixIcon: Icon(Icons.grid_view),
                           ),
                           items: ['Компактный', 'Средний', 'Крупный']
@@ -8460,14 +8513,14 @@ class _ShellState extends State<Shell> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: t.surface,
-        title: Text('Новая подборка', style: TextStyle(color: t.text)),
+        title: Text(_realmTr('Новая подборка', widget.language), style: TextStyle(color: t.text)),
         content: TextField(
           controller: controller,
           autofocus: true,
           maxLength: 32,
           decoration: InputDecoration(
-            labelText: 'Название подборки',
-            hintText: 'Например, Сейчас прохожу',
+            labelText: _realmTr('Название подборки', widget.language),
+            hintText: _realmTr('Например, Сейчас прохожу', widget.language),
           ),
           onSubmitted: (_) =>
               Navigator.pop(dialogContext, controller.text.trim()),
@@ -8512,7 +8565,7 @@ class _ShellState extends State<Shell> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Удалить подборку?'),
+        title: Text(_realmTr('Удалить подборку?', widget.language)), 
         content: Text(
           'Подборка «$name» будет удалена. Сами игры останутся в библиотеке.',
         ),
@@ -8546,7 +8599,7 @@ class _ShellState extends State<Shell> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, updateDialog) => AlertDialog(
           backgroundColor: t.surface,
-          title: Text('Подборки игры', style: TextStyle(color: t.text)),
+          title: Text(_realmTr('Подборки игры', widget.language), style: TextStyle(color: t.text)),
           content: SizedBox(
             width: 360,
             child: collections.isEmpty
@@ -8615,9 +8668,9 @@ class _ShellState extends State<Shell> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: t.surface,
-        title: Text('Удалить игру навсегда?', style: TextStyle(color: t.text)),
+        title: Text(_realmTr('Удалить игру навсегда?', widget.language), style: TextStyle(color: t.text)),
         content: Text(
-          '«${game.title}» будет удалена из библиотеки. Также будут удалены её билды, записи дневника, достижения и игровые сессии. Персонажи сохранятся, но отвяжутся от игры. Это действие нельзя отменить.',
+          _realmTr('«${game.title}» будет удалена из библиотеки. Также будут удалены её билды, записи дневника, достижения и игровые сессии. Персонажи сохранятся, но отвяжутся от игры. Это действие нельзя отменить.', widget.language),
           style: TextStyle(color: t.muted),
         ),
         actions: [
@@ -8637,7 +8690,7 @@ class _ShellState extends State<Shell> {
       if (mounted) {
         setState(() => refresh++);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Игра «${game.title}» удалена.')),
+          SnackBar(content: Text(_realmTr('Игра «${game.title}» удалена.', widget.language))),
         );
       }
     }
@@ -8669,7 +8722,7 @@ class _ShellState extends State<Shell> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
           backgroundColor: t.surface,
-          title: Text('Редактировать игру', style: TextStyle(color: t.text)),
+          title: Text(_realmTr('Редактировать игру', widget.language), style: TextStyle(color: t.text)),
           content: SizedBox(
             width: 380,
             child: SingleChildScrollView(
@@ -8684,7 +8737,7 @@ class _ShellState extends State<Shell> {
                   ),
                   TextField(
                     controller: genre,
-                    decoration: InputDecoration(labelText: 'Жанр'),
+                    decoration: InputDecoration(labelText: _realmTr('Жанр', widget.language)),
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -8720,10 +8773,10 @@ class _ShellState extends State<Shell> {
                       Expanded(
                         child: Text(
                           coverPath == null
-                              ? 'Обложка не выбрана'
+                              ? _realmTr('Обложка не выбрана', widget.language)
                               : (File(coverPath!).existsSync()
                                     ? p.basename(coverPath!)
-                                    : 'Обложка Steam'),
+                                     : _realmTr('Обложка Steam', widget.language)),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(color: t.muted, fontSize: 11),
@@ -8824,7 +8877,7 @@ class _ShellState extends State<Shell> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
           backgroundColor: t.surface,
-          title: Text('Добавить игру', style: TextStyle(color: t.text)),
+          title: Text(_realmTr('Добавить игру', widget.language), style: TextStyle(color: t.text)),
           content: SizedBox(
             width: 360,
             child: Column(
@@ -8836,7 +8889,7 @@ class _ShellState extends State<Shell> {
                 ),
                 TextField(
                   controller: genre,
-                  decoration: InputDecoration(labelText: 'Жанр'),
+                  decoration: InputDecoration(labelText: _realmTr('Жанр', widget.language)),
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -8857,7 +8910,7 @@ class _ShellState extends State<Shell> {
                     Expanded(
                       child: Text(
                         coverPath == null
-                            ? 'Обложка не выбрана'
+                            ? _realmTr('Обложка не выбрана', widget.language)
                             : p.basename(coverPath!),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -11515,7 +11568,7 @@ class _ShellState extends State<Shell> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: t.surface,
-        title: Text('Новая версия билда', style: TextStyle(color: t.text)),
+        title: Text(_realmTr('Новая версия билда', widget.language), style: TextStyle(color: t.text)),
         content: TextField(
           controller: controller,
           autofocus: true,
@@ -11559,7 +11612,7 @@ class _ShellState extends State<Shell> {
     if (mounted) setState(() => refresh++);
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Создана отдельная версия «$title»')),
+        SnackBar(content: Text(_realmTr('Создана отдельная версия «$title»', widget.language))),
       );
     }
   }
@@ -11571,7 +11624,7 @@ class _ShellState extends State<Shell> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: t.surface,
-        title: Text('Версии билда', style: TextStyle(color: t.text)),
+        title: Text(_realmTr('Версии билда', widget.language), style: TextStyle(color: t.text)),
         content: SizedBox(
           width: 420,
           child: ListView(

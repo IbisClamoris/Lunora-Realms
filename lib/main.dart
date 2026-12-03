@@ -1841,7 +1841,7 @@ class _RealmsAppState extends State<RealmsApp> {
     ),
     home: Column(
       children: [
-        _RealmsTitleBar(theme: theme, language: widget.language),
+        _RealmsTitleBar(theme: theme, language: language),
         Expanded(
           child: Shell(theme: theme, onTheme: _change, language: language, onLanguage: _changeLanguage),
         ),
@@ -3317,14 +3317,14 @@ class _ShellState extends State<Shell> {
                 TextField(
                   controller: duration,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Длительность, минут',
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: note,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Заметка (необязательно)',
                   ),
                 ),
@@ -3436,7 +3436,7 @@ class _ShellState extends State<Shell> {
                         controller: search,
                         autofocus: true,
                         onChanged: (_) => update(() {}),
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           prefixIcon: Icon(Icons.search),
                           hintText: 'Поиск по названию',
                         ),
@@ -3975,7 +3975,7 @@ class _ShellState extends State<Shell> {
                   children: [
                     TextFormField(
                       controller: title,
-                      decoration: const InputDecoration(labelText: 'Название'),
+                      decoration: InputDecoration(labelText: 'Название'),
                       validator: (v) => v == null || v.trim().isEmpty
                           ? 'Укажи название'
                           : null,
@@ -3983,7 +3983,7 @@ class _ShellState extends State<Shell> {
                     TextFormField(
                       controller: description,
                       maxLines: 3,
-                      decoration: const InputDecoration(labelText: _realmTr('Описание', widget.language)),
+                      decoration: InputDecoration(labelText: _realmTr('Описание', widget.language)),
                     ),
                     if (game == null)
                       DropdownButtonFormField<int>(
@@ -4007,12 +4007,12 @@ class _ShellState extends State<Shell> {
                           ))
                             diaryEntryId = null;
                         }),
-                        decoration: const InputDecoration(labelText: 'Игра'),
+                        decoration: InputDecoration(labelText: 'Игра'),
                       ),
                     DropdownButtonFormField<int?>(
                       value: characterId,
                       isExpanded: true,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: _realmTr('Связанный персонаж', widget.language),
                       ),
                       items: [
@@ -4035,7 +4035,7 @@ class _ShellState extends State<Shell> {
                     DropdownButtonFormField<int?>(
                       value: diaryEntryId,
                       isExpanded: true,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Запись дневника',
                       ),
                       items: [
@@ -4312,7 +4312,7 @@ class _ShellState extends State<Shell> {
     if (games.isEmpty) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Сначала добавь игру в библиотеку.')),
+          SnackBar(content: Text('Сначала добавь игру в библиотеку.')),
         );
       return;
     }
@@ -4384,7 +4384,7 @@ class _ShellState extends State<Shell> {
                   children: [
                     TextFormField(
                       controller: title,
-                      decoration: const InputDecoration(labelText: 'Заголовок'),
+                      decoration: InputDecoration(labelText: 'Заголовок'),
                       validator: (v) => v == null || v.trim().isEmpty
                           ? 'Укажи заголовок'
                           : null,
@@ -4440,7 +4440,7 @@ class _ShellState extends State<Shell> {
                                         controller: search,
                                         autofocus: true,
                                         onChanged: (_) => refreshPicker(() {}),
-                                        decoration: const InputDecoration(
+                                        decoration: InputDecoration(
                                           prefixIcon: Icon(Icons.search),
                                           hintText: _realmTr('Поиск по имени или роли', widget.language),
                                         ),
@@ -4583,7 +4583,7 @@ class _ShellState extends State<Shell> {
                     ),
                     DropdownButtonFormField<String>(
                       initialValue: category,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: _realmTr('Тип записи', widget.language),
                       ),
                       items:
@@ -4644,7 +4644,7 @@ class _ShellState extends State<Shell> {
                     TextFormField(
                       controller: content,
                       maxLines: 6,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: _realmTr('Что произошло?', widget.language),
                       ),
                     ),
@@ -4701,7 +4701,7 @@ class _ShellState extends State<Shell> {
                         Expanded(
                           child: TextField(
                             controller: link,
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               labelText: _realmTr('Ссылка', widget.language),
                             ),
                           ),
@@ -5570,7 +5570,7 @@ class _ShellState extends State<Shell> {
                   children: [
                     TextFormField(
                       controller: name,
-                      decoration: const InputDecoration(labelText: 'Имя'),
+                      decoration: InputDecoration(labelText: 'Имя'),
                       validator: (v) =>
                           v == null || v.trim().isEmpty ? 'Укажи имя' : null,
                     ),
@@ -5586,7 +5586,7 @@ class _ShellState extends State<Shell> {
                     ),
                     TextFormField(
                       controller: role,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: _realmTr('Класс / роль / происхождение', widget.language),
                       ),
                     ),
@@ -5705,21 +5705,21 @@ class _ShellState extends State<Shell> {
                     TextFormField(
                       controller: appearance,
                       maxLines: 2,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Внешность / описание образа',
                       ),
                     ),
                     TextFormField(
                       controller: biography,
                       maxLines: 4,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Биография и история',
                       ),
                     ),
                     TextFormField(
                       controller: notes,
                       maxLines: 3,
-                      decoration: const InputDecoration(labelText: 'Заметки'),
+                      decoration: InputDecoration(labelText: 'Заметки'),
                     ),
                   ],
                 ),
@@ -6366,7 +6366,7 @@ class _ShellState extends State<Shell> {
     if (builds.isEmpty) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Для этой игры пока нет билдов.')),
+          SnackBar(content: Text('Для этой игры пока нет билдов.')),
         );
       return;
     }
@@ -7199,7 +7199,7 @@ class _ShellState extends State<Shell> {
                         child: DropdownButtonFormField<String>(
                           initialValue: _librarySort,
                           isExpanded: true,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             labelText: 'Сортировка',
                             prefixIcon: Icon(Icons.sort),
                           ),
@@ -7244,7 +7244,7 @@ class _ShellState extends State<Shell> {
                         child: DropdownButtonFormField<String>(
                           initialValue: _libraryStatus,
                           isExpanded: true,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             labelText: 'Статус',
                             prefixIcon: Icon(Icons.filter_list),
                           ),
@@ -7279,7 +7279,7 @@ class _ShellState extends State<Shell> {
                               ? _libraryPlatform
                               : '\u0412\u0441\u0435 \u043f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u044b',
                           isExpanded: true,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             labelText: '\u041f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u0430',
                             prefixIcon: Icon(Icons.devices),
                           ),
@@ -7308,7 +7308,7 @@ class _ShellState extends State<Shell> {
                         child: DropdownButtonFormField<String>(
                           initialValue: _libraryCardSize,
                           isExpanded: true,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             labelText: 'Размер карточек',
                             prefixIcon: Icon(Icons.grid_view),
                           ),
@@ -8440,7 +8440,7 @@ class _ShellState extends State<Shell> {
           controller: controller,
           autofocus: true,
           maxLength: 32,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Название подборки',
             hintText: 'Например, Сейчас прохожу',
           ),
@@ -8475,7 +8475,7 @@ class _ShellState extends State<Shell> {
     } catch (_) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text('Подборка с таким названием уже существует.'),
           ),
         );
@@ -8653,13 +8653,13 @@ class _ShellState extends State<Shell> {
                 children: [
                   TextField(
                     controller: title,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: _realmTr('Название игры', widget.language),
                     ),
                   ),
                   TextField(
                     controller: genre,
-                    decoration: const InputDecoration(labelText: 'Жанр'),
+                    decoration: InputDecoration(labelText: 'Жанр'),
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -8730,7 +8730,7 @@ class _ShellState extends State<Shell> {
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     initialValue: platform,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: _realmTr('Магазин / платформа', widget.language),
                     ),
                     items: platforms
@@ -8744,7 +8744,7 @@ class _ShellState extends State<Shell> {
                     initialValue: statuses.contains(status)
                         ? status
                         : statuses.first,
-                    decoration: const InputDecoration(labelText: 'Статус'),
+                    decoration: InputDecoration(labelText: 'Статус'),
                     items: statuses
                         .map((v) => DropdownMenuItem(value: v, child: Text(v)))
                         .toList(),
@@ -8807,11 +8807,11 @@ class _ShellState extends State<Shell> {
               children: [
                 TextField(
                   controller: title,
-                  decoration: const InputDecoration(labelText: _realmTr('Название игры', widget.language)),
+                  decoration: InputDecoration(labelText: _realmTr('Название игры', widget.language)),
                 ),
                 TextField(
                   controller: genre,
-                  decoration: const InputDecoration(labelText: 'Жанр'),
+                  decoration: InputDecoration(labelText: 'Жанр'),
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -8860,7 +8860,7 @@ class _ShellState extends State<Shell> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField(
                   initialValue: platform,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: _realmTr('Магазин / платформа', widget.language),
                   ),
                   items:
@@ -8880,7 +8880,7 @@ class _ShellState extends State<Shell> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField(
                   initialValue: status,
-                  decoration: const InputDecoration(labelText: 'Статус'),
+                  decoration: InputDecoration(labelText: 'Статус'),
                   items:
                       [
                             'Не начато',
@@ -9006,7 +9006,7 @@ class _ShellState extends State<Shell> {
                               schemaFilters.contains(_buildSchemaFilter)
                               ? _buildSchemaFilter
                               : 'Все шаблоны',
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             labelText: _realmTr('Тип сборки', widget.language),
                           ),
                           items: schemaFilters
@@ -11495,7 +11495,7 @@ class _ShellState extends State<Shell> {
           controller: controller,
           autofocus: true,
           style: TextStyle(color: t.text),
-          decoration: const InputDecoration(labelText: _realmTr('Название версии', widget.language)),
+          decoration: InputDecoration(labelText: _realmTr('Название версии', widget.language)),
         ),
         actions: [
           TextButton(
@@ -11665,7 +11665,7 @@ class _ShellState extends State<Shell> {
       );
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
               '\u0411\u0438\u043b\u0434 \u0438\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u043d',
             ),
@@ -11852,7 +11852,7 @@ class _ShellState extends State<Shell> {
                 controller: controller,
                 obscureText: true,
                 autofocus: true,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Groq API key',
                   hintText: 'gsk_...',
                 ),
@@ -12040,7 +12040,7 @@ class _ShellState extends State<Shell> {
       setDialogState(() {});
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(_realmTr('Билд составлен. Проверь детали и сохрани его.', widget.language)),
           ),
         );
@@ -12222,7 +12222,7 @@ class _ShellState extends State<Shell> {
                           const SizedBox(height: 10),
                           DropdownButtonFormField<String>(
                             initialValue: selectedSchema.id,
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               labelText: _realmTr('Шаблон билда', widget.language),
                             ),
                             dropdownColor: t.surface,
@@ -13337,7 +13337,7 @@ class _ShellState extends State<Shell> {
       if (await temp.exists()) await temp.delete(recursive: true);
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
               'Данные восстановлены. Перезапустите Lunora Realms, чтобы обновить все разделы.',
             ),

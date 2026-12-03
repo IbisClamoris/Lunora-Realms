@@ -1427,6 +1427,8 @@ class _RealmsAppState extends State<RealmsApp> {
     'lunora_realms/window_icon',
   );
   RealmTheme theme = RealmTheme.all[3];
+  String language = 'ru';
+
   @override
   void initState() {
     super.initState();
@@ -1436,15 +1438,23 @@ class _RealmsAppState extends State<RealmsApp> {
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     final id = prefs.getString('realm_theme');
+    final savedLanguage = prefs.getString('realm_language') ?? 'ru';
     if (mounted) {
-      setState(
-        () => theme = RealmTheme.all.firstWhere(
+      setState(() {
+        language = savedLanguage == 'en' ? 'en' : 'ru';
+        theme = RealmTheme.all.firstWhere(
           (x) => x.id == id,
           orElse: () => RealmTheme.all[3],
-        ),
-      );
+        );
+      });
       await _updateWindowIcon(theme);
     }
+  }
+
+  Future<void> _changeLanguage(String value) async {
+    setState(() => language = value == 'en' ? 'en' : 'ru');
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('realm_language', language);
   }
 
   Future<void> _updateWindowIcon(RealmTheme selectedTheme) async {
@@ -1480,8 +1490,8 @@ class _RealmsAppState extends State<RealmsApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    locale: const Locale('ru', 'RU'),
-    supportedLocales: const [Locale('ru', 'RU')],
+    locale: Locale(language, language == 'ru' ? 'RU' : 'US'),
+    supportedLocales: const [Locale('ru', 'RU'), Locale('en', 'US')],
     localizationsDelegates: const [
       GlobalMaterialLocalizations.delegate,
       GlobalWidgetsLocalizations.delegate,
@@ -1504,7 +1514,7 @@ class _RealmsAppState extends State<RealmsApp> {
       children: [
         _RealmsTitleBar(theme: theme),
         Expanded(
-          child: Shell(theme: theme, onTheme: _change),
+          child: Shell(theme: theme, onTheme: _change, language: language, onLanguage: _changeLanguage),
         ),
       ],
     ),
@@ -1514,7 +1524,9 @@ class _RealmsAppState extends State<RealmsApp> {
 class Shell extends StatefulWidget {
   final RealmTheme theme;
   final ValueChanged<RealmTheme> onTheme;
-  const Shell({super.key, required this.theme, required this.onTheme});
+  final String language;
+  final ValueChanged<String> onLanguage;
+  const Shell({super.key, required this.theme, required this.onTheme, required this.language, required this.onLanguage});
   @override
   State<Shell> createState() => _ShellState();
 }
@@ -1554,16 +1566,27 @@ class _ShellState extends State<Shell> {
   int? _steamImported;
   int? _achievementGameId;
   bool _achievementSyncing = false;
-  final nav = <({String icon, String title})>[
-    (icon: 'home', title: 'Обзор'),
-    (icon: 'games', title: 'Библиотека'),
-    (icon: 'tasks', title: 'Билды'),
-    (icon: 'diary', title: 'Персонажи'),
-    (icon: 'books', title: 'Дневник'),
-    (icon: 'success', title: 'Достижения'),
-    (icon: 'study', title: 'Статистика'),
-    (icon: 'settings', title: 'Настройки'),
-  ];
+  List<({String icon, String title})> get nav => widget.language == 'en'
+      ? [
+          (icon: 'home', title: 'Overview'),
+          (icon: 'games', title: 'Library'),
+          (icon: 'tasks', title: 'Builds'),
+          (icon: 'diary', title: 'Characters'),
+          (icon: 'books', title: 'Journal'),
+          (icon: 'success', title: 'Achievements'),
+          (icon: 'study', title: 'Statistics'),
+          (icon: 'settings', title: 'Settings'),
+        ]
+      : [
+          (icon: 'home', title: 'Обзор'),
+          (icon: 'games', title: 'Библиотека'),
+          (icon: 'tasks', title: 'Билды'),
+          (icon: 'diary', title: 'Персонажи'),
+          (icon: 'books', title: 'Дневник'),
+          (icon: 'success', title: 'Достижения'),
+          (icon: 'study', title: 'Статистика'),
+          (icon: 'settings', title: 'Настройки'),
+        ];
   @override
   void initState() {
     super.initState();
@@ -13049,12 +13072,40 @@ class _ShellState extends State<Shell> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        _card(
+          t,
+          Row(
+            children: [
+              Icon(Icons.language, color: t.accent),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  widget.language == 'en' ? 'App language' : 'Язык приложения',
+                  style: TextStyle(color: t.text, fontWeight: FontWeight.w600),
+                ),
+              ),
+              DropdownButton<String>(
+                value: widget.language,
+                dropdownColor: t.surface,
+                underline: const SizedBox.shrink(),
+                items: const [
+                  DropdownMenuItem(value: 'ru', child: Text('Русский')),
+                  DropdownMenuItem(value: 'en', child: Text('English')),
+                ],
+                onChanged: (value) {
+                  if (value != null) widget.onLanguage(value);
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
         Text(
-          'ПЕРСОНАЛИЗАЦИЯ',
+          widget.language == 'en' ? 'PERSONALIZATION' : 'ПЕРСОНАЛИЗАЦИЯ',
           style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 2),
         ),
         const SizedBox(height: 8),
-        Text('Темы оформления', style: TextStyle(color: t.text, fontSize: 27)),
+        Text(widget.language == 'en' ? 'Appearance themes' : 'Темы оформления', style: TextStyle(color: t.text, fontSize: 27)),
         const SizedBox(height: 18),
         Wrap(
           spacing: 12,

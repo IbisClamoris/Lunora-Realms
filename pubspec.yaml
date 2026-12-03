@@ -9,11 +9,6 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # followed by an optional build number separated by a +.
 # Both the version and the builder number may be overridden in flutter
 # build by specifying --build-name and --build-number, respectively.
-# In Android, build-name is used as versionName while build-number used as versionCode.
-# Read more about Android versioning at https://developer.android.com/studio/publish/versioning
-# In iOS, build-name is used as CFBundleShortVersionString while build-number is used as CFBundleVersion.
-# Read more about iOS versioning at
-# https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
 version: 1.0.0+1
@@ -47,6 +42,7 @@ dependencies:
   url_launcher: ^6.3.3
   flutter_secure_storage: ^11.2.0
   file_picker: ^13.4.1
+  archive: ^4.7.1
 
 dev_dependencies:
   flutter_test:
@@ -72,36 +68,60 @@ flutter:
   assets:
     - assets/themes/
     - assets/themes/botanical/decor/
+    - assets/themes/botanical/dividers/
+    - assets/themes/botanical/extras/
+    - assets/themes/botanical/frames/
+    - assets/themes/botanical/textures/
     - assets/themes/botanical/icons/16/
     - assets/themes/botanical/icons/20/
     - assets/themes/botanical/icons/24/
     - assets/themes/botanical/icons/32/
     - assets/themes/botanical/icons/48/
     - assets/themes/lavender/decor/
+    - assets/themes/lavender/dividers/
+    - assets/themes/lavender/extras/
+    - assets/themes/lavender/frames/
+    - assets/themes/lavender/textures/
     - assets/themes/lavender/icons/16/
     - assets/themes/lavender/icons/20/
     - assets/themes/lavender/icons/24/
     - assets/themes/lavender/icons/32/
     - assets/themes/lavender/icons/48/
     - assets/themes/midnight/decor/
+    - assets/themes/midnight/dividers/
+    - assets/themes/midnight/extras/
+    - assets/themes/midnight/frames/
+    - assets/themes/midnight/textures/
     - assets/themes/midnight/icons/16/
     - assets/themes/midnight/icons/20/
     - assets/themes/midnight/icons/24/
     - assets/themes/midnight/icons/32/
     - assets/themes/midnight/icons/48/
     - assets/themes/moonlight/decor/
+    - assets/themes/moonlight/dividers/
+    - assets/themes/moonlight/extras/
+    - assets/themes/moonlight/frames/
+    - assets/themes/moonlight/textures/
     - assets/themes/moonlight/icons/16/
     - assets/themes/moonlight/icons/20/
     - assets/themes/moonlight/icons/24/
     - assets/themes/moonlight/icons/32/
     - assets/themes/moonlight/icons/48/
     - assets/themes/rose_garden/decor/
+    - assets/themes/rose_garden/dividers/
+    - assets/themes/rose_garden/extras/
+    - assets/themes/rose_garden/frames/
+    - assets/themes/rose_garden/textures/
     - assets/themes/rose_garden/icons/16/
     - assets/themes/rose_garden/icons/20/
     - assets/themes/rose_garden/icons/24/
     - assets/themes/rose_garden/icons/32/
     - assets/themes/rose_garden/icons/48/
     - assets/themes/vintage_library/decor/
+    - assets/themes/vintage_library/dividers/
+    - assets/themes/vintage_library/extras/
+    - assets/themes/vintage_library/frames/
+    - assets/themes/vintage_library/textures/
     - assets/themes/vintage_library/icons/16/
     - assets/themes/vintage_library/icons/20/
     - assets/themes/vintage_library/icons/24/

@@ -29,6 +29,95 @@ void main() {
     expect(assets.length, 6);
   });
 
+  test('Moonlight uses the cool slate-blue reference palette', () {
+    final moonlight = RealmTheme.all.firstWhere(
+      (theme) => theme.id == 'moonlight',
+    );
+    expect(moonlight.bg, const Color(0xFF202B34));
+    expect(moonlight.surface, const Color(0xFF2A3741));
+    expect(moonlight.panel, const Color(0xFF34434D));
+    expect(moonlight.accent, const Color(0xFFA8C9DD));
+    expect(moonlight.text, const Color(0xFFF1F5F7));
+  });
+
+  test('all six themes have the complete Lunora visual resource kit', () async {
+    const resources = {
+      'botanical': {
+        'backgroundDetails': ['vetochka-olivy.svg', 'puchok-trav.svg'],
+        'texture': 'belaya-hlopkovaya-bumaga.png',
+        'artwork': 'gerbarnaya-kompoziciya.svg',
+        'divider': 's-vetochkami.svg',
+        'extra': 'pechat-gerbariya.svg',
+      },
+      'lavender': {
+        'backgroundDetails': ['vetochka-lavandy.svg', 'zasushennye-cvety.svg'],
+        'texture': 'svetlaya-lavandovaya-bumaga.png',
+        'artwork': 'buket-lavandy.svg',
+        'divider': 's-malenkimi-cvetami.svg',
+        'extra': 'cvetochnaya-pechat.svg',
+      },
+      'midnight': {
+        'backgroundDetails': [
+          'temnaya-botanicheskaya-vetv.svg',
+          'poluprozrachnye-simvoly.svg',
+        ],
+        'texture': 'temno-sinyaya-bumaga.png',
+        'artwork': 'alhimicheskiy-ornament.svg',
+        'divider': 'temnye-cvety-i-listya.svg',
+        'extra': 'misticheskaya-pechat.svg',
+      },
+      'moonlight': {
+        'backgroundDetails': ['serebristye-listya.svg', 'nebolshie-zvezdy.svg'],
+        'texture': 'lunno-kremovaya-bumaga.png',
+        'artwork': 'sozvezdie.svg',
+        'divider': 'lunnye-fazy.svg',
+        'extra': 'nebesnaya-pechat.svg',
+      },
+      'rose_garden': {
+        'backgroundDetails': ['vetochka-s-listyami.svg', 'lepestki.svg'],
+        'texture': 'rozovataya-bumaga.png',
+        'artwork': 'venok.svg',
+        'divider': 's-butonami-i-listyami.svg',
+        'extra': 'rozetka.svg',
+      },
+      'vintage_library': {
+        'backgroundDetails': [
+          'raskrytaya-kniga.svg',
+          'starinnaya-zakladka.svg',
+        ],
+        'texture': 'starinnaya-bumaga-s-voloknami.png',
+        'artwork': 'bibliotechnaya-kompoziciya.svg',
+        'divider': 's-perom.svg',
+        'extra': 'surguchnaya-pechat.svg',
+      },
+    };
+    for (final theme in RealmTheme.all) {
+      final kit = resources[theme.id]!;
+      final texture = await rootBundle.load(
+        'assets/themes/${theme.id}/textures/${kit['texture']}',
+      );
+      expect(texture.lengthInBytes, greaterThan(0), reason: theme.name);
+      for (final path in [
+        'frames/prostaya-kartochka.svg',
+        'frames/dialogovoe-okno.svg',
+        'decor/${kit['artwork']}',
+        'dividers/${kit['divider']}',
+        'extras/${kit['extra']}',
+      ]) {
+        final svg = await rootBundle.loadString(
+          'assets/themes/${theme.id}/$path',
+        );
+        expect(svg, contains('<svg'), reason: '${theme.name}: $path');
+      }
+      for (final detail in kit['backgroundDetails'] as List<String>) {
+        final svg = await rootBundle.loadString(
+          'assets/themes/${theme.id}/decor/$detail',
+        );
+        expect(svg, contains('<svg'), reason: '${theme.name}: $detail');
+      }
+    }
+  });
+
   test('each Lunora theme has a matching Windows icon asset', () async {
     for (final theme in RealmTheme.all) {
       final icon = await rootBundle.load('assets/icons/themes/${theme.id}.ico');

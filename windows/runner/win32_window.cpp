@@ -135,7 +135,8 @@ bool Win32Window::Create(const std::wstring& title,
   double scale_factor = dpi / 96.0;
 
   HWND window = CreateWindow(
-      window_class, title.c_str(), WS_OVERLAPPEDWINDOW,
+      window_class, title.c_str(),
+      WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU,
       Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
       Scale(size.width, scale_factor), Scale(size.height, scale_factor),
       nullptr, nullptr, GetModuleHandle(nullptr), this);
@@ -179,6 +180,28 @@ Win32Window::MessageHandler(HWND hwnd,
                             WPARAM const wparam,
                             LPARAM const lparam) noexcept {
   switch (message) {
+    case WM_GETMINMAXINFO: {
+      // Keep a borderless maximized window inside the monitor work area.
+      // Without this, WS_POPUP + custom non-client sizing covers the taskbar.
+      auto* min_max = reinterpret_cast<MINMAXINFO*>(lparam);
+      MONITORINFO monitor_info{};
+      monitor_info.cbSize = sizeof(monitor_info);
+      HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+      if (GetMonitorInfoW(monitor, &monitor_info)) {
+        const RECT& monitor_rect = monitor_info.rcMonitor;
+        const RECT& work_rect = monitor_info.rcWork;
+        min_max->ptMaxPosition.x = work_rect.left - monitor_rect.left;
+        min_max->ptMaxPosition.y = work_rect.top - monitor_rect.top;
+        min_max->ptMaxSize.x = work_rect.right - work_rect.left;
+        min_max->ptMaxSize.y = work_rect.bottom - work_rect.top;
+      }
+      return 0;
+    }
+
+    case WM_NCCALCSIZE:
+      if (wparam == TRUE) return 0;
+      break;
+
     case WM_DESTROY:
       window_handle_ = nullptr;
       Destroy();

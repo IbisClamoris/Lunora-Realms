@@ -36,6 +36,6 @@ The service listens on http://127.0.0.1:8787. Check http://127.0.0.1:8787/health
 
 The default configuration binds only to loopback and is intended for the Windows desktop prototype. The backend keeps API keys out of the client, verifies OpenID with Steam, expires login states and app tokens, and rejects reused/stale OpenID nonces.
 
-For remote/mobile use, deploy behind HTTPS, set HOST=0.0.0.0 and PUBLIC_BASE_URL to the public HTTPS origin, then configure the app's backend URL. Do not expose this development server directly to the internet. Use a persistent session store and rate limiting before production deployment.
+The supported Lunora Realms setup runs this service locally on the same Windows PC as the app. Do not expose this development server directly to the internet.
 
 Steam may omit owned games when the account's game details are private. The API response is treated as unavailable rather than an empty library.

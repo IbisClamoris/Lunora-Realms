@@ -1,18 +1,71 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import 'domain/build_engine.dart';
+
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
 import 'integrations/steam_service.dart';
 import 'integrations/build_ai_service.dart';
+
+String _plainSteamDescription(String source) {
+  var text = source
+      .replaceAll(
+        RegExp(
+          r'<(script|style|video|audio)[^>]*>[\s\S]*?</\1>',
+          caseSensitive: false,
+        ),
+        ' ',
+      )
+      .replaceAll(
+        RegExp(r'<(br|/p|/div|/h[1-6]|/li|/tr)[^>]*>', caseSensitive: false),
+        '\n',
+      )
+      .replaceAll(RegExp(r'<li[^>]*>', caseSensitive: false), '- ')
+      .replaceAll(RegExp(r'<[^>]*>'), ' ')
+      .replaceAll(RegExp(r'[ \t]+'), ' ')
+      .replaceAll(RegExp(r' *\n *'), '\n')
+      .trim();
+
+  text = text.replaceAllMapped(
+    RegExp(
+      r'&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);',
+      caseSensitive: false,
+    ),
+    (match) {
+      final entity = match[1]!.toLowerCase();
+      if (entity == 'amp') return '&';
+      if (entity == 'lt') return '<';
+      if (entity == 'gt') return '>';
+      if (entity == 'quot') return '"';
+      if (entity == 'apos') return "'";
+      if (entity == 'nbsp') return ' ';
+      try {
+        final code = entity.startsWith('#x')
+            ? int.parse(entity.substring(2), radix: 16)
+            : int.parse(entity.substring(1));
+        return String.fromCharCode(code);
+      } catch (_) {
+        return match[0]!;
+      }
+    },
+  );
+
+  return text.replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,15 +80,105 @@ Future<void> main() async {
 class RealmTheme {
   final String id, name, decor, decorSecondary, decorThird, brandMark;
   final Color bg, surface, panel, accent, text, muted;
-  const RealmTheme(this.id, this.name, this.bg, this.surface, this.panel,
-      this.accent, this.text, this.muted, this.decor, this.decorSecondary, this.decorThird, this.brandMark);
+  const RealmTheme(
+    this.id,
+    this.name,
+    this.bg,
+    this.surface,
+    this.panel,
+    this.accent,
+    this.text,
+    this.muted,
+    this.decor,
+    this.decorSecondary,
+    this.decorThird,
+    this.brandMark,
+  );
   static const all = <RealmTheme>[
-    RealmTheme('botanical','Botanical',Color(0xFFF0F1E8),Color(0xFFFAF9F2),Color(0xFFE2E8D9),Color(0xFF71845E),Color(0xFF303A2B),Color(0xFF65715D),'assets/themes/botanical/decor/vetochka-evkalipta.svg','assets/themes/botanical/decor/rastitelnyy-siluet.svg','assets/themes/botanical/decor/gerbarnaya-kompoziciya.svg','assets/themes/botanical/decor/vetochka-evkalipta.svg'),
-    RealmTheme('lavender','Lavender',Color(0xFFF0ECF5),Color(0xFFFAF7FC),Color(0xFFE5DDED),Color(0xFF9580AE),Color(0xFF393044),Color(0xFF71667D),'assets/themes/lavender/decor/vetochka-lavandy.svg','assets/themes/lavender/decor/buket-lavandy.svg','assets/themes/lavender/decor/cvetochnaya-kompoziciya.svg','assets/themes/lavender/decor/vetochka-lavandy.svg'),
-    RealmTheme('midnight','Midnight',Color(0xFF171B30),Color(0xFF202641),Color(0xFF292F4D),Color(0xFFB4A7DF),Color(0xFFF5F1FC),Color(0xFFD0CBE0),'assets/themes/midnight/decor/alhimicheskiy-ornament.svg','assets/themes/midnight/decor/sozvezdie.svg','assets/themes/midnight/decor/zvezdnaya-rossyp.svg','assets/themes/midnight/decor/alhimicheskiy-ornament.svg'),
-    RealmTheme('moonlight','Moonlight',Color(0xFF202943),Color(0xFF293451),Color(0xFF34415F),Color(0xFFC8CBEA),Color(0xFFFAF8FF),Color(0xFFD5D9EA),'assets/themes/moonlight/decor/vetochka-s-lunoy.svg','assets/themes/moonlight/decor/sozvezdie.svg','assets/themes/moonlight/decor/nebolshie-zvezdy.svg','assets/themes/moonlight/decor/malenkaya-luna.svg'),
-    RealmTheme('rose_garden','Rose Garden',Color(0xFFF5ECEB),Color(0xFFFCF7F4),Color(0xFFEEDCDA),Color(0xFFB77D84),Color(0xFF49343A),Color(0xFF7C6268),'assets/themes/rose_garden/decor/roza.svg','assets/themes/rose_garden/decor/venok.svg','assets/themes/rose_garden/decor/cvetochnaya-kompoziciya.svg','assets/themes/rose_garden/decor/roza.svg'),
-    RealmTheme('vintage_library','Vintage Library',Color(0xFFEAE0CC),Color(0xFFF7F0E2),Color(0xFFDED0B5),Color(0xFF92734B),Color(0xFF382D22),Color(0xFF71604D),'assets/themes/vintage_library/decor/raskrytaya-kniga.svg','assets/themes/vintage_library/decor/chernilnica-s-perom.svg','assets/themes/vintage_library/decor/bibliotechnaya-kompoziciya.svg','assets/themes/vintage_library/decor/chernilnica-s-perom.svg'),
+    RealmTheme(
+      'botanical',
+      'Botanical',
+      Color(0xFFF0F1E8),
+      Color(0xFFFAF9F2),
+      Color(0xFFE2E8D9),
+      Color(0xFF71845E),
+      Color(0xFF303A2B),
+      Color(0xFF65715D),
+      'assets/themes/botanical/decor/vetochka-evkalipta.svg',
+      'assets/themes/botanical/decor/rastitelnyy-siluet.svg',
+      'assets/themes/botanical/decor/gerbarnaya-kompoziciya.svg',
+      'assets/themes/botanical/decor/vetochka-evkalipta.svg',
+    ),
+    RealmTheme(
+      'lavender',
+      'Lavender',
+      Color(0xFFF0ECF5),
+      Color(0xFFFAF7FC),
+      Color(0xFFE5DDED),
+      Color(0xFF9580AE),
+      Color(0xFF393044),
+      Color(0xFF71667D),
+      'assets/themes/lavender/decor/vetochka-lavandy.svg',
+      'assets/themes/lavender/decor/buket-lavandy.svg',
+      'assets/themes/lavender/decor/cvetochnaya-kompoziciya.svg',
+      'assets/themes/lavender/decor/vetochka-lavandy.svg',
+    ),
+    RealmTheme(
+      'midnight',
+      'Midnight',
+      Color(0xFF171B30),
+      Color(0xFF202641),
+      Color(0xFF292F4D),
+      Color(0xFFB4A7DF),
+      Color(0xFFF5F1FC),
+      Color(0xFFD0CBE0),
+      'assets/themes/midnight/decor/alhimicheskiy-ornament.svg',
+      'assets/themes/midnight/decor/sozvezdie.svg',
+      'assets/themes/midnight/decor/zvezdnaya-rossyp.svg',
+      'assets/themes/midnight/decor/alhimicheskiy-ornament.svg',
+    ),
+    RealmTheme(
+      'moonlight',
+      'Moonlight',
+      Color(0xFF202B34),
+      Color(0xFF2A3741),
+      Color(0xFF34434D),
+      Color(0xFFA8C9DD),
+      Color(0xFFF1F5F7),
+      Color(0xFFB8C6CE),
+      'assets/themes/moonlight/decor/vetochka-s-lunoy.svg',
+      'assets/themes/moonlight/decor/sozvezdie.svg',
+      'assets/themes/moonlight/decor/nebolshie-zvezdy.svg',
+      'assets/themes/moonlight/decor/malenkaya-luna.svg',
+    ),
+    RealmTheme(
+      'rose_garden',
+      'Rose Garden',
+      Color(0xFFF5ECEB),
+      Color(0xFFFCF7F4),
+      Color(0xFFEEDCDA),
+      Color(0xFFB77D84),
+      Color(0xFF49343A),
+      Color(0xFF7C6268),
+      'assets/themes/rose_garden/decor/roza.svg',
+      'assets/themes/rose_garden/decor/venok.svg',
+      'assets/themes/rose_garden/decor/cvetochnaya-kompoziciya.svg',
+      'assets/themes/rose_garden/decor/roza.svg',
+    ),
+    RealmTheme(
+      'vintage_library',
+      'Vintage Library',
+      Color(0xFFEAE0CC),
+      Color(0xFFF7F0E2),
+      Color(0xFFDED0B5),
+      Color(0xFF92734B),
+      Color(0xFF382D22),
+      Color(0xFF71604D),
+      'assets/themes/vintage_library/decor/raskrytaya-kniga.svg',
+      'assets/themes/vintage_library/decor/chernilnica-s-perom.svg',
+      'assets/themes/vintage_library/decor/bibliotechnaya-kompoziciya.svg',
+      'assets/themes/vintage_library/decor/chernilnica-s-perom.svg',
+    ),
   ];
   bool get dark => id == 'midnight' || id == 'moonlight';
 }
@@ -44,58 +187,153 @@ class ThemeOrnaments extends StatelessWidget {
   final RealmTheme theme;
   const ThemeOrnaments({super.key, required this.theme});
 
-  Widget _art(String asset, double opacity, {double angle = 0}) => Opacity(
-    opacity: opacity,
-    child: Transform.rotate(
-      angle: angle,
-      child: SvgPicture.asset(asset, fit: BoxFit.contain,
-        errorBuilder: (_, _, _) => const SizedBox()),
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     final t = theme;
-    switch (t.id) {
-      case 'botanical':
-        return Stack(children: [
-          Positioned(right: -35, top: -30, width: 310, height: 310, child: _art(t.decor, .24)),
-          Positioned(left: -65, bottom: -75, width: 270, height: 270, child: _art(t.decorSecondary, .19, angle: 3.14)),
-          Positioned(right: 170, bottom: 24, width: 150, height: 150, child: _art(t.decorThird, .13)),
-        ]);
-      case 'lavender':
-        return Stack(children: [
-          Positioned(left: -45, top: 85, width: 245, height: 300, child: _art(t.decor, .19, angle: -.22)),
-          Positioned(right: -45, bottom: -65, width: 300, height: 300, child: _art(t.decorSecondary, .22)),
-          Positioned(right: 250, top: -55, width: 175, height: 175, child: _art(t.decorThird, .13, angle: .4)),
-        ]);
-      case 'midnight':
-        return Stack(children: [
-          Positioned(right: -25, top: -55, width: 330, height: 330, child: _art(t.decor, .25)),
-          Positioned(left: -55, bottom: -65, width: 270, height: 270, child: _art(t.decorSecondary, .2)),
-          Positioned(right: 220, bottom: 15, width: 180, height: 180, child: _art(t.decorThird, .16)),
-        ]);
-      case 'moonlight':
-        return Stack(children: [
-          Positioned(right: -20, top: -35, width: 300, height: 300, child: _art(t.decor, .25)),
-          Positioned(right: 80, bottom: -75, width: 260, height: 260, child: _art(t.decorSecondary, .18, angle: 3.14)),
-          Positioned(left: -35, top: 180, width: 190, height: 190, child: _art(t.decorThird, .16)),
-        ]);
-      case 'rose_garden':
-        return Stack(children: [
-          Positioned(right: -35, top: -45, width: 300, height: 300, child: _art(t.decor, .22)),
-          Positioned(left: -55, bottom: -65, width: 270, height: 270, child: _art(t.decorSecondary, .2, angle: 3.14)),
-          Positioned(right: 230, top: 110, width: 170, height: 170, child: _art(t.decorThird, .14)),
-        ]);
-      default:
-        return Stack(children: [
-          Positioned(left: -35, top: -35, width: 290, height: 290, child: _art(t.decor, .2)),
-          Positioned(right: -45, bottom: -65, width: 300, height: 300, child: _art(t.decorSecondary, .22, angle: 3.14)),
-          Positioned(right: 210, top: 70, width: 180, height: 180, child: _art(t.decorThird, .14)),
-        ]);
-    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned(
+          right: -24,
+          top: 72,
+          child: IgnorePointer(
+            child: Opacity(
+              opacity: t.dark ? .32 : .19,
+              child: SizedBox(
+                width: 205,
+                height: 190,
+                child: SvgPicture.asset(
+                  _themeBackgroundDetail(t, upper: true),
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: -38,
+          bottom: 12,
+          child: IgnorePointer(
+            child: Opacity(
+              opacity: t.dark ? .25 : .14,
+              child: SizedBox(
+                width: 175,
+                height: 155,
+                child: SvgPicture.asset(
+                  _themeBackgroundDetail(t, upper: false),
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
+
+String _themeTextureAsset(RealmTheme theme) {
+  final file = switch (theme.id) {
+    'botanical' => 'belaya-hlopkovaya-bumaga.png',
+    'lavender' => 'svetlaya-lavandovaya-bumaga.png',
+    'rose_garden' => 'rozovataya-bumaga.png',
+    'vintage_library' => 'starinnaya-bumaga-s-voloknami.png',
+    'moonlight' => 'lunno-kremovaya-bumaga.png',
+    _ => 'temno-sinyaya-bumaga.png',
+  };
+  return 'assets/themes/${theme.id}/textures/$file';
+}
+
+String _themeArtworkAsset(RealmTheme theme) {
+  final file = switch (theme.id) {
+    'botanical' => 'gerbarnaya-kompoziciya.svg',
+    'lavender' => 'buket-lavandy.svg',
+    'rose_garden' => 'venok.svg',
+    'vintage_library' => 'bibliotechnaya-kompoziciya.svg',
+    'moonlight' => 'sozvezdie.svg',
+    _ => 'alhimicheskiy-ornament.svg',
+  };
+  return 'assets/themes/${theme.id}/decor/$file';
+}
+
+String _themeBackgroundDetail(RealmTheme theme, {required bool upper}) {
+  // Each theme gets its own recognizable signature artwork, not just a
+  // recolored version of the same generic background ornament.
+  final file = switch (theme.id) {
+    'botanical' => upper ? 'gerbarnaya-kompoziciya.svg' : 'vetochka-olivy.svg',
+    'lavender' => upper ? 'buket-lavandy.svg' : 'zasushennye-cvety.svg',
+    'midnight' => upper ? 'alhimicheskiy-ornament.svg' : 'sozvezdie.svg',
+    'moonlight' =>
+      upper ? 'vetochka-s-lunoy.svg' : 'podvesnye-luny-dlya-kraya.svg',
+    'rose_garden' => upper ? 'cvetochnaya-kompoziciya.svg' : 'roza.svg',
+    _ => upper ? 'bibliotechnaya-kompoziciya.svg' : 'siluet-knizhnyh-polok.svg',
+  };
+  return 'assets/themes/${theme.id}/decor/$file';
+}
+
+String _themeDividerAsset(RealmTheme theme, {bool compact = false}) {
+  final file = compact
+      ? 'korotkiy-dlya-kartochek.svg'
+      : switch (theme.id) {
+          'botanical' => 's-vetochkami.svg',
+          'lavender' => 's-malenkimi-cvetami.svg',
+          'rose_garden' => 's-butonami-i-listyami.svg',
+          'vintage_library' => 's-perom.svg',
+          'moonlight' => 'lunnye-fazy.svg',
+          _ => 'temnye-cvety-i-listya.svg',
+        };
+  return 'assets/themes/${theme.id}/dividers/$file';
+}
+
+String _themeFrameAsset(RealmTheme theme, {bool dialog = false}) =>
+    'assets/themes/${theme.id}/frames/${dialog ? 'dialogovoe-okno.svg' : 'prostaya-kartochka.svg'}';
+
+String _themeExtraAsset(RealmTheme theme) {
+  final file = switch (theme.id) {
+    'botanical' => 'pechat-gerbariya.svg',
+    'lavender' => 'cvetochnaya-pechat.svg',
+    'rose_garden' => 'rozetka.svg',
+    'vintage_library' => 'surguchnaya-pechat.svg',
+    'moonlight' => 'nebesnaya-pechat.svg',
+    _ => 'misticheskaya-pechat.svg',
+  };
+  return 'assets/themes/${theme.id}/extras/$file';
+}
+
+Widget _themeDivider(
+  RealmTheme theme, {
+  double height = 30,
+  double opacity = .65,
+  double horizontalPadding = 4,
+  bool? compact,
+}) {
+  final useCompact = compact ?? height <= 30;
+  final effectiveHeight = useCompact
+      ? (height < 36 ? 36.0 : height)
+      : (height < 48 ? 48.0 : height);
+  return SizedBox(
+    height: effectiveHeight,
+    width: double.infinity,
+    child: Padding(
+      padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+      child: Opacity(
+        opacity: opacity * (theme.dark ? .72 : 1),
+        child: SvgPicture.asset(
+          _themeDividerAsset(theme, compact: useCompact),
+          fit: BoxFit.contain,
+          alignment: Alignment.center,
+          errorBuilder: (_, _, _) => Divider(
+            height: height,
+            color: theme.accent.withValues(alpha: .25),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 class ThemeIcon extends StatelessWidget {
   final RealmTheme theme;
   final String name;
@@ -110,7 +348,15 @@ class ThemeIcon extends StatelessWidget {
     this.opacity = 1,
   });
 
-  int get _assetSize => size <= 16 ? 16 : size <= 20 ? 20 : size <= 24 ? 24 : size <= 32 ? 32 : 48;
+  int get _assetSize => size <= 16
+      ? 16
+      : size <= 20
+      ? 20
+      : size <= 24
+      ? 24
+      : size <= 32
+      ? 32
+      : 48;
 
   @override
   Widget build(BuildContext context) => Opacity(
@@ -129,27 +375,53 @@ class ThemeIcon extends StatelessWidget {
     ),
   );
 }
+
 class Game {
   final int? id;
   final String title, platform, status, genre;
   final int? steamAppId, playtimeMinutes;
   final String? iconUrl, headerUrl, executablePath;
-  final bool isFavorite;
-  Game({this.id,required this.title,required this.platform,required this.status,required this.genre,
-    this.steamAppId,this.playtimeMinutes,this.iconUrl,this.headerUrl,this.executablePath,this.isFavorite=false});
-  Map<String,Object?> toMap()=>{
-    'title':title,'platform':platform,'status':status,'genre':genre,
-    'steam_app_id':steamAppId,'playtime_minutes':playtimeMinutes,
-    'icon_url':iconUrl,'header_url':headerUrl,
-    'executable_path':executablePath,'is_favorite':isFavorite ? 1 : 0,
+  final bool isFavorite, isHidden;
+  Game({
+    this.id,
+    required this.title,
+    required this.platform,
+    required this.status,
+    required this.genre,
+    this.steamAppId,
+    this.playtimeMinutes,
+    this.iconUrl,
+    this.headerUrl,
+    this.executablePath,
+    this.isFavorite = false,
+    this.isHidden = false,
+  });
+  Map<String, Object?> toMap() => {
+    'title': title,
+    'platform': platform,
+    'status': status,
+    'genre': genre,
+    'steam_app_id': steamAppId,
+    'playtime_minutes': playtimeMinutes,
+    'icon_url': iconUrl,
+    'header_url': headerUrl,
+    'executable_path': executablePath,
+    'is_favorite': isFavorite ? 1 : 0,
+    'is_hidden': isHidden ? 1 : 0,
   };
-  factory Game.fromMap(Map<String,Object?> m)=>Game(
-    id:m['id'] as int,title:m['title'] as String,platform:m['platform'] as String,
-    status:m['status'] as String,genre:m['genre'] as String,
-    steamAppId:m['steam_app_id'] as int?,playtimeMinutes:m['playtime_minutes'] as int?,
-    iconUrl:m['icon_url'] as String?,headerUrl:m['header_url'] as String?,
-    executablePath:m['executable_path'] as String?,
-    isFavorite:(m['is_favorite'] as int? ?? 0) == 1,
+  factory Game.fromMap(Map<String, Object?> m) => Game(
+    id: m['id'] as int,
+    title: m['title'] as String,
+    platform: m['platform'] as String,
+    status: m['status'] as String,
+    genre: m['genre'] as String,
+    steamAppId: m['steam_app_id'] as int?,
+    playtimeMinutes: m['playtime_minutes'] as int?,
+    iconUrl: m['icon_url'] as String?,
+    headerUrl: m['header_url'] as String?,
+    executablePath: m['executable_path'] as String?,
+    isFavorite: (m['is_favorite'] as int? ?? 0) == 1,
+    isHidden: (m['is_hidden'] as int? ?? 0) == 1,
   );
 }
 
@@ -159,9 +431,15 @@ class RealmCharacter {
   final String name, role, imagePath, biography, notes, appearance, attributes;
 
   const RealmCharacter({
-    this.id, this.gameId, required this.name, this.role = '',
-    this.imagePath = '', this.biography = '', this.notes = '',
-    this.appearance = '', this.attributes = '[]',
+    this.id,
+    this.gameId,
+    required this.name,
+    this.role = '',
+    this.imagePath = '',
+    this.biography = '',
+    this.notes = '',
+    this.appearance = '',
+    this.attributes = '[]',
   });
 
   factory RealmCharacter.fromMap(Map<String, Object?> map) => RealmCharacter(
@@ -184,9 +462,17 @@ class GameBuild {
   final String schemaId;
   final String data;
   final DateTime updatedAt;
+  final int? parentBuildId;
 
-  const GameBuild({this.id, required this.gameId, required this.title,
-    required this.schemaId, required this.data, required this.updatedAt});
+  const GameBuild({
+    this.id,
+    required this.gameId,
+    required this.title,
+    required this.schemaId,
+    required this.data,
+    required this.updatedAt,
+    this.parentBuildId,
+  });
 
   factory GameBuild.fromMap(Map<String, Object?> m) => GameBuild(
     id: m['id'] as int,
@@ -195,6 +481,7 @@ class GameBuild {
     schemaId: m['schema_id'] as String,
     data: m['data'] as String,
     updatedAt: DateTime.parse(m['updated_at'] as String),
+    parentBuildId: m['parent_build_id'] as int?,
   );
 }
 
@@ -202,38 +489,68 @@ class DiaryEntry {
   final int? id;
   final int gameId;
   final int? characterId;
-  final String title, content, attachments;
+  final String title, content, attachments, category;
   final DateTime createdAt;
-  const DiaryEntry({this.id, required this.gameId, this.characterId,
-    required this.title, required this.content, required this.attachments,
-    required this.createdAt});
+  const DiaryEntry({
+    this.id,
+    required this.gameId,
+    this.characterId,
+    required this.title,
+    required this.content,
+    required this.attachments,
+    this.category = 'Событие',
+    required this.createdAt,
+  });
   factory DiaryEntry.fromMap(Map<String, Object?> m) => DiaryEntry(
-    id: m['id'] as int?, gameId: m['game_id'] as int,
-    characterId: m['character_id'] as int?, title: m['title'] as String,
-    content: m['content'] as String, attachments: m['attachments'] as String? ?? '[]',
-    createdAt: DateTime.parse(m['created_at'] as String));
+    id: m['id'] as int?,
+    gameId: m['game_id'] as int,
+    characterId: m['character_id'] as int?,
+    title: m['title'] as String,
+    content: m['content'] as String,
+    attachments: m['attachments'] as String? ?? '[]',
+    category: m['category'] as String? ?? 'Событие',
+    createdAt: DateTime.parse(m['created_at'] as String),
+  );
 }
 
 class RealmAchievement {
   final int? id;
   final int gameId;
+  final int? characterId, diaryEntryId;
   final String source, title, description, apiName, iconUrl;
   final bool achieved, hidden;
   final int unlockTime;
   final double? rarity;
-  const RealmAchievement({this.id, required this.gameId, required this.source,
-    required this.title, required this.description, this.apiName = '',
-    this.iconUrl = '', this.achieved = false, this.hidden = false, this.unlockTime = 0, this.rarity});
+  const RealmAchievement({
+    this.id,
+    required this.gameId,
+    required this.source,
+    required this.title,
+    required this.description,
+    this.characterId,
+    this.diaryEntryId,
+    this.apiName = '',
+    this.iconUrl = '',
+    this.achieved = false,
+    this.hidden = false,
+    this.unlockTime = 0,
+    this.rarity,
+  });
   factory RealmAchievement.fromMap(Map<String, Object?> m) => RealmAchievement(
-    id: m['id'] as int?, gameId: m['game_id'] as int,
-    source: m['source'] as String, title: m['title'] as String,
+    id: m['id'] as int?,
+    gameId: m['game_id'] as int,
+    characterId: m['character_id'] as int?,
+    diaryEntryId: m['diary_entry_id'] as int?,
+    source: m['source'] as String,
+    title: m['title'] as String,
     description: m['description'] as String? ?? '',
     apiName: m['api_name'] as String? ?? '',
     iconUrl: m['icon_url'] as String? ?? '',
     achieved: (m['achieved'] as int? ?? 0) == 1,
     hidden: (m['hidden'] as int? ?? 0) == 1,
     unlockTime: m['unlock_time'] as int? ?? 0,
-    rarity: (m['rarity'] as num?)?.toDouble());
+    rarity: (m['rarity'] as num?)?.toDouble(),
+  );
 }
 
 class PlaySession {
@@ -242,94 +559,288 @@ class PlaySession {
   final int durationMinutes;
   final DateTime playedAt;
   final String note;
-  const PlaySession({this.id, required this.gameId, required this.durationMinutes, required this.playedAt, this.note = ''});
+  const PlaySession({
+    this.id,
+    required this.gameId,
+    required this.durationMinutes,
+    required this.playedAt,
+    this.note = '',
+  });
   factory PlaySession.fromMap(Map<String, Object?> m) => PlaySession(
-    id: m['id'] as int?, gameId: m['game_id'] as int,
+    id: m['id'] as int?,
+    gameId: m['game_id'] as int,
     durationMinutes: m['duration_minutes'] as int,
-    playedAt: DateTime.parse(m['played_at'] as String), note: m['note'] as String? ?? '');
+    playedAt: DateTime.parse(m['played_at'] as String),
+    note: m['note'] as String? ?? '',
+  );
 }
 
 class GameStore {
   GameStore._();
-  static final instance=GameStore._();
+  static final instance = GameStore._();
   Database? db;
 
   Future<void> init() async {
-    final dir=await getApplicationSupportDirectory();
-    await Directory(dir.path).create(recursive:true);
-    db=await openDatabase(
-      p.join(dir.path,'lunora_realms.db'),
-      version: 10,
-      onCreate: (d,v) async {
-        await d.execute('CREATE TABLE games(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,platform TEXT NOT NULL,status TEXT NOT NULL,genre TEXT NOT NULL,steam_app_id INTEGER,playtime_minutes INTEGER,icon_url TEXT,header_url TEXT,executable_path TEXT,is_favorite INTEGER NOT NULL DEFAULT 0)');
-        await d.execute('CREATE TABLE builds(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,title TEXT NOT NULL,schema_id TEXT NOT NULL,data TEXT NOT NULL,updated_at TEXT NOT NULL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)');
+    final dir = await getApplicationSupportDirectory();
+    await Directory(dir.path).create(recursive: true);
+    db = await openDatabase(
+      p.join(dir.path, 'lunora_realms.db'),
+      version: 15,
+      onCreate: (d, v) async {
+        await d.execute(
+          'CREATE TABLE games(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,platform TEXT NOT NULL,status TEXT NOT NULL,genre TEXT NOT NULL,steam_app_id INTEGER,playtime_minutes INTEGER,icon_url TEXT,header_url TEXT,executable_path TEXT,is_favorite INTEGER NOT NULL DEFAULT 0,is_hidden INTEGER NOT NULL DEFAULT 0)',
+        );
+        await d.execute(
+          'CREATE TABLE game_collections(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL UNIQUE,created_at TEXT NOT NULL)',
+        );
+        await d.execute(
+          'CREATE TABLE game_collection_items(collection_id INTEGER NOT NULL,game_id INTEGER NOT NULL,PRIMARY KEY(collection_id,game_id),FOREIGN KEY(collection_id) REFERENCES game_collections(id) ON DELETE CASCADE,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)',
+        );
+        await d.execute(
+          'CREATE TABLE builds(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,title TEXT NOT NULL,schema_id TEXT NOT NULL,data TEXT NOT NULL,updated_at TEXT NOT NULL,parent_build_id INTEGER,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE,FOREIGN KEY(parent_build_id) REFERENCES builds(id) ON DELETE SET NULL)',
+        );
+        await d.execute(
+          'CREATE INDEX idx_builds_parent_id ON builds(parent_build_id)',
+        );
         await d.execute('CREATE INDEX idx_builds_game_id ON builds(game_id)');
-        await d.execute("CREATE TABLE characters(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER,name TEXT NOT NULL,role TEXT NOT NULL DEFAULT '',appearance TEXT NOT NULL DEFAULT '',image_path TEXT NOT NULL DEFAULT '',biography TEXT NOT NULL DEFAULT '',notes TEXT NOT NULL DEFAULT '',attributes TEXT NOT NULL DEFAULT '[]',FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE SET NULL)");
-        await d.execute("CREATE TABLE character_builds(character_id INTEGER NOT NULL,build_id INTEGER NOT NULL,PRIMARY KEY(character_id,build_id),FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE,FOREIGN KEY(build_id) REFERENCES builds(id) ON DELETE CASCADE)");
-        await d.execute('CREATE UNIQUE INDEX idx_games_steam_app_id ON games(steam_app_id) WHERE steam_app_id IS NOT NULL');
-        await d.execute("CREATE TABLE diary_entries(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,character_id INTEGER,title TEXT NOT NULL,content TEXT NOT NULL,attachments TEXT NOT NULL DEFAULT '[]',created_at TEXT NOT NULL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE,FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE SET NULL)");
-        await d.execute('CREATE INDEX idx_diary_created_at ON diary_entries(created_at DESC)');
-        await d.execute("CREATE TABLE achievements(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,source TEXT NOT NULL,api_name TEXT,title TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',icon_url TEXT NOT NULL DEFAULT '',achieved INTEGER NOT NULL DEFAULT 0,unlock_time INTEGER NOT NULL DEFAULT 0,rarity REAL,hidden INTEGER NOT NULL DEFAULT 0,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)");
-        await d.execute('CREATE UNIQUE INDEX idx_achievements_steam_api ON achievements(game_id,api_name) WHERE api_name IS NOT NULL AND api_name != \'\'');
-        await d.execute('CREATE INDEX idx_achievements_game ON achievements(game_id,achieved)');
-        await d.execute("CREATE TABLE play_sessions(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,duration_minutes INTEGER NOT NULL,played_at TEXT NOT NULL,note TEXT NOT NULL DEFAULT '',FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)");
-        await d.execute('CREATE INDEX idx_play_sessions_date ON play_sessions(played_at DESC)');
+        await d.execute(
+          "CREATE TABLE characters(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER,name TEXT NOT NULL,role TEXT NOT NULL DEFAULT '',appearance TEXT NOT NULL DEFAULT '',image_path TEXT NOT NULL DEFAULT '',biography TEXT NOT NULL DEFAULT '',notes TEXT NOT NULL DEFAULT '',attributes TEXT NOT NULL DEFAULT '[]',FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE SET NULL)",
+        );
+        await d.execute(
+          "CREATE TABLE character_builds(character_id INTEGER NOT NULL,build_id INTEGER NOT NULL,PRIMARY KEY(character_id,build_id),FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE,FOREIGN KEY(build_id) REFERENCES builds(id) ON DELETE CASCADE)",
+        );
+        await d.execute(
+          'CREATE UNIQUE INDEX idx_games_steam_app_id ON games(steam_app_id) WHERE steam_app_id IS NOT NULL',
+        );
+        await d.execute(
+          "CREATE TABLE diary_entries(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,character_id INTEGER,title TEXT NOT NULL,content TEXT NOT NULL,attachments TEXT NOT NULL DEFAULT '[]',category TEXT NOT NULL DEFAULT 'Событие',created_at TEXT NOT NULL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE,FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE SET NULL)",
+        );
+        await d.execute(
+          'CREATE INDEX idx_diary_created_at ON diary_entries(created_at DESC)',
+        );
+        await d.execute(
+          "CREATE TABLE achievements(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,source TEXT NOT NULL,api_name TEXT,title TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',icon_url TEXT NOT NULL DEFAULT '',achieved INTEGER NOT NULL DEFAULT 0,unlock_time INTEGER NOT NULL DEFAULT 0,rarity REAL,hidden INTEGER NOT NULL DEFAULT 0,character_id INTEGER,diary_entry_id INTEGER,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE,FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE SET NULL,FOREIGN KEY(diary_entry_id) REFERENCES diary_entries(id) ON DELETE SET NULL)",
+        );
+        await d.execute(
+          'CREATE UNIQUE INDEX idx_achievements_steam_api ON achievements(game_id,api_name) WHERE api_name IS NOT NULL AND api_name != \'\'',
+        );
+        await d.execute(
+          'CREATE INDEX idx_achievements_game ON achievements(game_id,achieved)',
+        );
+        await d.execute(
+          'CREATE INDEX idx_achievements_character ON achievements(character_id)',
+        );
+        await d.execute(
+          'CREATE INDEX idx_achievements_diary ON achievements(diary_entry_id)',
+        );
+        await d.execute(
+          "CREATE TABLE play_sessions(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,duration_minutes INTEGER NOT NULL,played_at TEXT NOT NULL,note TEXT NOT NULL DEFAULT '',FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)",
+        );
+        await d.execute(
+          'CREATE INDEX idx_play_sessions_date ON play_sessions(played_at DESC)',
+        );
       },
       onUpgrade: (d, oldVersion, newVersion) async {
+        if (oldVersion >= 6 && oldVersion < 14) {
+          await d.execute(
+            "ALTER TABLE diary_entries ADD COLUMN category TEXT NOT NULL DEFAULT 'Событие'",
+          );
+        }
+        if (oldVersion < 13) {
+          await d.execute(
+            'ALTER TABLE builds ADD COLUMN parent_build_id INTEGER REFERENCES builds(id) ON DELETE SET NULL',
+          );
+          await d.execute(
+            'CREATE INDEX idx_builds_parent_id ON builds(parent_build_id)',
+          );
+        }
+        if (oldVersion < 12) {
+          await d.execute(
+            'CREATE TABLE game_collections(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL UNIQUE,created_at TEXT NOT NULL)',
+          );
+          await d.execute(
+            'CREATE TABLE game_collection_items(collection_id INTEGER NOT NULL,game_id INTEGER NOT NULL,PRIMARY KEY(collection_id,game_id),FOREIGN KEY(collection_id) REFERENCES game_collections(id) ON DELETE CASCADE,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)',
+          );
+        }
+        if (oldVersion < 11) {
+          await d.execute(
+            'ALTER TABLE games ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0',
+          );
+        }
         if (oldVersion < 10) {
           await d.execute('ALTER TABLE games ADD COLUMN executable_path TEXT');
-          await d.execute('ALTER TABLE games ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0');
+          await d.execute(
+            'ALTER TABLE games ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0',
+          );
         }
-        if (oldVersion < 9) { await d.execute("ALTER TABLE achievements ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0"); }
+        if (oldVersion < 9) {
+          await d.execute(
+            "ALTER TABLE achievements ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0",
+          );
+        }
         if (oldVersion < 8) {
-          await d.execute("CREATE TABLE play_sessions(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,duration_minutes INTEGER NOT NULL,played_at TEXT NOT NULL,note TEXT NOT NULL DEFAULT '',FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)");
-          await d.execute('CREATE INDEX idx_play_sessions_date ON play_sessions(played_at DESC)');
+          await d.execute(
+            "CREATE TABLE play_sessions(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,duration_minutes INTEGER NOT NULL,played_at TEXT NOT NULL,note TEXT NOT NULL DEFAULT '',FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)",
+          );
+          await d.execute(
+            'CREATE INDEX idx_play_sessions_date ON play_sessions(played_at DESC)',
+          );
         }
         if (oldVersion < 7) {
-        await d.execute("CREATE TABLE achievements(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,source TEXT NOT NULL,api_name TEXT,title TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',icon_url TEXT NOT NULL DEFAULT '',achieved INTEGER NOT NULL DEFAULT 0,unlock_time INTEGER NOT NULL DEFAULT 0,rarity REAL,hidden INTEGER NOT NULL DEFAULT 0,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)");
-        await d.execute('CREATE UNIQUE INDEX idx_achievements_steam_api ON achievements(game_id,api_name) WHERE api_name IS NOT NULL AND api_name != \'\'');
-        await d.execute('CREATE INDEX idx_achievements_game ON achievements(game_id,achieved)');
+          await d.execute(
+            "CREATE TABLE achievements(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,source TEXT NOT NULL,api_name TEXT,title TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',icon_url TEXT NOT NULL DEFAULT '',achieved INTEGER NOT NULL DEFAULT 0,unlock_time INTEGER NOT NULL DEFAULT 0,rarity REAL,hidden INTEGER NOT NULL DEFAULT 0,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)",
+          );
+          await d.execute(
+            'CREATE UNIQUE INDEX idx_achievements_steam_api ON achievements(game_id,api_name) WHERE api_name IS NOT NULL AND api_name != \'\'',
+          );
+          await d.execute(
+            'CREATE INDEX idx_achievements_game ON achievements(game_id,achieved)',
+          );
         }
         if (oldVersion < 6) {
-        await d.execute("CREATE TABLE diary_entries(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,character_id INTEGER,title TEXT NOT NULL,content TEXT NOT NULL,attachments TEXT NOT NULL DEFAULT '[]',created_at TEXT NOT NULL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE,FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE SET NULL)");
-        await d.execute('CREATE INDEX idx_diary_created_at ON diary_entries(created_at DESC)');
+          await d.execute(
+            "CREATE TABLE diary_entries(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,character_id INTEGER,title TEXT NOT NULL,content TEXT NOT NULL,attachments TEXT NOT NULL DEFAULT '[]',category TEXT NOT NULL DEFAULT 'Событие',created_at TEXT NOT NULL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE,FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE SET NULL)",
+          );
+          await d.execute(
+            'CREATE INDEX idx_diary_created_at ON diary_entries(created_at DESC)',
+          );
         }
         if (oldVersion >= 4 && oldVersion < 5) {
-          await d.execute("ALTER TABLE characters ADD COLUMN image_path TEXT NOT NULL DEFAULT ''");
+          await d.execute(
+            "ALTER TABLE characters ADD COLUMN image_path TEXT NOT NULL DEFAULT ''",
+          );
         }
         if (oldVersion < 4) {
-          await d.execute("CREATE TABLE characters(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER,name TEXT NOT NULL,role TEXT NOT NULL DEFAULT '',appearance TEXT NOT NULL DEFAULT '',image_path TEXT NOT NULL DEFAULT '',biography TEXT NOT NULL DEFAULT '',notes TEXT NOT NULL DEFAULT '',attributes TEXT NOT NULL DEFAULT '[]',FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE SET NULL)");
-          await d.execute("CREATE TABLE character_builds(character_id INTEGER NOT NULL,build_id INTEGER NOT NULL,PRIMARY KEY(character_id,build_id),FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE,FOREIGN KEY(build_id) REFERENCES builds(id) ON DELETE CASCADE)");
+          await d.execute(
+            "CREATE TABLE characters(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER,name TEXT NOT NULL,role TEXT NOT NULL DEFAULT '',appearance TEXT NOT NULL DEFAULT '',image_path TEXT NOT NULL DEFAULT '',biography TEXT NOT NULL DEFAULT '',notes TEXT NOT NULL DEFAULT '',attributes TEXT NOT NULL DEFAULT '[]',FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE SET NULL)",
+          );
+          await d.execute(
+            "CREATE TABLE character_builds(character_id INTEGER NOT NULL,build_id INTEGER NOT NULL,PRIMARY KEY(character_id,build_id),FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE,FOREIGN KEY(build_id) REFERENCES builds(id) ON DELETE CASCADE)",
+          );
         }
         if (oldVersion < 2) {
-          await d.execute('CREATE TABLE builds(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,title TEXT NOT NULL,schema_id TEXT NOT NULL,data TEXT NOT NULL,updated_at TEXT NOT NULL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)');
+          await d.execute(
+            'CREATE TABLE builds(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,title TEXT NOT NULL,schema_id TEXT NOT NULL,data TEXT NOT NULL,updated_at TEXT NOT NULL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)',
+          );
           await d.execute('CREATE INDEX idx_builds_game_id ON builds(game_id)');
         }
         if (oldVersion < 3) {
           await d.execute('ALTER TABLE games ADD COLUMN steam_app_id INTEGER');
-          await d.execute('ALTER TABLE games ADD COLUMN playtime_minutes INTEGER');
+          await d.execute(
+            'ALTER TABLE games ADD COLUMN playtime_minutes INTEGER',
+          );
           await d.execute('ALTER TABLE games ADD COLUMN icon_url TEXT');
           await d.execute('ALTER TABLE games ADD COLUMN header_url TEXT');
-          await d.execute('CREATE UNIQUE INDEX idx_games_steam_app_id ON games(steam_app_id) WHERE steam_app_id IS NOT NULL');
+          await d.execute(
+            'CREATE UNIQUE INDEX idx_games_steam_app_id ON games(steam_app_id) WHERE steam_app_id IS NOT NULL',
+          );
+        }
+        if (oldVersion < 15) {
+          await d.execute(
+            'ALTER TABLE achievements ADD COLUMN character_id INTEGER REFERENCES characters(id) ON DELETE SET NULL',
+          );
+          await d.execute(
+            'ALTER TABLE achievements ADD COLUMN diary_entry_id INTEGER REFERENCES diary_entries(id) ON DELETE SET NULL',
+          );
+          await d.execute(
+            'CREATE INDEX idx_achievements_character ON achievements(character_id)',
+          );
+          await d.execute(
+            'CREATE INDEX idx_achievements_diary ON achievements(diary_entry_id)',
+          );
         }
       },
     );
     await db!.execute('PRAGMA foreign_keys = ON');
   }
 
-  Future<List<Game>> games() async =>
-      (await db!.query('games',orderBy:'id DESC')).map(Game.fromMap).toList();
+  Future<List<Map<String, Object?>>> collections() async =>
+      db!.query('game_collections', orderBy: 'name COLLATE NOCASE');
+
+  Future<int> createCollection(String name) async => db!.insert(
+    'game_collections',
+    {'name': name.trim(), 'created_at': DateTime.now().toIso8601String()},
+  );
+
+  Future<void> deleteCollection(int id) async =>
+      db!.delete('game_collections', where: 'id = ?', whereArgs: [id]);
+
+  Future<void> setGameCollection(
+    int gameId,
+    int collectionId,
+    bool included,
+  ) async {
+    if (included) {
+      await db!.insert('game_collection_items', {
+        'collection_id': collectionId,
+        'game_id': gameId,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    } else {
+      await db!.delete(
+        'game_collection_items',
+        where: 'collection_id = ? AND game_id = ?',
+        whereArgs: [collectionId, gameId],
+      );
+    }
+  }
+
+  Future<Map<int, Set<int>>> collectionMemberships() async {
+    final rows = await db!.query('game_collection_items');
+    final result = <int, Set<int>>{};
+    for (final row in rows) {
+      final gameId = row['game_id'] as int;
+      result
+          .putIfAbsent(gameId, () => <int>{})
+          .add(row['collection_id'] as int);
+    }
+    return result;
+  }
+
+  Future<List<Game>> games({bool includeHidden = false}) async =>
+      (await db!.query(
+        'games',
+        where: includeHidden ? null : 'is_hidden = 0',
+        orderBy: 'id DESC',
+      )).map(Game.fromMap).toList();
 
   Future<Game?> game(int id) async {
-    final rows = await db!.query('games', where: 'id = ?', whereArgs: [id], limit: 1);
+    final rows = await db!.query(
+      'games',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
     return rows.isEmpty ? null : Game.fromMap(rows.first);
   }
 
-  Future<void> add(Game g) async { await db!.insert('games',g.toMap()); }
+  Future<void> add(Game g) async {
+    await db!.insert('games', g.toMap());
+  }
+
+  Future<void> updateGame(Game g) async {
+    if (g.id == null) throw ArgumentError('Для обновления игры нужен ID');
+    await db!.update(
+      'games',
+      {
+        'title': g.title,
+        'platform': g.platform,
+        'status': g.status,
+        'genre': g.genre,
+        'icon_url': g.iconUrl,
+        'header_url': g.headerUrl,
+      },
+      where: 'id = ?',
+      whereArgs: [g.id],
+    );
+  }
 
   Future<bool> addCatalogGame(SteamCatalogGame item) async {
-    final existing = await db!.query('games', where: 'steam_app_id = ?',
-      whereArgs: [item.appId], limit: 1);
+    final existing = await db!.query(
+      'games',
+      where: 'steam_app_id = ?',
+      whereArgs: [item.appId],
+      limit: 1,
+    );
     if (existing.isNotEmpty) return false;
     await db!.insert('games', {
       'title': item.name,
@@ -345,35 +856,86 @@ class GameStore {
   }
 
   Future<bool> containsSteamGame(int appId) async {
-    final rows = await db!.query('games', where: 'steam_app_id = ?',
-      whereArgs: [appId], limit: 1);
+    final rows = await db!.query(
+      'games',
+      where: 'steam_app_id = ?',
+      whereArgs: [appId],
+      limit: 1,
+    );
     return rows.isNotEmpty;
   }
+
   Future<void> updateSteamGenre(int appId, String genre) async {
-    await db!.update('games', {'genre': genre},
-      where: 'steam_app_id = ?', whereArgs: [appId]);
+    await db!.update(
+      'games',
+      {'genre': genre},
+      where: 'steam_app_id = ?',
+      whereArgs: [appId],
+    );
   }
 
   Future<void> updateStatus(int id, String status) async {
-    await db!.update('games', {'status': status}, where: 'id = ?', whereArgs: [id]);
+    await db!.update(
+      'games',
+      {'status': status},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   Future<void> updateFavorite(int id, bool favorite) async {
-    await db!.update('games', {'is_favorite': favorite ? 1 : 0}, where: 'id = ?', whereArgs: [id]);
+    await db!.update(
+      'games',
+      {'is_favorite': favorite ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> updateHidden(int id, bool hidden) async {
+    await db!.update(
+      'games',
+      {'is_hidden': hidden ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> deleteGame(int id) async {
+    await db!.delete('games', where: 'id = ?', whereArgs: [id]);
   }
 
   Future<void> updateExecutable(int id, String? path) async {
-    await db!.update('games', {'executable_path': path}, where: 'id = ?', whereArgs: [id]);
+    await db!.update(
+      'games',
+      {'executable_path': path},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
-
 
   Future<int> syncSteamPlaytime(List<SteamGame> imported) async {
     return db!.transaction((txn) async {
       var updated = 0;
       for (final item in imported) {
-        final existing = await txn.query('games', columns: ['id'], where: 'steam_app_id = ?', whereArgs: [item.appId], limit: 1);
+        final existing = await txn.query(
+          'games',
+          columns: ['id'],
+          where: 'steam_app_id = ?',
+          whereArgs: [item.appId],
+          limit: 1,
+        );
         if (existing.isEmpty) continue;
-        await txn.update('games', {'playtime_minutes': item.playtimeMinutes, 'icon_url': item.iconUrl, 'header_url': item.headerUrl}, where: 'steam_app_id = ?', whereArgs: [item.appId]);
+        await txn.update(
+          'games',
+          {
+            'playtime_minutes': item.playtimeMinutes,
+            'icon_url': item.iconUrl,
+            'header_url': item.headerUrl,
+          },
+          where: 'steam_app_id = ?',
+          whereArgs: [item.appId],
+        );
         updated++;
       }
       return updated;
@@ -384,47 +946,77 @@ class GameStore {
     return db!.transaction((txn) async {
       var added = 0;
       for (final item in imported) {
-        final existing = await txn.query('games', where: 'steam_app_id = ?',
-          whereArgs: [item.appId], limit: 1);
+        final existing = await txn.query(
+          'games',
+          where: 'steam_app_id = ?',
+          whereArgs: [item.appId],
+          limit: 1,
+        );
         if (existing.isEmpty) {
           await txn.insert('games', {
-            'title': item.name, 'platform': 'Steam', 'status': '\u041d\u0435 \u043d\u0430\u0447\u0430\u0442\u043e',
-            'genre': '', 'steam_app_id': item.appId,
+            'title': item.name,
+            'platform': 'Steam',
+            'status': '\u041d\u0435 \u043d\u0430\u0447\u0430\u0442\u043e',
+            'genre': '',
+            'steam_app_id': item.appId,
             'playtime_minutes': item.playtimeMinutes,
-            'icon_url': item.iconUrl, 'header_url': item.headerUrl,
+            'icon_url': item.iconUrl,
+            'header_url': item.headerUrl,
           });
           added++;
         } else {
-          await txn.update('games', {
-            'playtime_minutes': item.playtimeMinutes,
-            'icon_url': item.iconUrl, 'header_url': item.headerUrl,
-          }, where: 'steam_app_id = ?', whereArgs: [item.appId]);
+          await txn.update(
+            'games',
+            {
+              'playtime_minutes': item.playtimeMinutes,
+              'icon_url': item.iconUrl,
+              'header_url': item.headerUrl,
+            },
+            where: 'steam_app_id = ?',
+            whereArgs: [item.appId],
+          );
         }
       }
       return added;
     });
   }
 
-  Future<({int added, int updated, int total})> syncSteamLibrary(List<SteamGame> imported) async {
+  Future<({int added, int updated, int total})> syncSteamLibrary(
+    List<SteamGame> imported,
+  ) async {
     return db!.transaction((txn) async {
       var added = 0;
       var updated = 0;
       for (final item in imported) {
-        final existing = await txn.query('games', where: 'steam_app_id = ?',
-          whereArgs: [item.appId], limit: 1);
+        final existing = await txn.query(
+          'games',
+          where: 'steam_app_id = ?',
+          whereArgs: [item.appId],
+          limit: 1,
+        );
         if (existing.isEmpty) {
           await txn.insert('games', {
-            'title': item.name, 'platform': 'Steam', 'status': '\u041d\u0435 \u043d\u0430\u0447\u0430\u0442\u043e',
-            'genre': '', 'steam_app_id': item.appId,
+            'title': item.name,
+            'platform': 'Steam',
+            'status': '\u041d\u0435 \u043d\u0430\u0447\u0430\u0442\u043e',
+            'genre': '',
+            'steam_app_id': item.appId,
             'playtime_minutes': item.playtimeMinutes,
-            'icon_url': item.iconUrl, 'header_url': item.headerUrl,
+            'icon_url': item.iconUrl,
+            'header_url': item.headerUrl,
           });
           added++;
         } else {
-          await txn.update('games', {
-            'playtime_minutes': item.playtimeMinutes,
-            'icon_url': item.iconUrl, 'header_url': item.headerUrl,
-          }, where: 'steam_app_id = ?', whereArgs: [item.appId]);
+          await txn.update(
+            'games',
+            {
+              'playtime_minutes': item.playtimeMinutes,
+              'icon_url': item.iconUrl,
+              'header_url': item.headerUrl,
+            },
+            where: 'steam_app_id = ?',
+            whereArgs: [item.appId],
+          );
           updated++;
         }
       }
@@ -432,78 +1024,118 @@ class GameStore {
     });
   }
 
-  Future<List<PlaySession>> playSessions() async =>
-      (await db!.query('play_sessions', orderBy: 'played_at DESC')).map(PlaySession.fromMap).toList();
+  Future<List<PlaySession>> playSessions() async => (await db!.query(
+    'play_sessions',
+    orderBy: 'played_at DESC',
+  )).map(PlaySession.fromMap).toList();
 
   Future<void> addPlaySession(PlaySession session) async {
     await db!.insert('play_sessions', {
-      'game_id': session.gameId, 'duration_minutes': session.durationMinutes,
-      'played_at': session.playedAt.toIso8601String(), 'note': session.note,
-    });
-  }
-
-  Future<void> updatePlaySession(PlaySession session) async {
-    await db!.update('play_sessions', {
       'game_id': session.gameId,
       'duration_minutes': session.durationMinutes,
       'played_at': session.playedAt.toIso8601String(),
       'note': session.note,
-    }, where: 'id = ?', whereArgs: [session.id]);
+    });
+  }
+
+  Future<void> updatePlaySession(PlaySession session) async {
+    await db!.update(
+      'play_sessions',
+      {
+        'game_id': session.gameId,
+        'duration_minutes': session.durationMinutes,
+        'played_at': session.playedAt.toIso8601String(),
+        'note': session.note,
+      },
+      where: 'id = ?',
+      whereArgs: [session.id],
+    );
   }
 
   Future<void> deletePlaySession(int id) async =>
       db!.delete('play_sessions', where: 'id = ?', whereArgs: [id]);
 
   Future<List<GameBuild>> builds({int? gameId}) async {
-    final rows = await db!.query('builds',
+    final rows = await db!.query(
+      'builds',
       where: gameId == null ? null : 'game_id = ?',
       whereArgs: gameId == null ? null : [gameId],
-      orderBy: 'updated_at DESC');
+      orderBy: 'updated_at DESC',
+    );
     return rows.map(GameBuild.fromMap).toList();
   }
 
-  Future<void> addBuild(GameBuild build) async {
-    await db!.insert('builds', {
+  Future<int> addBuild(GameBuild build) async {
+    return db!.insert('builds', {
       'game_id': build.gameId,
       'title': build.title,
       'schema_id': build.schemaId,
       'data': build.data,
       'updated_at': build.updatedAt.toIso8601String(),
+      'parent_build_id': build.parentBuildId,
     });
+  }
+
+  Future<List<GameBuild>> buildVersions(GameBuild build) async {
+    final rootId = build.parentBuildId ?? build.id;
+    if (rootId == null) return [build];
+    final rows = await db!.query(
+      'builds',
+      where: 'id = ? OR parent_build_id = ?',
+      whereArgs: [rootId, rootId],
+      orderBy: 'updated_at DESC',
+    );
+    return rows.map(GameBuild.fromMap).toList();
   }
 
   Future<void> updateBuild(GameBuild build) async {
     if (build.id == null) throw ArgumentError('Для обновления билда нужен ID');
-    await db!.update('builds', {
-      'title': build.title,
-      'schema_id': build.schemaId,
-      'data': build.data,
-      'updated_at': build.updatedAt.toIso8601String(),
-    }, where: 'id = ?', whereArgs: [build.id]);
+    await db!.update(
+      'builds',
+      {
+        'title': build.title,
+        'schema_id': build.schemaId,
+        'data': build.data,
+        'updated_at': build.updatedAt.toIso8601String(),
+        'parent_build_id': build.parentBuildId,
+      },
+      where: 'id = ?',
+      whereArgs: [build.id],
+    );
   }
 
-  Future<int> deleteBuild(int id) async => db!.delete('builds', where: 'id = ?', whereArgs: [id]);
+  Future<int> deleteBuild(int id) async =>
+      db!.delete('builds', where: 'id = ?', whereArgs: [id]);
 
   Future<List<DiaryEntry>> diaryEntries({int? gameId}) async {
-    final rows = await db!.query('diary_entries',
+    final rows = await db!.query(
+      'diary_entries',
       where: gameId == null ? null : 'game_id = ?',
       whereArgs: gameId == null ? null : [gameId],
-      orderBy: 'created_at DESC');
+      orderBy: 'created_at DESC',
+    );
     return rows.map(DiaryEntry.fromMap).toList();
   }
 
   Future<void> saveDiaryEntry(DiaryEntry entry) async {
     final values = {
-      'game_id': entry.gameId, 'character_id': entry.characterId,
-      'title': entry.title, 'content': entry.content,
+      'game_id': entry.gameId,
+      'character_id': entry.characterId,
+      'title': entry.title,
+      'content': entry.content,
       'attachments': entry.attachments,
+      'category': entry.category,
       'created_at': entry.createdAt.toIso8601String(),
     };
     if (entry.id == null) {
       await db!.insert('diary_entries', values);
     } else {
-      await db!.update('diary_entries', values,
-        where: 'id = ?', whereArgs: [entry.id]);
+      await db!.update(
+        'diary_entries',
+        values,
+        where: 'id = ?',
+        whereArgs: [entry.id],
+      );
     }
   }
 
@@ -511,30 +1143,50 @@ class GameStore {
       db!.delete('diary_entries', where: 'id = ?', whereArgs: [id]);
 
   Future<List<RealmAchievement>> achievements({int? gameId}) async {
-    final rows = await db!.query('achievements',
+    final rows = await db!.query(
+      'achievements',
       where: gameId == null ? null : 'game_id = ?',
       whereArgs: gameId == null ? null : [gameId],
-      orderBy: 'achieved DESC, title COLLATE NOCASE');
+      orderBy: 'achieved DESC, title COLLATE NOCASE',
+    );
     return rows.map(RealmAchievement.fromMap).toList();
   }
 
-  Future<void> syncSteamAchievements(int gameId, List<SteamAchievement> items) async {
+  Future<void> syncSteamAchievements(
+    int gameId,
+    List<SteamAchievement> items,
+  ) async {
     await db!.transaction((txn) async {
       for (final item in items) {
         final values = {
-          'game_id': gameId, 'source': 'steam', 'api_name': item.apiName,
-          'title': item.name, 'description': item.description,
-          'icon_url': item.achieved ? item.icon : (item.iconGray.isNotEmpty ? item.iconGray : item.icon),
-          'achieved': item.achieved ? 1 : 0, 'unlock_time': item.unlockTime,
-          'rarity': item.rarity, 'hidden': item.hidden ? 1 : 0,
+          'game_id': gameId,
+          'source': 'steam',
+          'api_name': item.apiName,
+          'title': item.name,
+          'description': item.description,
+          'icon_url': item.achieved
+              ? item.icon
+              : (item.iconGray.isNotEmpty ? item.iconGray : item.icon),
+          'achieved': item.achieved ? 1 : 0,
+          'unlock_time': item.unlockTime,
+          'rarity': item.rarity,
+          'hidden': item.hidden ? 1 : 0,
         };
-        final existing = await txn.query('achievements',
-          where: 'game_id = ? AND api_name = ?', whereArgs: [gameId, item.apiName], limit: 1);
+        final existing = await txn.query(
+          'achievements',
+          where: 'game_id = ? AND api_name = ?',
+          whereArgs: [gameId, item.apiName],
+          limit: 1,
+        );
         if (existing.isEmpty) {
           await txn.insert('achievements', values);
         } else {
-          await txn.update('achievements', values,
-            where: 'game_id = ? AND api_name = ?', whereArgs: [gameId, item.apiName]);
+          await txn.update(
+            'achievements',
+            values,
+            where: 'game_id = ? AND api_name = ?',
+            whereArgs: [gameId, item.apiName],
+          );
         }
       }
     });
@@ -542,27 +1194,45 @@ class GameStore {
 
   Future<void> saveCustomAchievement(RealmAchievement item) async {
     final values = {
-      'game_id': item.gameId, 'source': 'custom', 'api_name': null,
-      'title': item.title, 'description': item.description, 'icon_url': '',
-      'achieved': item.achieved ? 1 : 0, 'unlock_time': item.unlockTime,
+      'game_id': item.gameId,
+      'source': 'custom',
+      'api_name': null,
+      'title': item.title,
+      'description': item.description,
+      'icon_url': '',
+      'achieved': item.achieved ? 1 : 0,
+      'unlock_time': item.unlockTime,
       'rarity': null,
+      'character_id': item.characterId,
+      'diary_entry_id': item.diaryEntryId,
     };
     if (item.id == null) {
       await db!.insert('achievements', values);
     } else {
-      await db!.update('achievements', values,
-        where: 'id = ? AND source = ?', whereArgs: [item.id, 'custom']);
+      await db!.update(
+        'achievements',
+        values,
+        where: 'id = ? AND source = ?',
+        whereArgs: [item.id, 'custom'],
+      );
     }
   }
 
-  Future<void> deleteAchievement(int id) async =>
-      db!.delete('achievements', where: 'id = ? AND source = ?', whereArgs: [id, 'custom']);
+  Future<void> deleteAchievement(int id) async => db!.delete(
+    'achievements',
+    where: 'id = ? AND source = ?',
+    whereArgs: [id, 'custom'],
+  );
 
-  Future<List<RealmCharacter>> characters() async =>
-      (await db!.query('characters', orderBy: 'name COLLATE NOCASE'))
-          .map(RealmCharacter.fromMap).toList();
+  Future<List<RealmCharacter>> characters() async => (await db!.query(
+    'characters',
+    orderBy: 'name COLLATE NOCASE',
+  )).map(RealmCharacter.fromMap).toList();
 
-  Future<int> saveCharacter(RealmCharacter character, List<int> buildIds) async {
+  Future<int> saveCharacter(
+    RealmCharacter character,
+    List<int> buildIds,
+  ) async {
     return db!.transaction((txn) async {
       final values = {
         'game_id': character.gameId,
@@ -579,12 +1249,23 @@ class GameStore {
         id = await txn.insert('characters', values);
       } else {
         id = character.id!;
-        await txn.update('characters', values, where: 'id = ?', whereArgs: [id]);
+        await txn.update(
+          'characters',
+          values,
+          where: 'id = ?',
+          whereArgs: [id],
+        );
       }
-      await txn.delete('character_builds', where: 'character_id = ?', whereArgs: [id]);
+      await txn.delete(
+        'character_builds',
+        where: 'character_id = ?',
+        whereArgs: [id],
+      );
       for (final buildId in buildIds) {
-        await txn.insert('character_builds', {'character_id': id, 'build_id': buildId},
-          conflictAlgorithm: ConflictAlgorithm.ignore);
+        await txn.insert('character_builds', {
+          'character_id': id,
+          'build_id': buildId,
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
       }
       return id;
     });
@@ -601,79 +1282,268 @@ class GameStore {
     return rows.map(GameBuild.fromMap).toList();
   }
 
+  Future<Set<int>> characterIdsForBuild(int buildId) async {
+    final rows = await db!.query(
+      'character_builds',
+      columns: ['character_id'],
+      where: 'build_id = ?',
+      whereArgs: [buildId],
+    );
+    return rows.map((row) => row['character_id'] as int).toSet();
+  }
+
   Future<void> attachBuild(int characterId, int buildId) async {
     await db!.insert('character_builds', {
-      'character_id': characterId, 'build_id': buildId,
+      'character_id': characterId,
+      'build_id': buildId,
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 
   Future<void> detachBuild(int characterId, int buildId) async {
-    await db!.delete('character_builds',
+    await db!.delete(
+      'character_builds',
       where: 'character_id = ? AND build_id = ?',
-      whereArgs: [characterId, buildId]);
+      whereArgs: [characterId, buildId],
+    );
   }
+}
+
+class _RealmsTitleBar extends StatelessWidget {
+  final RealmTheme theme;
+  const _RealmsTitleBar({required this.theme});
+
+  static const MethodChannel _channel = MethodChannel(
+    'lunora_realms/window_icon',
+  );
+
+  Future<void> _command(String command) async {
+    if (!Platform.isWindows) return;
+    try {
+      await _channel.invokeMethod<void>(command);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!Platform.isWindows) return const SizedBox.shrink();
+    return Container(
+      height: 42,
+      decoration: BoxDecoration(
+        color: theme.surface,
+        border: Border(
+          bottom: BorderSide(color: theme.accent.withValues(alpha: .22)),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanStart: (_) => _command('startDrag'),
+              onDoubleTap: () => _command('toggleMaximize'),
+              child: Row(
+                children: [
+                  const SizedBox(width: 14),
+                  Icon(Icons.nightlight_round, size: 17, color: theme.accent),
+                  const SizedBox(width: 9),
+                  Text(
+                    'LUNORA REALMS',
+                    style: TextStyle(
+                      color: theme.text,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          _WindowControl(
+            icon: Icons.remove_rounded,
+            tooltip: 'Свернуть',
+            color: theme.muted,
+            onPressed: () => _command('minimize'),
+          ),
+          _WindowControl(
+            icon: Icons.crop_square_rounded,
+            tooltip: 'Развернуть или восстановить',
+            color: theme.muted,
+            onPressed: () => _command('toggleMaximize'),
+          ),
+          _WindowControl(
+            icon: Icons.close_rounded,
+            tooltip: 'Закрыть',
+            color: theme.muted,
+            hoverColor: const Color(0xFFE45B62),
+            onPressed: () => _command('close'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WindowControl extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final Color color;
+  final Color? hoverColor;
+  final VoidCallback onPressed;
+  const _WindowControl({
+    required this.icon,
+    required this.tooltip,
+    required this.color,
+    required this.onPressed,
+    this.hoverColor,
+  });
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 46,
+    height: 42,
+    child: Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          hoverColor: (hoverColor ?? color).withValues(alpha: .18),
+          onTap: onPressed,
+          child: Center(child: Icon(icon, size: 17, color: color)),
+        ),
+      ),
+    ),
+  );
 }
 
 class RealmsApp extends StatefulWidget {
   const RealmsApp({super.key});
-  @override State<RealmsApp> createState()=>_RealmsAppState();
+  @override
+  State<RealmsApp> createState() => _RealmsAppState();
 }
+
 class _RealmsAppState extends State<RealmsApp> {
-  static const MethodChannel _windowIconChannel = MethodChannel('lunora_realms/window_icon');
-  RealmTheme theme=RealmTheme.all[3];
-  @override void initState(){super.initState();_load();}
+  static const MethodChannel _windowIconChannel = MethodChannel(
+    'lunora_realms/window_icon',
+  );
+  RealmTheme theme = RealmTheme.all[3];
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
   Future<void> _load() async {
-    final prefs=await SharedPreferences.getInstance();
-    final id=prefs.getString('realm_theme');
-    if(mounted) {
-      setState(()=>theme=RealmTheme.all.firstWhere((x)=>x.id==id,orElse:()=>RealmTheme.all[3]));
+    final prefs = await SharedPreferences.getInstance();
+    final id = prefs.getString('realm_theme');
+    if (mounted) {
+      setState(
+        () => theme = RealmTheme.all.firstWhere(
+          (x) => x.id == id,
+          orElse: () => RealmTheme.all[3],
+        ),
+      );
       await _updateWindowIcon(theme);
     }
   }
+
   Future<void> _updateWindowIcon(RealmTheme selectedTheme) async {
     if (!Platform.isWindows) return;
     try {
-      final iconData = await rootBundle.load('assets/icons/themes/${selectedTheme.id}.ico');
+      final iconData = await rootBundle.load(
+        'assets/icons/themes/${selectedTheme.id}.ico',
+      );
       final directory = await getApplicationSupportDirectory();
-      final iconFile = File(p.join(directory.path, 'lunora_realms_${selectedTheme.id}.ico'));
-      final bytes = iconData.buffer.asUint8List(iconData.offsetInBytes, iconData.lengthInBytes);
+      final iconFile = File(
+        p.join(directory.path, 'lunora_realms_${selectedTheme.id}.ico'),
+      );
+      final bytes = iconData.buffer.asUint8List(
+        iconData.offsetInBytes,
+        iconData.lengthInBytes,
+      );
       await iconFile.writeAsBytes(bytes, flush: true);
-      await _windowIconChannel.invokeMethod<bool>('setWindowIcon', iconFile.path);
+      await _windowIconChannel.invokeMethod<bool>(
+        'setWindowIcon',
+        iconFile.path,
+      );
     } catch (_) {
       // Keep the current window icon if the theme asset cannot be applied.
     }
   }
+
   Future<void> _change(RealmTheme t) async {
-    setState(()=>theme=t);
-    final prefs=await SharedPreferences.getInstance();
-    await prefs.setString('realm_theme',t.id);
+    setState(() => theme = t);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('realm_theme', t.id);
     await _updateWindowIcon(t);
   }
-  @override Widget build(BuildContext context)=>MaterialApp(
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
     locale: const Locale('ru', 'RU'),
     supportedLocales: const [Locale('ru', 'RU')],
-    localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
+    localizationsDelegates: const [
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
 
-    title:'Lunora Realms',debugShowCheckedModeBanner:false,
-    theme:ThemeData(useMaterial3:true,brightness:theme.dark?Brightness.dark:Brightness.light,
-      scaffoldBackgroundColor:theme.bg,colorScheme:ColorScheme.fromSeed(seedColor:theme.accent,brightness:theme.dark?Brightness.dark:Brightness.light,surface:theme.surface)),
-    home:Shell(theme:theme,onTheme:_change));
+    title: 'Lunora Realms',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      useMaterial3: true,
+      brightness: theme.dark ? Brightness.dark : Brightness.light,
+      scaffoldBackgroundColor: theme.bg,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: theme.accent,
+        brightness: theme.dark ? Brightness.dark : Brightness.light,
+        surface: theme.surface,
+      ),
+    ),
+    home: Column(
+      children: [
+        _RealmsTitleBar(theme: theme),
+        Expanded(
+          child: Shell(theme: theme, onTheme: _change),
+        ),
+      ],
+    ),
+  );
 }
 
 class Shell extends StatefulWidget {
-  final RealmTheme theme; final ValueChanged<RealmTheme> onTheme;
-  const Shell({super.key,required this.theme,required this.onTheme});
-  @override State<Shell> createState()=>_ShellState();
+  final RealmTheme theme;
+  final ValueChanged<RealmTheme> onTheme;
+  const Shell({super.key, required this.theme, required this.onTheme});
+  @override
+  State<Shell> createState() => _ShellState();
 }
-class _ShellState extends State<Shell>{
-  int page=0,refresh=0;
+
+class _ShellState extends State<Shell> {
+  int page = 0, refresh = 0;
+  int _statisticsPeriodDays = 7;
   String _gameQuery = '';
+  String _characterQuery = '';
+  String _buildQuery = '';
+  String _buildSchemaFilter = 'Все шаблоны';
   bool _favoritesOnly = false;
+  bool _showArchivedGames = false;
+  bool _selectionMode = false;
+  final Set<int> _selectedGameIds = <int>{};
   String _librarySort = 'Добавлены недавно';
   bool _libraryAscending = false;
   String _libraryStatus = 'Все статусы';
+  String _libraryPlatform =
+      '\u0412\u0441\u0435 \u043f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u044b';
+  String _libraryCardSize = 'Средний';
+  int _libraryVisibleLimit = 36;
+  bool _showLibraryFilters = false;
+  bool _showCollectionsPage = false;
+  List<Map<String, Object?>> _collections = [];
+  Map<int, Set<int>> _gameCollectionMemberships = {};
+  int? _libraryCollectionId;
   SteamProfile? _steamProfile;
-  bool _steamBusy=false;
+  bool _steamBusy = false;
   bool _buildAiBusy = false;
   bool _steamNeedsReconnect = false;
   bool _steamBackendUnavailable = false;
@@ -684,47 +1554,90 @@ class _ShellState extends State<Shell>{
   int? _steamImported;
   int? _achievementGameId;
   bool _achievementSyncing = false;
-  final nav=<({String icon,String title})>[
-    (icon:'home',title:'Обзор'),
-    (icon:'games',title:'Библиотека'),
-    (icon:'tasks',title:'Билды'),
-    (icon:'diary',title:'Персонажи'),
-    (icon:'books',title:'Дневник'),
-    (icon:'success',title:'Достижения'),
-    (icon:'study',title:'Статистика'),
-    (icon:'settings',title:'Настройки'),
+  final nav = <({String icon, String title})>[
+    (icon: 'home', title: 'Обзор'),
+    (icon: 'games', title: 'Библиотека'),
+    (icon: 'tasks', title: 'Билды'),
+    (icon: 'diary', title: 'Персонажи'),
+    (icon: 'books', title: 'Дневник'),
+    (icon: 'success', title: 'Достижения'),
+    (icon: 'study', title: 'Статистика'),
+    (icon: 'settings', title: 'Настройки'),
   ];
-  @override void initState() {
+  @override
+  void initState() {
     super.initState();
     _restoreSteam();
+    _restoreLibraryPreferences();
+    _loadCollections();
+  }
+
+  Future<void> _loadCollections() async {
+    final collections = await GameStore.instance.collections();
+    final memberships = await GameStore.instance.collectionMemberships();
+    if (mounted)
+      setState(() {
+        _collections = collections;
+        _gameCollectionMemberships = memberships;
+      });
+  }
+
+  Future<void> _restoreLibraryPreferences() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedSize = prefs.getString('realms_library_card_size');
+    if (mounted &&
+        savedSize != null &&
+        ['Компактный', 'Средний', 'Крупный'].contains(savedSize)) {
+      setState(() => _libraryCardSize = savedSize);
+    }
+  }
+
+  Future<void> _setLibraryCardSize(String size) async {
+    setState(() => _libraryCardSize = size);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('realms_library_card_size', size);
   }
 
   Future<void> _restoreSteam() async {
     try {
       final profile = await SteamService.instance.profile();
       final hasSession = await SteamService.instance.hasSavedSession();
-      if (mounted) setState(() {
-        _steamProfile = profile;
-        _steamNeedsReconnect = profile == null && hasSession;
-        _steamBackendUnavailable = false;
-        _steamError = null;
-      });
+      if (mounted)
+        setState(() {
+          _steamProfile = profile;
+          _steamNeedsReconnect = profile == null && hasSession;
+          _steamBackendUnavailable = false;
+          _steamError = null;
+        });
     } catch (error) {
-      if (mounted) setState(() {
-        _steamProfile = null;
-        _steamBackendUnavailable = true;
-        _steamError = '\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0441\u0432\u044f\u0437\u0430\u0442\u044c\u0441\u044f \u0441 Steam backend: ${error.toString().replaceFirst('Exception: ', '')}';
-      });
+      if (mounted)
+        setState(() {
+          _steamProfile = null;
+          _steamBackendUnavailable = true;
+          _steamError =
+              '\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0441\u0432\u044f\u0437\u0430\u0442\u044c\u0441\u044f \u0441 Steam backend: ${error.toString().replaceFirst('Exception: ', '')}';
+        });
     }
   }
 
   Future<void> _connectSteam(RealmTheme t) async {
-    setState(() { _steamBusy = true; _steamError = null; });
+    setState(() {
+      _steamBusy = true;
+      _steamError = null;
+    });
     try {
       final profile = await SteamService.instance.connect();
-      if (mounted) setState(() { _steamProfile = profile; _steamNeedsReconnect = false; _steamBackendUnavailable = false; });
+      if (mounted)
+        setState(() {
+          _steamProfile = profile;
+          _steamNeedsReconnect = false;
+          _steamBackendUnavailable = false;
+        });
     } catch (error) {
-      if (mounted) setState(() => _steamError = error.toString().replaceFirst('Exception: ', ''));
+      if (mounted)
+        setState(
+          () => _steamError = error.toString().replaceFirst('Exception: ', ''),
+        );
     } finally {
       if (mounted) setState(() => _steamBusy = false);
     }
@@ -733,14 +1646,26 @@ class _ShellState extends State<Shell>{
   Future<void> _syncMissingSteamGenres() async {
     if (_genreSyncBusy) return;
     final games = await GameStore.instance.games();
-    final missing = games.where((g) => g.platform.toLowerCase().contains('steam') &&
-      g.steamAppId != null && g.genre.trim().isEmpty).toList();
+    final missing = games
+        .where(
+          (g) =>
+              g.platform.toLowerCase().contains('steam') &&
+              g.steamAppId != null &&
+              g.genre.trim().isEmpty,
+        )
+        .toList();
     if (missing.isEmpty) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Все доступные жанры уже заполнены.')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Все доступные жанры уже заполнены.')),
+        );
       return;
     }
-    setState(() { _genreSyncBusy = true; _genreSyncDone = 0; _genreSyncTotal = missing.length; });
+    setState(() {
+      _genreSyncBusy = true;
+      _genreSyncDone = 0;
+      _genreSyncTotal = missing.length;
+    });
     var updated = 0;
     var unavailable = 0;
     var errors = 0;
@@ -748,8 +1673,12 @@ class _ShellState extends State<Shell>{
       var completed = false;
       for (var attempt = 0; attempt < 2 && !completed; attempt++) {
         try {
-          final details = await SteamService.instance.gameDetails(game.steamAppId!);
-          final genre = details.genres.where((g) => g.trim().isNotEmpty).join(', ');
+          final details = await SteamService.instance.gameDetails(
+            game.steamAppId!,
+          );
+          final genre = details.genres
+              .where((g) => g.trim().isNotEmpty)
+              .join(', ');
           if (genre.isNotEmpty) {
             await GameStore.instance.updateSteamGenre(game.steamAppId!, genre);
             updated++;
@@ -768,247 +1697,1354 @@ class _ShellState extends State<Shell>{
       if (!mounted) return;
       _genreSyncDone++;
       if (_genreSyncDone % 5 == 0 || _genreSyncDone == _genreSyncTotal) {
-        setState(() { refresh++; });
+        setState(() {
+          refresh++;
+        });
       }
       await Future<void>.delayed(const Duration(milliseconds: 250));
     }
     if (!mounted) return;
-    setState(() { _genreSyncBusy = false; refresh++; });
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 8), content: Text(
-      'Жанры добавлены: $updated. Без жанров в Steam: $unavailable. Ошибок после повтора: $errors.')));
+    setState(() {
+      _genreSyncBusy = false;
+      refresh++;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 8),
+        content: Text(
+          'Жанры добавлены: $updated. Без жанров в Steam: $unavailable. Ошибок после повтора: $errors.',
+        ),
+      ),
+    );
   }
 
   Future<void> _syncSteamLibrary(RealmTheme t) async {
     if (_steamBusy) return;
-    setState(() { _steamBusy = true; _steamError = null; });
+    setState(() {
+      _steamBusy = true;
+      _steamError = null;
+    });
     try {
       final imported = await SteamService.instance.games();
       if (imported.isEmpty) {
-        throw Exception('Steam вернул пустую библиотеку. Проверь настройки приватности раздела «Сведения об играх» и повтори синхронизацию.');
+        throw Exception(
+          'Steam вернул пустую библиотеку. Проверь настройки приватности раздела «Сведения об играх» и повтори синхронизацию.',
+        );
       }
       final result = await GameStore.instance.syncSteamLibrary(imported);
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('steam_last_sync', DateTime.now().toIso8601String());
+      await prefs.setString(
+        'steam_last_sync',
+        DateTime.now().toIso8601String(),
+      );
       if (mounted) {
         final added = result.added;
         final updated = result.updated;
         final total = result.total;
-        setState(() { refresh++; _steamImported = added; });
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          duration: const Duration(seconds: 6),
-          content: Text('Steam синхронизирован: новых игр $added, обновлено $updated, всего получено $total.'),
-        ));
+        setState(() {
+          refresh++;
+          _steamImported = added;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 6),
+            content: Text(
+              'Steam синхронизирован: новых игр $added, обновлено $updated, всего получено $total.',
+            ),
+          ),
+        );
       }
     } catch (error) {
-      if (mounted) setState(() => _steamError = error.toString().replaceFirst('Exception: ', ''));
+      if (mounted)
+        setState(
+          () => _steamError = error.toString().replaceFirst('Exception: ', ''),
+        );
     } finally {
       if (mounted) setState(() => _steamBusy = false);
     }
   }
-  @override Widget build(BuildContext context){
-    final t=widget.theme;
-    return Scaffold(body:LayoutBuilder(builder:(context,c){
-      final compact=c.maxWidth<760;
-      return Row(children:[
-        if(!compact) _sidebar(t),
-        Expanded(child:Stack(children:[
-          Positioned.fill(child:ColoredBox(color:t.bg)),
-          Positioned.fill(child: IgnorePointer(child: ThemeOrnaments(theme: t))),
-          Column(children:[_topbar(t,compact),Expanded(child:_body(t,compact))])
-        ]))
-      ]);
-    }));
-  }
-  Widget _sidebar(RealmTheme t)=>Container(width:232,color:t.surface,
-    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      const SizedBox(height:28),
-      Padding(padding:const EdgeInsets.symmetric(horizontal:22),child:Row(children:[
-        SvgPicture.asset(t.brandMark,width:34,height:34,fit:BoxFit.contain),const SizedBox(width:10),
-        Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text('LUNORA',style:TextStyle(color:t.text,letterSpacing:3,fontSize:13,fontWeight:FontWeight.bold)),
-          Text('REALMS',style:TextStyle(color:t.accent,letterSpacing:4,fontSize:10,fontWeight:FontWeight.bold))
-        ])
-      ])),
-      const SizedBox(height:32),
-      Padding(padding:const EdgeInsets.fromLTRB(20,0,10,10),child:Text('ТВОЁ ИГРОВОЕ ПРОСТРАНСТВО',style:TextStyle(color:t.muted,fontSize:9,letterSpacing:1.2))),
-      ...List.generate(nav.length, (i) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
-        child: Material(
-          color: Colors.transparent,
-          child: ListTile(
-            dense: true,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
-            selected: page == i,
-            selectedTileColor: t.accent.withValues(alpha: .14),
-            leading: ThemeIcon(theme:t,name:nav[i].icon,size:19,opacity:page==i?1:.68),
-            title: Text(nav[i].title, style: TextStyle(color: page == i ? t.text : t.muted, fontSize: 13)),
-            onTap: () => setState(() => page = i),
-          ),
-        ),
-      )),
-      const Spacer(),Divider(color:t.accent.withValues(alpha: .18)),
-      Padding(padding:const EdgeInsets.all(17),child:Row(children:[ThemeIcon(theme:t,name:'warning',size:17,opacity:.75),const SizedBox(width:8),Text('Локальный режим',style:TextStyle(color:t.muted,fontSize:11))]))
-    ]));
-  Widget _topbar(RealmTheme t,bool compact)=>Container(height:72,padding:EdgeInsets.symmetric(horizontal:compact?12:28),
-    decoration:BoxDecoration(color:t.surface.withValues(alpha: .82),border:Border(bottom:BorderSide(color:t.accent.withValues(alpha: .16)))),
-    child:Row(children:[
-      if(compact) IconButton(onPressed:()=>showModalBottomSheet(context:context,backgroundColor:t.surface,builder:(_)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:List.generate(nav.length,(i)=>ListTile(leading:ThemeIcon(theme:t,name:nav[i].icon,size:20),title:Text(nav[i].title),onTap:(){Navigator.pop(context);setState(()=>page=i);}))))),icon:ThemeIcon(theme:t,name:'menu',size:22)),
-      const Spacer(),Text(t.name,style:TextStyle(color:t.muted,fontSize:12)),const SizedBox(width:12),
-      PopupMenuButton<RealmTheme>(onSelected:widget.onTheme,itemBuilder:(_)=>RealmTheme.all.map((x)=>PopupMenuItem(value:x,child:Row(children:[CircleAvatar(radius:6,backgroundColor:x.accent),const SizedBox(width:10),Text(x.name),if(x.id==t.id)const Spacer(),if(x.id==t.id)ThemeIcon(theme:x,name:'check',size:16)]) )).toList(),
-        child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:9),decoration:BoxDecoration(border:Border.all(color:t.accent.withValues(alpha: .35)),borderRadius:BorderRadius.circular(22)),child:Row(children:[ThemeIcon(theme:t,name:'view',size:16),const SizedBox(width:7),Text('Темы',style:TextStyle(color:t.text,fontSize:12)),ThemeIcon(theme:t,name:'expand',size:16)]))),
-      const SizedBox(width:8),IconButton(onPressed:()=>setState(()=>page=7),icon:ThemeIcon(theme:t,name:'filter',size:20))
-    ]));
-  Widget _body(RealmTheme t,bool compact){
-    if(page==0||page==1)return _libraryHome(t,compact,showAll:page==1);
-    if(page==2)return _buildLibrary(t,compact);
-    if(page==3)return _charactersPage(t,compact);
-    if(page==4)return _diaryPage(t,compact);
-    if(page==5)return _achievementsPage(t,compact);
-    if(page==6)return _statisticsPage(t,compact);
-    if(page==7)return _settings(t);
-    final title=nav[page].title;
-    final subtitle=switch(page){2=>'Сборки персонажей и планы прокачки.',3=>'Герои и их игровые истории.',4=>'Заметки и хроники прохождения.',5=>'Трофеи из твоих игр.',_=>'Игровое время и статистика.'};
-    return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[ThemeIcon(theme:t,name:'wishes',size:40),const SizedBox(height:14),Text(title,style:TextStyle(color:t.text,fontSize:27)),const SizedBox(height:8),Text(subtitle,style:TextStyle(color:t.muted))]));
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.theme;
+    return Scaffold(
+      body: LayoutBuilder(
+        builder: (context, c) {
+          final compact = c.maxWidth < 760;
+          return Row(
+            children: [
+              if (!compact) _sidebar(t),
+              Expanded(
+                child: Stack(
+                  children: [
+                    Positioned.fill(child: ColoredBox(color: t.bg)),
+                    Positioned.fill(child: ThemeOrnaments(theme: t)),
+                    Column(
+                      children: [
+                        _topbar(t, compact),
+                        Expanded(child: _body(t, compact)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
-  Widget _statisticsPage(RealmTheme t, bool compact) => FutureBuilder<List<Game>>(
+  Widget _sidebar(RealmTheme t) => Container(
+    width: 232,
+    color: t.surface,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 28),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 22),
+          child: Row(
+            children: [
+              SvgPicture.asset(
+                t.brandMark,
+                width: 34,
+                height: 34,
+                fit: BoxFit.contain,
+              ),
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'LUNORA',
+                    style: TextStyle(
+                      color: t.text,
+                      letterSpacing: 3,
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    'REALMS',
+                    style: TextStyle(
+                      color: t.accent,
+                      letterSpacing: 4,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 32),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 10, 10),
+          child: Text(
+            'ТВОЁ ИГРОВОЕ ПРОСТРАНСТВО',
+            style: TextStyle(color: t.muted, fontSize: 9, letterSpacing: 1.2),
+          ),
+        ),
+        ...List.generate(
+          nav.length,
+          (i) => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+            child: Material(
+              color: Colors.transparent,
+              child: ListTile(
+                dense: true,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                selected: page == i,
+                selectedTileColor: t.accent.withValues(alpha: .14),
+                leading: ThemeIcon(
+                  theme: t,
+                  name: nav[i].icon,
+                  size: 19,
+                  opacity: page == i ? 1 : .68,
+                ),
+                title: Text(
+                  nav[i].title,
+                  style: TextStyle(
+                    color: page == i ? t.text : t.muted,
+                    fontSize: 13,
+                  ),
+                ),
+                onTap: () => setState(() => page = i),
+              ),
+            ),
+          ),
+        ),
+        const Spacer(),
+        Divider(color: t.accent.withValues(alpha: .18)),
+        Padding(
+          padding: const EdgeInsets.all(17),
+          child: Row(
+            children: [
+              ThemeIcon(theme: t, name: 'warning', size: 17, opacity: .75),
+              const SizedBox(width: 8),
+              Text(
+                'Локальный режим',
+                style: TextStyle(color: t.muted, fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+  Widget _topbar(RealmTheme t, bool compact) => Container(
+    height: 72,
+    padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 28),
+    decoration: BoxDecoration(
+      color: t.surface.withValues(alpha: .82),
+      border: Border(
+        bottom: BorderSide(color: t.accent.withValues(alpha: .16)),
+      ),
+    ),
+    child: Row(
+      children: [
+        if (compact)
+          IconButton(
+            onPressed: () => showModalBottomSheet(
+              context: context,
+              backgroundColor: t.surface,
+              builder: (_) => SafeArea(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: List.generate(
+                    nav.length,
+                    (i) => ListTile(
+                      leading: ThemeIcon(theme: t, name: nav[i].icon, size: 20),
+                      title: Text(nav[i].title),
+                      onTap: () {
+                        Navigator.pop(context);
+                        setState(() => page = i);
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            icon: ThemeIcon(theme: t, name: 'menu', size: 22),
+          ),
+        const Spacer(),
+        Text(t.name, style: TextStyle(color: t.muted, fontSize: 12)),
+        const SizedBox(width: 12),
+        PopupMenuButton<RealmTheme>(
+          onSelected: widget.onTheme,
+          itemBuilder: (_) => RealmTheme.all
+              .map(
+                (x) => PopupMenuItem(
+                  value: x,
+                  child: Row(
+                    children: [
+                      CircleAvatar(radius: 6, backgroundColor: x.accent),
+                      const SizedBox(width: 10),
+                      Text(x.name),
+                      if (x.id == t.id) const Spacer(),
+                      if (x.id == t.id)
+                        ThemeIcon(theme: x, name: 'check', size: 16),
+                    ],
+                  ),
+                ),
+              )
+              .toList(),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              border: Border.all(color: t.accent.withValues(alpha: .35)),
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Row(
+              children: [
+                ThemeIcon(theme: t, name: 'view', size: 16),
+                const SizedBox(width: 7),
+                Text('Темы', style: TextStyle(color: t.text, fontSize: 12)),
+                ThemeIcon(theme: t, name: 'expand', size: 16),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton(
+          onPressed: () => setState(() => page = 7),
+          icon: ThemeIcon(theme: t, name: 'filter', size: 20),
+        ),
+      ],
+    ),
+  );
+  Widget _body(RealmTheme t, bool compact) {
+    if (page == 0) return _overviewHome(t, compact);
+    if (page == 1) return _libraryHome(t, compact, showAll: true);
+    if (page == 2) return _buildLibrary(t, compact);
+    if (page == 3) return _charactersPage(t, compact);
+    if (page == 4) return _diaryPage(t, compact);
+    if (page == 5) return _achievementsPage(t, compact);
+    if (page == 6) return _statisticsPage(t, compact);
+    if (page == 7) return _settings(t);
+    final title = nav[page].title;
+    final subtitle = switch (page) {
+      2 => 'Сборки персонажей и планы прокачки.',
+      3 => 'Герои и их игровые истории.',
+      4 => 'Заметки и хроники прохождения.',
+      5 => 'Трофеи из твоих игр.',
+      _ => 'Игровое время и статистика.',
+    };
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ThemeIcon(theme: t, name: 'wishes', size: 40),
+          const SizedBox(height: 14),
+          Text(title, style: TextStyle(color: t.text, fontSize: 27)),
+          const SizedBox(height: 8),
+          Text(subtitle, style: TextStyle(color: t.muted)),
+        ],
+      ),
+    );
+  }
+
+  Widget _statisticsPage(
+    RealmTheme t,
+    bool compact,
+  ) => FutureBuilder<List<Game>>(
     future: GameStore.instance.games(),
     builder: (context, gameSnapshot) {
-      if (gameSnapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+      if (gameSnapshot.connectionState == ConnectionState.waiting)
+        return const Center(child: CircularProgressIndicator());
       final games = gameSnapshot.data ?? [];
       return FutureBuilder<List<PlaySession>>(
         future: GameStore.instance.playSessions(),
         builder: (context, sessionSnapshot) {
-          if (sessionSnapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+          if (sessionSnapshot.connectionState == ConnectionState.waiting)
+            return const Center(child: CircularProgressIndicator());
           final sessions = sessionSnapshot.data ?? [];
-          final steamMinutes = games.fold<int>(0, (sum, game) => sum + (game.playtimeMinutes ?? 0));
-          final loggedMinutes = sessions.fold<int>(0, (sum, session) => sum + session.durationMinutes);
-          final completed = games.where((g) => g.status.toLowerCase().contains('заверш') || g.status.toLowerCase().contains('complete')).length;
+          final steamMinutes = games.fold<int>(
+            0,
+            (sum, game) => sum + (game.playtimeMinutes ?? 0),
+          );
+          final completed = games
+              .where(
+                (g) =>
+                    g.status.toLowerCase().contains('заверш') ||
+                    g.status.toLowerCase().contains('complete'),
+              )
+              .length;
           final statusCounts = <String, int>{};
           final genreCounts = <String, int>{};
           for (final game in games) {
-            statusCounts[game.status.isEmpty ? 'Без статуса' : game.status] = (statusCounts[game.status.isEmpty ? 'Без статуса' : game.status] ?? 0) + 1;
-            final genre = game.genre.trim().isEmpty ? 'Без жанра' : game.genre.trim();
+            statusCounts[game.status.isEmpty ? 'Без статуса' : game.status] =
+                (statusCounts[game.status.isEmpty
+                        ? 'Без статуса'
+                        : game.status] ??
+                    0) +
+                1;
+            final genre = game.genre.trim().isEmpty
+                ? 'Без жанра'
+                : game.genre.trim();
             genreCounts[genre] = (genreCounts[genre] ?? 0) + 1;
           }
-          final sortedGenres = genreCounts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-          final topGames = [...games]..sort((a, b) => (b.playtimeMinutes ?? 0).compareTo(a.playtimeMinutes ?? 0));
+          final sortedGenres = genreCounts.entries.toList()
+            ..sort((a, b) => b.value.compareTo(a.value));
+          final topGames = [...games]
+            ..sort(
+              (a, b) =>
+                  (b.playtimeMinutes ?? 0).compareTo(a.playtimeMinutes ?? 0),
+            );
           final now = DateTime.now();
-          final week = List<int>.generate(7, (i) {
-            final day = DateTime(now.year, now.month, now.day).subtract(Duration(days: 6 - i));
-            return sessions.where((s) => s.playedAt.year == day.year && s.playedAt.month == day.month && s.playedAt.day == day.day)
-                .fold<int>(0, (sum, s) => sum + s.durationMinutes);
-          });
-          final maxDay = week.fold<int>(0, (a, b) => a > b ? a : b);
-          return SingleChildScrollView(padding: EdgeInsets.all(compact ? 16 : 30), child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('ТВОЯ ИГРОВАЯ ЛЕТОПИСЬ', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 2)),
-              const SizedBox(height: 8),
-              Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                Text('Статистика', style: TextStyle(color: t.text, fontSize: compact ? 25 : 31)),
-                OutlinedButton.icon(onPressed: games.any((g) => g.platform.toLowerCase().contains('steam') && g.steamAppId != null && g.genre.trim().isEmpty) ? _syncMissingSteamGenres : null,
-                  icon: const Icon(Icons.category_outlined, size: 17), label: const Text('Заполнить жанры Steam')),
-                FilledButton.icon(onPressed: games.isEmpty ? null : () => _addPlaySession(t, games), icon: const Icon(Icons.add, size: 18), label: const Text('Записать сессию')),
-              ]),
-              const SizedBox(height: 7), Text('Обзор библиотеки и твоего игрового времени', style: TextStyle(color: t.muted, fontSize: 12)),
-              const SizedBox(height: 22),
-              Wrap(spacing: 12, runSpacing: 12, children: [
-                _stat(t, 'ИГР В БИБЛИОТЕКЕ', '${games.length}', 'games'),
-                _stat(t, 'ЗАВЕРШЕНО', '$completed', 'success'),
-                _stat(t, 'ВРЕМЯ В STEAM', '${steamMinutes ~/ 60} ч', 'calendar'),
-                _stat(t, 'ЗАПИСАНО СЕССИЙ', '${sessions.length}', 'diary'),
-              ]),
-              const SizedBox(height: 24),
-              _card(t, Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Активность за 7 дней', style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 4), Text('${loggedMinutes ~/ 60} ч ${loggedMinutes % 60} мин записано вручную за всё время', style: TextStyle(color: t.muted, fontSize: 11)),
-                const SizedBox(height: 18),
-                SizedBox(height: 128, child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: List.generate(7, (i) {
-                  final day = DateTime(now.year, now.month, now.day).subtract(Duration(days: 6 - i));
-                  final value = week[i];
-                  final height = maxDay == 0 ? 4.0 : (value / maxDay * 88).clamp(4.0, 88.0);
-                  return Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 5), child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                    Text(value == 0 ? '' : '${value}м', style: TextStyle(color: t.muted, fontSize: 9)),
-                    const SizedBox(height: 5), Container(height: height, decoration: BoxDecoration(color: t.accent.withValues(alpha: value == 0 ? .18 : .85), borderRadius: BorderRadius.circular(7))),
-                    const SizedBox(height: 7), Text(['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][day.weekday - 1], style: TextStyle(color: t.muted, fontSize: 10)),
-                  ])));
-                }))),
-              ]))),
-              const SizedBox(height: 16),
-              _card(t, Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Игры по времени в Steam', style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w600)),
+          final today = DateTime(now.year, now.month, now.day);
+          final periodStart = _statisticsPeriodDays == 0
+              ? DateTime(2000)
+              : today.subtract(Duration(days: _statisticsPeriodDays - 1));
+          final periodSessions = sessions
+              .where((s) => !s.playedAt.isBefore(periodStart))
+              .toList();
+          final periodLabel = _statisticsPeriodDays == 0
+              ? 'за всё время'
+              : 'за $_statisticsPeriodDays дней';
+          final firstRecordedDay = sessions.isEmpty
+              ? today
+              : sessions
+                    .map(
+                      (s) => DateTime(
+                        s.playedAt.year,
+                        s.playedAt.month,
+                        s.playedAt.day,
+                      ),
+                    )
+                    .reduce((a, b) => a.isBefore(b) ? a : b);
+          final comparisonDays = _statisticsPeriodDays == 0
+              ? today.difference(firstRecordedDay).inDays + 1
+              : _statisticsPeriodDays;
+          final previousStart = _statisticsPeriodDays == 0
+              ? firstRecordedDay.subtract(Duration(days: comparisonDays))
+              : periodStart.subtract(Duration(days: comparisonDays));
+          final previousEnd = _statisticsPeriodDays == 0
+              ? firstRecordedDay
+              : periodStart;
+          final previousSessions = sessions.where((s) {
+            final day = DateTime(
+              s.playedAt.year,
+              s.playedAt.month,
+              s.playedAt.day,
+            );
+            return !day.isBefore(previousStart) && day.isBefore(previousEnd);
+          }).toList();
+          final previousMinutes = previousSessions.fold<int>(
+            0,
+            (sum, s) => sum + s.durationMinutes,
+          );
+          final activityValues = <int>[];
+          final activityLabels = <String>[];
+          if (_statisticsPeriodDays == 0) {
+            final firstSession = sessions.isEmpty
+                ? DateTime(now.year, now.month)
+                : sessions
+                      .map((s) => DateTime(s.playedAt.year, s.playedAt.month))
+                      .reduce((a, b) => a.isBefore(b) ? a : b);
+            var cursor = firstSession;
+            while (!cursor.isAfter(DateTime(now.year, now.month))) {
+              final month = cursor;
+              activityValues.add(
+                sessions
+                    .where(
+                      (s) =>
+                          s.playedAt.year == month.year &&
+                          s.playedAt.month == month.month,
+                    )
+                    .fold<int>(0, (sum, s) => sum + s.durationMinutes),
+              );
+              activityLabels.add(
+                month.month.toString() +
+                    '.' +
+                    (month.year % 100).toString().padLeft(2, '0'),
+              );
+              cursor = DateTime(cursor.year, cursor.month + 1);
+            }
+          } else {
+            for (var i = 0; i < _statisticsPeriodDays; i++) {
+              final day = today.subtract(
+                Duration(days: _statisticsPeriodDays - 1 - i),
+              );
+              activityValues.add(
+                periodSessions
+                    .where(
+                      (s) =>
+                          s.playedAt.year == day.year &&
+                          s.playedAt.month == day.month &&
+                          s.playedAt.day == day.day,
+                    )
+                    .fold<int>(0, (sum, s) => sum + s.durationMinutes),
+              );
+              activityLabels.add(
+                _statisticsPeriodDays == 7
+                    ? const [
+                        'Пн',
+                        'Вт',
+                        'Ср',
+                        'Чт',
+                        'Пт',
+                        'Сб',
+                        'Вс',
+                      ][day.weekday - 1]
+                    : '${day.day}.${day.month}',
+              );
+            }
+          }
+          final maxDay = activityValues.fold<int>(0, (a, b) => a > b ? a : b);
+          final monthSessions = periodSessions;
+          final activeDays = monthSessions
+              .map(
+                (s) =>
+                    '${s.playedAt.year}-${s.playedAt.month}-${s.playedAt.day}',
+              )
+              .toSet()
+              .length;
+          final monthMinutes = monthSessions.fold<int>(
+            0,
+            (sum, s) => sum + s.durationMinutes,
+          );
+          final comparisonPercent = previousMinutes == 0
+              ? null
+              : ((monthMinutes - previousMinutes) / previousMinutes * 100)
+                    .round();
+          final comparisonText = previousMinutes == 0
+              ? (monthMinutes == 0
+                    ? 'Нет данных для сравнения'
+                    : 'Новая активность')
+              : '${comparisonPercent! >= 0 ? '+' : ''}$comparisonPercent%';
+          final averageSession = monthSessions.isEmpty
+              ? 0
+              : monthMinutes ~/ monthSessions.length;
+          final sessionMinutesByGame = <int, int>{};
+          for (final session in monthSessions) {
+            sessionMinutesByGame[session.gameId] =
+                (sessionMinutesByGame[session.gameId] ?? 0) +
+                session.durationMinutes;
+          }
+          final topSessionGames = sessionMinutesByGame.entries.toList()
+            ..sort((a, b) => b.value.compareTo(a.value));
+          return SingleChildScrollView(
+            padding: EdgeInsets.all(compact ? 16 : 30),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'ТВОЯ ИГРОВАЯ ЛЕТОПИСЬ',
+                      style: TextStyle(
+                        color: t.accent,
+                        fontSize: 10,
+                        letterSpacing: 2,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Opacity(
+                      opacity: .72,
+                      child: SvgPicture.asset(
+                        _themeExtraAsset(t),
+                        width: 22,
+                        height: 22,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'Статистика',
+                      style: TextStyle(
+                        color: t.text,
+                        fontSize: compact ? 25 : 31,
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed:
+                          games.any(
+                            (g) =>
+                                g.platform.toLowerCase().contains('steam') &&
+                                g.steamAppId != null &&
+                                g.genre.trim().isEmpty,
+                          )
+                          ? _syncMissingSteamGenres
+                          : null,
+                      icon: const Icon(Icons.category_outlined, size: 17),
+                      label: const Text('Заполнить жанры Steam'),
+                    ),
+                    FilledButton.icon(
+                      onPressed: games.isEmpty
+                          ? null
+                          : () => _addPlaySession(t, games),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Записать сессию'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  'Обзор библиотеки и твоего игрового времени',
+                  style: TextStyle(color: t.muted, fontSize: 12),
+                ),
+                const SizedBox(height: 7),
+                SizedBox(
+                  width: 300,
+                  child: _themeDivider(
+                    t,
+                    height: 24,
+                    opacity: .8,
+                    horizontalPadding: 0,
+                  ),
+                ),
                 const SizedBox(height: 12),
-                if (topGames.where((g) => (g.playtimeMinutes ?? 0) > 0).isEmpty) Text('Пока нет данных о времени. Подключи Steam и импортируй библиотеку.', style: TextStyle(color: t.muted, fontSize: 12))
-                else ...topGames.where((g) => (g.playtimeMinutes ?? 0) > 0).take(6).map((g) {
-                  final maxMinutes = topGames.first.playtimeMinutes ?? 1;
-                  final minutes = g.playtimeMinutes ?? 0;
-                  return Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [Expanded(child: Text(g.title, style: TextStyle(color: t.text, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis)), Text('${minutes ~/ 60} ч ${minutes % 60} мин', style: TextStyle(color: t.muted, fontSize: 11))]),
-                    const SizedBox(height: 6), ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(value: maxMinutes <= 0 ? 0 : minutes / maxMinutes, minHeight: 7, backgroundColor: t.panel, color: t.accent)),
-                  ]));
-                }),
-              ]))),
-              const SizedBox(height: 16),
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: _card(t, Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Статусы', style: TextStyle(color: t.text, fontSize: 16, fontWeight: FontWeight.w600)), const SizedBox(height: 12),
-                  if (statusCounts.isEmpty) Text('Нет игр', style: TextStyle(color: t.muted))
-                  else ...statusCounts.entries.map((e) => Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [Expanded(child: Text(e.key, style: TextStyle(color: t.muted, fontSize: 11))), Text('${e.value}', style: TextStyle(color: t.text, fontSize: 12, fontWeight: FontWeight.w600))]))),
-                ])))),
-                const SizedBox(width: 12),
-                Expanded(child: _card(t, Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [Expanded(child: Text('Жанры', style: TextStyle(color: t.text, fontSize: 16, fontWeight: FontWeight.w600))),
-                    TextButton.icon(onPressed: _genreSyncBusy ? null : _syncMissingSteamGenres,
-                      icon: _genreSyncBusy ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.sync, size: 15),
-                      label: Text(_genreSyncBusy ? '$_genreSyncDone/$_genreSyncTotal' : 'Загрузить'))]),
-                  if (_genreSyncBusy) Padding(padding: const EdgeInsets.only(bottom: 10), child: LinearProgressIndicator(value: _genreSyncTotal == 0 ? null : _genreSyncDone / _genreSyncTotal)),
-                  if (genreCounts.isEmpty) Text('Нет игр', style: TextStyle(color: t.muted))
-                  else ...sortedGenres.map((e) => Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [Expanded(child: Text(e.key, style: TextStyle(color: t.muted, fontSize: 11), maxLines: 1, overflow: TextOverflow.ellipsis)), Text('${e.value}', style: TextStyle(color: t.text, fontSize: 12, fontWeight: FontWeight.w600))]))),
-                ])))),
-              ]),
-              _card(t, Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Последние игровые сессии', style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w600)),
-                if (sessions.isEmpty) Text('Пока нет записей. Добавляй сессии вручную, чтобы отслеживать активность по дням.', style: TextStyle(color: t.muted, fontSize: 12))
-                else ...sessions.take(8).map((s) {
-                  final game = games.where((g) => g.id == s.gameId).firstOrNull;
-                  return ListTile(dense: true, contentPadding: EdgeInsets.zero, onTap: () => _addPlaySession(t, games, s), title: Text(game?.title ?? 'Удалённая игра', style: TextStyle(color: t.text, fontSize: 12)), subtitle: Text('${s.playedAt.day.toString().padLeft(2,'0')}.${s.playedAt.month.toString().padLeft(2,'0')}.${s.playedAt.year}${s.note.isEmpty ? '' : ' · ${s.note}'}', style: TextStyle(color: t.muted, fontSize: 10)), trailing: Row(mainAxisSize: MainAxisSize.min, children: [Text('${s.durationMinutes} мин', style: TextStyle(color: t.accent, fontSize: 11)), IconButton(tooltip: 'Удалить запись', onPressed: () async { await GameStore.instance.deletePlaySession(s.id!); if (mounted) setState(() { refresh++; }); }, icon: Icon(Icons.delete_outline, color: t.muted, size: 18))]));
-                }),
-              ]))),
-            ]));
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    _stat(t, 'ИГР В БИБЛИОТЕКЕ', '${games.length}', 'games'),
+                    _stat(t, 'ЗАВЕРШЕНО', '$completed', 'success'),
+                    _stat(
+                      t,
+                      'ВРЕМЯ В STEAM',
+                      '${steamMinutes ~/ 60} ч',
+                      'calendar',
+                    ),
+                    _stat(t, 'ЗАПИСАНО СЕССИЙ', '${sessions.length}', 'diary'),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                _card(
+                  t,
+                  Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Динамика игрового времени',
+                          style: TextStyle(
+                            color: t.text,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 7,
+                          children: [
+                            for (final option in [
+                              (7, '7 дней'),
+                              (30, '30 дней'),
+                              (0, 'Всё время'),
+                            ])
+                              ChoiceChip(
+                                label: Text(option.$2),
+                                selected: _statisticsPeriodDays == option.$1,
+                                onSelected: (_) => setState(
+                                  () => _statisticsPeriodDays = option.$1,
+                                ),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '${monthMinutes ~/ 60} ч ${monthMinutes % 60} мин записано за выбранный период',
+                          style: TextStyle(color: t.muted, fontSize: 11),
+                        ),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          height: 128,
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: SizedBox(
+                              width: activityValues.length * 44.0 < 300
+                                  ? 300
+                                  : activityValues.length * 44.0,
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: List.generate(activityValues.length, (
+                                  i,
+                                ) {
+                                  final value = activityValues[i];
+                                  final height = maxDay == 0
+                                      ? 4.0
+                                      : (value / maxDay * 88).clamp(4.0, 88.0);
+                                  return Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 3,
+                                      ),
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.end,
+                                        children: [
+                                          Text(
+                                            value == 0 ? '' : '${value}м',
+                                            style: TextStyle(
+                                              color: t.muted,
+                                              fontSize: 8,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 5),
+                                          Container(
+                                            height: height,
+                                            decoration: BoxDecoration(
+                                              color: t.accent.withValues(
+                                                alpha: value == 0 ? .18 : .85,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(7),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 7),
+                                          Text(
+                                            activityLabels[i],
+                                            style: TextStyle(
+                                              color: t.muted,
+                                              fontSize: 9,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                }),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _card(
+                  t,
+                  Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Сравнение с предыдущим периодом',
+                          style: TextStyle(
+                            color: t.text,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          _statisticsPeriodDays == 0
+                              ? 'Текущая история против такого же отрезка до первой записи'
+                              : 'Текущие $_statisticsPeriodDays дней против предыдущих $_statisticsPeriodDays дней',
+                          style: TextStyle(color: t.muted, fontSize: 11),
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'ТЕКУЩИЙ ПЕРИОД',
+                                    style: TextStyle(
+                                      color: t.muted,
+                                      fontSize: 9,
+                                      letterSpacing: 1,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${monthMinutes ~/ 60} ч ${monthMinutes % 60} мин',
+                                    style: TextStyle(
+                                      color: t.text,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'ПРЕДЫДУЩИЙ',
+                                    style: TextStyle(
+                                      color: t.muted,
+                                      fontSize: 9,
+                                      letterSpacing: 1,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${previousMinutes ~/ 60} ч ${previousMinutes % 60} мин',
+                                    style: TextStyle(
+                                      color: t.text,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Icon(
+                                  comparisonPercent == null ||
+                                          comparisonPercent == 0
+                                      ? Icons.remove_circle_outline
+                                      : comparisonPercent > 0
+                                      ? Icons.trending_up
+                                      : Icons.trending_down,
+                                  color: t.accent,
+                                  size: 22,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  comparisonText,
+                                  style: TextStyle(
+                                    color: t.accent,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    _stat(
+                      t,
+                      'АКТИВНЫХ ДНЕЙ · ${periodLabel.toUpperCase()}',
+                      '$activeDays',
+                      'calendar',
+                    ),
+                    _stat(
+                      t,
+                      'СРЕДНЯЯ СЕССИЯ · ${periodLabel.toUpperCase()}',
+                      '${averageSession ~/ 60} ч ${averageSession % 60} мин',
+                      'clock',
+                    ),
+                    _stat(
+                      t,
+                      'ЗАПИСАНО · ${periodLabel.toUpperCase()}',
+                      '${monthMinutes ~/ 60} ч ${monthMinutes % 60} мин',
+                      'diary',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _card(
+                  t,
+                  Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Игры по записанным сессиям · $periodLabel',
+                          style: TextStyle(
+                            color: t.text,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        if (topSessionGames.isEmpty)
+                          Text(
+                            'За выбранный период пока нет записанных сессий.',
+                            style: TextStyle(color: t.muted, fontSize: 12),
+                          )
+                        else
+                          ...topSessionGames.take(6).map((entry) {
+                            final game = games
+                                .where((g) => g.id == entry.key)
+                                .firstOrNull;
+                            final maxMinutes = topSessionGames.first.value;
+                            final minutes = entry.value;
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          game?.title ?? 'Удалённая игра',
+                                          style: TextStyle(
+                                            color: t.text,
+                                            fontSize: 12,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${minutes ~/ 60} ч ${minutes % 60} мин',
+                                        style: TextStyle(
+                                          color: t.muted,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(5),
+                                    child: LinearProgressIndicator(
+                                      value: maxMinutes <= 0
+                                          ? 0
+                                          : minutes / maxMinutes,
+                                      minHeight: 7,
+                                      backgroundColor: t.panel,
+                                      color: t.accent,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _card(
+                  t,
+                  Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Общее время в Steam',
+                          style: TextStyle(
+                            color: t.text,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        if (topGames.every(
+                          (g) => (g.playtimeMinutes ?? 0) <= 0,
+                        ))
+                          Text(
+                            'Steam пока не передал данные о времени.',
+                            style: TextStyle(color: t.muted, fontSize: 12),
+                          )
+                        else
+                          ...topGames
+                              .where((g) => (g.playtimeMinutes ?? 0) > 0)
+                              .take(5)
+                              .map((game) {
+                                final minutes = game.playtimeMinutes ?? 0;
+                                final maximum =
+                                    topGames.first.playtimeMinutes ?? 1;
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              game.title,
+                                              style: TextStyle(
+                                                color: t.text,
+                                                fontSize: 12,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                          Text(
+                                            '${minutes ~/ 60} ч ${minutes % 60} мин',
+                                            style: TextStyle(
+                                              color: t.muted,
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 5),
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(5),
+                                        child: LinearProgressIndicator(
+                                          value: maximum <= 0
+                                              ? 0
+                                              : minutes / maximum,
+                                          minHeight: 6,
+                                          backgroundColor: t.panel,
+                                          color: t.accent,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: _card(
+                        t,
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Статусы',
+                                style: TextStyle(
+                                  color: t.text,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              if (statusCounts.isEmpty)
+                                Text(
+                                  'Нет игр',
+                                  style: TextStyle(color: t.muted),
+                                )
+                              else
+                                ...statusCounts.entries.map(
+                                  (e) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            e.key,
+                                            style: TextStyle(
+                                              color: t.muted,
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                        ),
+                                        Text(
+                                          '${e.value}',
+                                          style: TextStyle(
+                                            color: t.text,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _card(
+                        t,
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      'Жанры',
+                                      style: TextStyle(
+                                        color: t.text,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: _genreSyncBusy
+                                        ? 'Загрузка жанров'
+                                        : 'Загрузить жанры Steam',
+                                    visualDensity: VisualDensity.compact,
+                                    constraints: const BoxConstraints.tightFor(
+                                      width: 30,
+                                      height: 30,
+                                    ),
+                                    padding: EdgeInsets.zero,
+                                    onPressed: _genreSyncBusy
+                                        ? null
+                                        : _syncMissingSteamGenres,
+                                    icon: _genreSyncBusy
+                                        ? const SizedBox(
+                                            width: 14,
+                                            height: 14,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : const Icon(Icons.sync, size: 17),
+                                  ),
+                                ],
+                              ),
+                              if (_genreSyncBusy)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: LinearProgressIndicator(
+                                    value: _genreSyncTotal == 0
+                                        ? null
+                                        : _genreSyncDone / _genreSyncTotal,
+                                    minHeight: 3,
+                                  ),
+                                ),
+                              if (genreCounts.isEmpty)
+                                Text(
+                                  'Нет игр',
+                                  style: TextStyle(color: t.muted),
+                                )
+                              else
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: sortedGenres.map((e) {
+                                    return Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: t.panel,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          ConstrainedBox(
+                                            constraints: const BoxConstraints(
+                                              maxWidth: 125,
+                                            ),
+                                            child: Text(
+                                              e.key,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: t.muted,
+                                                fontSize: 10,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            '${e.value}',
+                                            style: TextStyle(
+                                              color: t.text,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                _card(
+                  t,
+                  Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Последние игровые сессии',
+                          style: TextStyle(
+                            color: t.text,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (sessions.isEmpty)
+                          Text(
+                            'Пока нет записей. Добавляй сессии вручную, чтобы отслеживать активность по дням.',
+                            style: TextStyle(color: t.muted, fontSize: 12),
+                          )
+                        else
+                          ...sessions.take(8).map((s) {
+                            final game = games
+                                .where((g) => g.id == s.gameId)
+                                .firstOrNull;
+                            return ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              onTap: () => _addPlaySession(t, games, s),
+                              title: Text(
+                                game?.title ?? 'Удалённая игра',
+                                style: TextStyle(color: t.text, fontSize: 12),
+                              ),
+                              subtitle: Text(
+                                '${s.playedAt.day.toString().padLeft(2, '0')}.${s.playedAt.month.toString().padLeft(2, '0')}.${s.playedAt.year}${s.note.isEmpty ? '' : ' · ${s.note}'}',
+                                style: TextStyle(color: t.muted, fontSize: 10),
+                              ),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    '${s.durationMinutes} мин',
+                                    style: TextStyle(
+                                      color: t.accent,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Удалить запись',
+                                    onPressed: () async {
+                                      await GameStore.instance
+                                          .deletePlaySession(s.id!);
+                                      if (mounted)
+                                        setState(() {
+                                          refresh++;
+                                        });
+                                    },
+                                    icon: Icon(
+                                      Icons.delete_outline,
+                                      color: t.muted,
+                                      size: 18,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
         },
       );
     },
   );
 
-  Future<void> _addPlaySession(RealmTheme t, List<Game> games, [PlaySession? existing]) async {
+  Future<void> _addPlaySession(
+    RealmTheme t,
+    List<Game> games, [
+    PlaySession? existing,
+  ]) async {
     if (games.isEmpty) return;
     int? gameId = existing?.gameId ?? games.first.id;
     DateTime playedAt = existing?.playedAt ?? DateTime.now();
-    final duration = TextEditingController(text: '${existing?.durationMinutes ?? 60}');
+    final duration = TextEditingController(
+      text: '${existing?.durationMinutes ?? 60}',
+    );
     final note = TextEditingController(text: existing?.note ?? '');
-    final saved = await showDialog<bool>(context: context, builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, update) => AlertDialog(
-      backgroundColor: t.surface, title: Text('Новая игровая сессия', style: TextStyle(color: t.text)),
-      content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
-        DropdownButtonFormField<int>(initialValue: gameId, isExpanded: true, decoration: const InputDecoration(labelText: 'Игра'),
-          items: games.map((g) => DropdownMenuItem(value: g.id, child: Text(g.title, overflow: TextOverflow.ellipsis))).toList(), onChanged: (v) => update(() => gameId = v)),
-        const SizedBox(height: 12), TextField(controller: duration, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Длительность, минут')),
-        const SizedBox(height: 12), TextField(controller: note, decoration: const InputDecoration(labelText: 'Заметка (необязательно)')),
-        const SizedBox(height: 8), Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () async { final d = await showDatePicker(context: dialogContext, initialDate: playedAt, firstDate: DateTime(2000), lastDate: DateTime.now()); if (d != null) update(() => playedAt = DateTime(d.year,d.month,d.day,playedAt.hour,playedAt.minute)); }, icon: const Icon(Icons.calendar_today, size: 16), label: Text('${playedAt.day.toString().padLeft(2,'0')}.${playedAt.month.toString().padLeft(2,'0')}.${playedAt.year}'))),
-      ])),
-      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
-        FilledButton(onPressed: () { final mins = int.tryParse(duration.text.trim()); if (gameId != null && mins != null && mins > 0) Navigator.pop(dialogContext, true); }, child: const Text('Сохранить'))],
-    )));
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, update) => AlertDialog(
+          backgroundColor: t.surface,
+          title: Text('Новая игровая сессия', style: TextStyle(color: t.text)),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<int>(
+                  initialValue: gameId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Игра'),
+                  items: games
+                      .map(
+                        (g) => DropdownMenuItem(
+                          value: g.id,
+                          child: Text(g.title, overflow: TextOverflow.ellipsis),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) => update(() => gameId = v),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: duration,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Длительность, минут',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: note,
+                  decoration: const InputDecoration(
+                    labelText: 'Заметка (необязательно)',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () async {
+                      final d = await showDatePicker(
+                        context: dialogContext,
+                        initialDate: playedAt,
+                        firstDate: DateTime(2000),
+                        lastDate: DateTime.now(),
+                      );
+                      if (d != null)
+                        update(
+                          () => playedAt = DateTime(
+                            d.year,
+                            d.month,
+                            d.day,
+                            playedAt.hour,
+                            playedAt.minute,
+                          ),
+                        );
+                    },
+                    icon: const Icon(Icons.calendar_today, size: 16),
+                    label: Text(
+                      '${playedAt.day.toString().padLeft(2, '0')}.${playedAt.month.toString().padLeft(2, '0')}.${playedAt.year}',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final mins = int.tryParse(duration.text.trim());
+                if (gameId != null && mins != null && mins > 0)
+                  Navigator.pop(dialogContext, true);
+              },
+              child: const Text('Сохранить'),
+            ),
+          ],
+        ),
+      ),
+    );
     if (saved == true && gameId != null) {
       final mins = int.parse(duration.text.trim());
-      final session = PlaySession(id: existing?.id, gameId: gameId!, durationMinutes: mins, playedAt: playedAt, note: note.text.trim());
+      final session = PlaySession(
+        id: existing?.id,
+        gameId: gameId!,
+        durationMinutes: mins,
+        playedAt: playedAt,
+        note: note.text.trim(),
+      );
       if (existing == null) {
         await GameStore.instance.addPlaySession(session);
       } else {
         await GameStore.instance.updatePlaySession(session);
       }
-      if (mounted) setState(() { refresh++; });
+      if (mounted)
+        setState(() {
+          refresh++;
+        });
     }
-    duration.dispose(); note.dispose();
+    duration.dispose();
+    note.dispose();
   }
 
   Widget _gamePicker({
@@ -1030,37 +3066,106 @@ class _ShellState extends State<Shell>{
           builder: (dialogContext) => StatefulBuilder(
             builder: (dialogContext, update) {
               final query = search.text.trim().toLowerCase();
-              final filtered = games.where((g) => g.title.toLowerCase().contains(query)).toList();
+              final filtered = games
+                  .where((g) => g.title.toLowerCase().contains(query))
+                  .toList();
               return AlertDialog(
                 backgroundColor: theme.surface,
-                title: Text('Выбрать игру', style: TextStyle(color: theme.text)),
-                content: SizedBox(width: 460, height: 420,
-                  child: Column(children: [
-                    TextField(controller: search, autofocus: true,
-                      onChanged: (_) => update(() {}),
-                      decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Поиск по названию')),
-                    const SizedBox(height: 10),
-                    Expanded(child: ListView(children: [
-                      if (allowNone) ListTile(
-                        leading: Icon(Icons.link_off, color: theme.muted),
-                        title: Text(noneLabel, style: TextStyle(color: theme.text)),
-                        onTap: () => Navigator.pop(dialogContext, -1)),
-                      ...filtered.map((g) => ListTile(
-                        selected: g.id == selectedId, selectedTileColor: theme.panel,
-                        leading: ClipRRect(borderRadius: BorderRadius.circular(7),
-                          child: g.iconUrl != null && g.iconUrl!.isNotEmpty
-                            ? Image.network(g.iconUrl!, width: 42, height: 42, fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => _gamePickerFallback(theme))
-                            : _gamePickerFallback(theme)),
-                        title: Text(g.title, style: TextStyle(color: theme.text), maxLines: 1, overflow: TextOverflow.ellipsis),
-                        subtitle: Text('${g.platform} · ${g.status}', style: TextStyle(color: theme.muted, fontSize: 11)),
-                        trailing: g.id == selectedId ? Icon(Icons.check_circle, color: theme.accent) : null,
-                        onTap: () => Navigator.pop(dialogContext, g.id))),
-                      if (filtered.isEmpty) Padding(padding: const EdgeInsets.all(20),
-                        child: Text('Ничего не найдено', textAlign: TextAlign.center, style: TextStyle(color: theme.muted))),
-                    ])),
-                  ])),
-                actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Отмена'))],
+                title: Text(
+                  'Выбрать игру',
+                  style: TextStyle(color: theme.text),
+                ),
+                content: SizedBox(
+                  width: 460,
+                  height: 420,
+                  child: Column(
+                    children: [
+                      TextField(
+                        controller: search,
+                        autofocus: true,
+                        onChanged: (_) => update(() {}),
+                        decoration: const InputDecoration(
+                          prefixIcon: Icon(Icons.search),
+                          hintText: 'Поиск по названию',
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Expanded(
+                        child: ListView(
+                          children: [
+                            if (allowNone)
+                              ListTile(
+                                leading: Icon(
+                                  Icons.link_off,
+                                  color: theme.muted,
+                                ),
+                                title: Text(
+                                  noneLabel,
+                                  style: TextStyle(color: theme.text),
+                                ),
+                                onTap: () => Navigator.pop(dialogContext, -1),
+                              ),
+                            ...filtered.map(
+                              (g) => ListTile(
+                                selected: g.id == selectedId,
+                                selectedTileColor: theme.panel,
+                                leading: ClipRRect(
+                                  borderRadius: BorderRadius.circular(7),
+                                  child:
+                                      g.iconUrl != null && g.iconUrl!.isNotEmpty
+                                      ? Image.network(
+                                          g.iconUrl!,
+                                          width: 42,
+                                          height: 42,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, _, _) =>
+                                              _gamePickerFallback(theme),
+                                        )
+                                      : _gamePickerFallback(theme),
+                                ),
+                                title: Text(
+                                  g.title,
+                                  style: TextStyle(color: theme.text),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Text(
+                                  '${g.platform} · ${g.status}',
+                                  style: TextStyle(
+                                    color: theme.muted,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                                trailing: g.id == selectedId
+                                    ? Icon(
+                                        Icons.check_circle,
+                                        color: theme.accent,
+                                      )
+                                    : null,
+                                onTap: () => Navigator.pop(dialogContext, g.id),
+                              ),
+                            ),
+                            if (filtered.isEmpty)
+                              Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: Text(
+                                  'Ничего не найдено',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: theme.muted),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('Отмена'),
+                  ),
+                ],
               );
             },
           ),
@@ -1069,255 +3174,794 @@ class _ShellState extends State<Shell>{
         if (result != null) onChanged(result < 0 ? null : result);
       },
       child: InputDecorator(
-        decoration: InputDecoration(labelText: label, suffixIcon: Icon(Icons.expand_more, color: theme.accent)),
-        child: Row(children: [
-          if (selected?.iconUrl != null && selected!.iconUrl!.isNotEmpty)
-            ClipRRect(borderRadius: BorderRadius.circular(6),
-              child: Image.network(selected.iconUrl!, width: 34, height: 34, fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => _gamePickerFallback(theme, size: 34)))
-          else _gamePickerFallback(theme, size: 34),
-          const SizedBox(width: 10),
-          Expanded(child: Text(selected?.title ?? (allowNone ? noneLabel : 'Выбрать игру'),
-            style: TextStyle(color: selected == null ? theme.muted : theme.text),
-            maxLines: 1, overflow: TextOverflow.ellipsis)),
-        ]),
+        decoration: InputDecoration(
+          labelText: label,
+          suffixIcon: Icon(Icons.expand_more, color: theme.accent),
+        ),
+        child: Row(
+          children: [
+            if (selected?.iconUrl != null && selected!.iconUrl!.isNotEmpty)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: Image.network(
+                  selected.iconUrl!,
+                  width: 34,
+                  height: 34,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) =>
+                      _gamePickerFallback(theme, size: 34),
+                ),
+              )
+            else
+              _gamePickerFallback(theme, size: 34),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                selected?.title ?? (allowNone ? noneLabel : 'Выбрать игру'),
+                style: TextStyle(
+                  color: selected == null ? theme.muted : theme.text,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _gamePickerFallback(RealmTheme theme, {double size = 42}) =>
-    Container(width: size, height: size, color: theme.panel,
-      child: Icon(Icons.sports_esports_outlined, color: theme.accent, size: size * .55));
+  Widget _gamePickerFallback(RealmTheme theme, {double size = 42}) => Container(
+    width: size,
+    height: size,
+    color: theme.panel,
+    child: Icon(
+      Icons.sports_esports_outlined,
+      color: theme.accent,
+      size: size * .55,
+    ),
+  );
 
-  Widget _achievementsPage(RealmTheme t, bool compact) =>
-    FutureBuilder<List<Game>>(future: GameStore.instance.games(), builder: (context, gs) {
+  Widget _achievementsPage(
+    RealmTheme t,
+    bool compact,
+  ) => FutureBuilder<List<Game>>(
+    future: GameStore.instance.games(),
+    builder: (context, gs) {
       final games = gs.data ?? [];
-      if (gs.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-      if (games.isEmpty) return Center(child: Text('Сначала добавь игры в библиотеку.', style: TextStyle(color: t.muted)));
-      final selectedId = games.any((g) => g.id == _achievementGameId) ? _achievementGameId! : games.first.id!;
+      if (gs.connectionState == ConnectionState.waiting)
+        return const Center(child: CircularProgressIndicator());
+      if (games.isEmpty)
+        return Center(
+          child: Text(
+            'Сначала добавь игры в библиотеку.',
+            style: TextStyle(color: t.muted),
+          ),
+        );
+      final selectedId = games.any((g) => g.id == _achievementGameId)
+          ? _achievementGameId!
+          : games.first.id!;
       final game = games.firstWhere((g) => g.id == selectedId);
-      return FutureBuilder<List<RealmAchievement>>(key: ValueKey('ach-\$refresh-\$selectedId'),
-        future: GameStore.instance.achievements(gameId: selectedId), builder: (context, snap) {
-        final items = snap.data ?? [];
-        final unlocked = items.where((a) => a.achieved).length;
-        final steam = items.where((a) => a.source == 'steam').toList();
-        final custom = items.where((a) => a.source == 'custom').toList();
-        final progress = items.isEmpty ? 0.0 : unlocked / items.length;
-        return SingleChildScrollView(padding: EdgeInsets.all(compact ? 18 : 30),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('КОЛЛЕКЦИЯ ТРОФЕЕВ', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 2)),
-            const SizedBox(height: 7),
-            Text('Достижения', style: TextStyle(color: t.text, fontSize: 29)),
-            Text('Собирай игровые награды и отмечай собственные цели.', style: TextStyle(color: t.muted, fontSize: 12)),
-            const SizedBox(height: 20),
-            _card(t, Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('ВЫБРАННАЯ ИГРА', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 1.5)),
-              _gamePicker(theme: t, games: games, selectedId: selectedId,
-                onChanged: (v) => setState(() => _achievementGameId = v)),
-              const SizedBox(height: 14),
-              Row(children: [
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${unlocked} из ${items.length} получено', style: TextStyle(color: t.text, fontSize: 16, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 7),
-                  ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: progress, minHeight: 8, backgroundColor: t.panel, color: t.accent)),
-                ])),
-                const SizedBox(width: 14),
-                Text('${(progress * 100).round()}%', style: TextStyle(color: t.accent, fontSize: 19, fontWeight: FontWeight.w600)),
-              ]),
-              const SizedBox(height: 14),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                if (game.steamAppId != null) FilledButton.icon(
-                  onPressed: _achievementSyncing || _steamProfile == null ? null : () => _syncAchievements(game),
-                  icon: _achievementSyncing ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.sync, size: 17),
-                  label: Text(_achievementSyncing ? 'Синхронизация…' : 'Синхронизировать Steam')),
-                OutlinedButton.icon(onPressed: () => _editCustomAchievement(t, game, null),
-                  icon: const Icon(Icons.add, size: 17), label: const Text('Своё достижение')),
-              ]),
-              if (game.steamAppId != null && _steamProfile == null)
-                Padding(padding: const EdgeInsets.only(top: 8), child: Text('Подключи Steam в настройках, чтобы импортировать достижения.', style: TextStyle(color: t.muted, fontSize: 11))),
-            ]))),
-            const SizedBox(height: 20),
-            if (snap.connectionState == ConnectionState.waiting) const Center(child: CircularProgressIndicator()),
-            if (items.isEmpty && snap.connectionState == ConnectionState.done)
-              _card(t, Padding(padding: const EdgeInsets.all(25), child: Center(child: Column(children: [
-                ThemeIcon(theme: t, name: 'success', size: 38), const SizedBox(height: 10),
-                Text('Пока нет достижений', style: TextStyle(color: t.text, fontSize: 16)),
-                Text(game.steamAppId == null ? 'Добавь собственные достижения для этой игры.' : 'Синхронизируй Steam или добавь собственные цели.', textAlign: TextAlign.center, style: TextStyle(color: t.muted, fontSize: 12)),
-              ])))),
-            if (steam.isNotEmpty) ...[
-              Text('STEAM', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 1.7)),
-              const SizedBox(height: 9), ...steam.map((a) => _achievementTile(t, a)),
-            ],
-            if (custom.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Text('СОБСТВЕННЫЕ ДОСТИЖЕНИЯ', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 1.7)),
-              const SizedBox(height: 9), ...custom.map((a) => _achievementTile(t, a)),
-            ],
-          ]));
-      });
-    });
+      return FutureBuilder<List<RealmAchievement>>(
+        key: ValueKey('ach-\$refresh-\$selectedId'),
+        future: GameStore.instance.achievements(gameId: selectedId),
+        builder: (context, snap) {
+          final items = snap.data ?? [];
+          final unlocked = items.where((a) => a.achieved).length;
+          final steam = items.where((a) => a.source == 'steam').toList();
+          final custom = items.where((a) => a.source == 'custom').toList();
+          final progress = items.isEmpty ? 0.0 : unlocked / items.length;
+          return SingleChildScrollView(
+            padding: EdgeInsets.all(compact ? 18 : 30),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'КОЛЛЕКЦИЯ ТРОФЕЕВ',
+                  style: TextStyle(
+                    color: t.accent,
+                    fontSize: 10,
+                    letterSpacing: 2,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  'Достижения',
+                  style: TextStyle(color: t.text, fontSize: 29),
+                ),
+                Text(
+                  'Собирай игровые награды и отмечай собственные цели.',
+                  style: TextStyle(color: t.muted, fontSize: 12),
+                ),
+                const SizedBox(height: 20),
+                _card(
+                  t,
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'ВЫБРАННАЯ ИГРА',
+                          style: TextStyle(
+                            color: t.accent,
+                            fontSize: 10,
+                            letterSpacing: 1.5,
+                          ),
+                        ),
+                        _gamePicker(
+                          theme: t,
+                          games: games,
+                          selectedId: selectedId,
+                          onChanged: (v) =>
+                              setState(() => _achievementGameId = v),
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${unlocked} из ${items.length} получено',
+                                    style: TextStyle(
+                                      color: t.text,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 7),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: LinearProgressIndicator(
+                                      value: progress,
+                                      minHeight: 8,
+                                      backgroundColor: t.panel,
+                                      color: t.accent,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Text(
+                              '${(progress * 100).round()}%',
+                              style: TextStyle(
+                                color: t.accent,
+                                fontSize: 19,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            if (game.steamAppId != null)
+                              FilledButton.icon(
+                                onPressed:
+                                    _achievementSyncing || _steamProfile == null
+                                    ? null
+                                    : () => _syncAchievements(game),
+                                icon: _achievementSyncing
+                                    ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(Icons.sync, size: 17),
+                                label: Text(
+                                  _achievementSyncing
+                                      ? 'Синхронизация…'
+                                      : 'Синхронизировать Steam',
+                                ),
+                              ),
+                            OutlinedButton.icon(
+                              onPressed: () =>
+                                  _editCustomAchievement(t, game, null),
+                              icon: const Icon(Icons.add, size: 17),
+                              label: const Text('Своё достижение'),
+                            ),
+                          ],
+                        ),
+                        if (game.steamAppId != null && _steamProfile == null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              'Подключи Steam в настройках, чтобы импортировать достижения.',
+                              style: TextStyle(color: t.muted, fontSize: 11),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                if (snap.connectionState == ConnectionState.waiting)
+                  const Center(child: CircularProgressIndicator()),
+                if (items.isEmpty &&
+                    snap.connectionState == ConnectionState.done)
+                  _card(
+                    t,
+                    Padding(
+                      padding: const EdgeInsets.all(25),
+                      child: Center(
+                        child: Column(
+                          children: [
+                            ThemeIcon(theme: t, name: 'success', size: 38),
+                            const SizedBox(height: 10),
+                            Text(
+                              'Пока нет достижений',
+                              style: TextStyle(color: t.text, fontSize: 16),
+                            ),
+                            Text(
+                              game.steamAppId == null
+                                  ? 'Добавь собственные достижения для этой игры.'
+                                  : 'Синхронизируй Steam или добавь собственные цели.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: t.muted, fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                if (steam.isNotEmpty) ...[
+                  Text(
+                    'STEAM',
+                    style: TextStyle(
+                      color: t.accent,
+                      fontSize: 10,
+                      letterSpacing: 1.7,
+                    ),
+                  ),
+                  const SizedBox(height: 9),
+                  ...steam.map((a) => _achievementTile(t, a)),
+                ],
+                if (custom.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    'СОБСТВЕННЫЕ ДОСТИЖЕНИЯ',
+                    style: TextStyle(
+                      color: t.accent,
+                      fontSize: 10,
+                      letterSpacing: 1.7,
+                    ),
+                  ),
+                  const SizedBox(height: 9),
+                  ...custom.map((a) => _achievementTile(t, a)),
+                ],
+              ],
+            ),
+          );
+        },
+      );
+    },
+  );
 
-  Widget _achievementTile(RealmTheme t, RealmAchievement item) =>
-    Padding(padding: const EdgeInsets.only(bottom: 9), child: _card(t, Padding(
-      padding: const EdgeInsets.all(13), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        ClipRRect(borderRadius: BorderRadius.circular(9), child: item.iconUrl.isNotEmpty
-          ? Image.network(item.iconUrl, width: 48, height: 48, fit: BoxFit.cover, errorBuilder: (_, _, _) => _achievementFallback(t, item.achieved))
-          : _achievementFallback(t, item.achieved)),
-        const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(item.title, style: TextStyle(color: t.text, fontWeight: FontWeight.w600)),
-          if (item.description.isNotEmpty) ...[const SizedBox(height: 3), Text(item.description, style: TextStyle(color: t.muted, fontSize: 11))],
-          const SizedBox(height: 5),
-          Wrap(spacing: 10, runSpacing: 4, children: [
-            Text(item.achieved ? 'Получено' : 'Не получено', style: TextStyle(color: item.achieved ? t.accent : t.muted, fontSize: 10)),
-            if (item.source == 'steam' && item.rarity != null) Text('Редкость ${item.rarity!.toStringAsFixed(1)}%', style: TextStyle(color: t.muted, fontSize: 10)),
-            if (item.achieved && item.unlockTime > 0) Text(_achievementDate(item.unlockTime), style: TextStyle(color: t.muted, fontSize: 10)),
-          ]),
-        ])),
-        if (item.source == 'custom') PopupMenuButton<String>(
-          icon: Icon(Icons.more_vert, color: t.muted, size: 19),
-          onSelected: (action) async {
-            if (action == 'edit') await _editCustomAchievement(t, null, item);
-            if (action == 'delete') { await GameStore.instance.deleteAchievement(item.id!); if (mounted) setState(() => refresh++); }
-          },
-          itemBuilder: (_) => const [PopupMenuItem(value: 'edit', child: Text('Изменить')), PopupMenuItem(value: 'delete', child: Text('Удалить'))]),
-      ]))));
+  Widget _achievementTile(RealmTheme t, RealmAchievement item) => Padding(
+    padding: const EdgeInsets.only(bottom: 9),
+    child: _card(
+      t,
+      Padding(
+        padding: const EdgeInsets.all(13),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(9),
+              child: item.iconUrl.isNotEmpty
+                  ? Image.network(
+                      item.iconUrl,
+                      width: 48,
+                      height: 48,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) =>
+                          _achievementFallback(t, item.achieved),
+                    )
+                  : _achievementFallback(t, item.achieved),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    style: TextStyle(
+                      color: t.text,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (item.description.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      item.description,
+                      style: TextStyle(color: t.muted, fontSize: 11),
+                    ),
+                  ],
+                  const SizedBox(height: 5),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 4,
+                    children: [
+                      Text(
+                        item.achieved ? 'Получено' : 'Не получено',
+                        style: TextStyle(
+                          color: item.achieved ? t.accent : t.muted,
+                          fontSize: 10,
+                        ),
+                      ),
+                      if (item.source == 'steam' && item.rarity != null)
+                        Text(
+                          'Редкость ${item.rarity!.toStringAsFixed(1)}%',
+                          style: TextStyle(color: t.muted, fontSize: 10),
+                        ),
+                      if (item.achieved && item.unlockTime > 0)
+                        Text(
+                          _achievementDate(item.unlockTime),
+                          style: TextStyle(color: t.muted, fontSize: 10),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            if (item.source == 'custom')
+              PopupMenuButton<String>(
+                icon: Icon(Icons.more_vert, color: t.muted, size: 19),
+                onSelected: (action) async {
+                  if (action == 'edit')
+                    await _editCustomAchievement(t, null, item);
+                  if (action == 'delete') {
+                    await GameStore.instance.deleteAchievement(item.id!);
+                    if (mounted) setState(() => refresh++);
+                  }
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'edit', child: Text('Изменить')),
+                  PopupMenuItem(value: 'delete', child: Text('Удалить')),
+                ],
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
 
-  Widget _achievementFallback(RealmTheme t, bool achieved) =>
-    Container(width: 48, height: 48, color: t.panel,
-      child: Icon(achieved ? Icons.emoji_events : Icons.lock_outline, color: achieved ? t.accent : t.muted, size: 25));
+  Widget _achievementFallback(RealmTheme t, bool achieved) => Container(
+    width: 48,
+    height: 48,
+    color: t.panel,
+    child: Icon(
+      achieved ? Icons.emoji_events : Icons.lock_outline,
+      color: achieved ? t.accent : t.muted,
+      size: 25,
+    ),
+  );
 
   String _achievementDate(int timestamp) {
-    final date = DateTime.fromMillisecondsSinceEpoch(timestamp * 1000).toLocal();
+    final date = DateTime.fromMillisecondsSinceEpoch(timestamp * 1000)
+        .toLocal();
     return 'Получено ${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}';
   }
 
   Future<bool> _syncAchievements(Game game) async {
-    if (game.steamAppId == null || _steamProfile == null || _achievementSyncing) return false;
+    if (game.steamAppId == null || _steamProfile == null || _achievementSyncing)
+      return false;
     setState(() => _achievementSyncing = true);
     var success = false;
     try {
       final result = await SteamService.instance.achievements(game.steamAppId!);
-      await GameStore.instance.syncSteamAchievements(game.id!, result.achievements);
+      await GameStore.instance.syncSteamAchievements(
+        game.id!,
+        result.achievements,
+      );
       success = true;
       if (mounted) {
         setState(() => refresh++);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Синхронизировано достижений: ${result.achievements.length}')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Синхронизировано достижений: ${result.achievements.length}',
+            ),
+          ),
+        );
       }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))));
-    } finally { if (mounted) setState(() => _achievementSyncing = false); }
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.toString().replaceFirst('Exception: ', '')),
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => _achievementSyncing = false);
+    }
     return success;
   }
 
-  Future<void> _editCustomAchievement(RealmTheme t, Game? game, RealmAchievement? existing) async {
+  Future<void> _editCustomAchievement(
+    RealmTheme t,
+    Game? game,
+    RealmAchievement? existing,
+  ) async {
     final games = await GameStore.instance.games();
+    final characters = await GameStore.instance.characters();
+    final diaryEntries = await GameStore.instance.diaryEntries();
     if (games.isEmpty) return;
     final title = TextEditingController(text: existing?.title ?? '');
-    final description = TextEditingController(text: existing?.description ?? '');
+    final description = TextEditingController(
+      text: existing?.description ?? '',
+    );
     int gameId = existing?.gameId ?? game?.id ?? games.first.id!;
     bool achieved = existing?.achieved ?? false;
+    int? characterId = existing?.characterId;
+    int? diaryEntryId = existing?.diaryEntryId;
     final form = GlobalKey<FormState>();
-    final saved = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
-      builder: (ctx, update) => AlertDialog(backgroundColor: t.surface,
-        title: Text(existing == null ? 'Новое достижение' : 'Изменить достижение', style: TextStyle(color: t.text)),
-        content: SizedBox(width: 480, child: Form(key: form, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextFormField(controller: title, decoration: const InputDecoration(labelText: 'Название'), validator: (v) => v == null || v.trim().isEmpty ? 'Укажи название' : null),
-          TextFormField(controller: description, maxLines: 3, decoration: const InputDecoration(labelText: 'Описание')),
-          if (game == null) DropdownButtonFormField<int>(value: gameId,
-            items: games.map((g) => DropdownMenuItem(value: g.id, child: Text(g.title))).toList(),
-            onChanged: (v) => update(() => gameId = v!), decoration: const InputDecoration(labelText: 'Игра')),
-          CheckboxListTile(value: achieved, contentPadding: EdgeInsets.zero, title: const Text('Уже получено'),
-            onChanged: (v) => update(() => achieved = v ?? false)),
-        ])))),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена')),
-          FilledButton(onPressed: () { if (form.currentState!.validate()) Navigator.pop(ctx, true); }, child: const Text('Сохранить')),
-        ],
-      )));
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) => AlertDialog(
+          backgroundColor: t.surface,
+          title: Text(
+            existing == null ? 'Новое достижение' : 'Изменить достижение',
+            style: TextStyle(color: t.text),
+          ),
+          content: SizedBox(
+            width: 480,
+            child: Form(
+              key: form,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextFormField(
+                      controller: title,
+                      decoration: const InputDecoration(labelText: 'Название'),
+                      validator: (v) => v == null || v.trim().isEmpty
+                          ? 'Укажи название'
+                          : null,
+                    ),
+                    TextFormField(
+                      controller: description,
+                      maxLines: 3,
+                      decoration: const InputDecoration(labelText: 'Описание'),
+                    ),
+                    if (game == null)
+                      DropdownButtonFormField<int>(
+                        value: gameId,
+                        items: games
+                            .map(
+                              (g) => DropdownMenuItem(
+                                value: g.id,
+                                child: Text(g.title),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (v) => update(() {
+                          gameId = v!;
+                          if (!characters.any(
+                            (c) => c.id == characterId && c.gameId == gameId,
+                          ))
+                            characterId = null;
+                          if (!diaryEntries.any(
+                            (e) => e.id == diaryEntryId && e.gameId == gameId,
+                          ))
+                            diaryEntryId = null;
+                        }),
+                        decoration: const InputDecoration(labelText: 'Игра'),
+                      ),
+                    DropdownButtonFormField<int?>(
+                      value: characterId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Связанный персонаж',
+                      ),
+                      items: [
+                        const DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text('Без персонажа'),
+                        ),
+                        ...characters
+                            .where((c) => c.gameId == gameId)
+                            .map(
+                              (c) => DropdownMenuItem<int?>(
+                                value: c.id,
+                                child: Text(c.name),
+                              ),
+                            ),
+                      ],
+                      onChanged: (v) => update(() => characterId = v),
+                    ),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<int?>(
+                      value: diaryEntryId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Запись дневника',
+                      ),
+                      items: [
+                        const DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text('Без записи дневника'),
+                        ),
+                        ...diaryEntries
+                            .where((e) => e.gameId == gameId)
+                            .map(
+                              (e) => DropdownMenuItem<int?>(
+                                value: e.id,
+                                child: Text(
+                                  e.title,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                      ],
+                      onChanged: (v) => update(() => diaryEntryId = v),
+                    ),
+                    CheckboxListTile(
+                      value: achieved,
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Уже получено'),
+                      onChanged: (v) => update(() => achieved = v ?? false),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (form.currentState!.validate()) Navigator.pop(ctx, true);
+              },
+              child: const Text('Сохранить'),
+            ),
+          ],
+        ),
+      ),
+    );
     if (saved == true) {
-      await GameStore.instance.saveCustomAchievement(RealmAchievement(
-        id: existing?.id, gameId: gameId, source: 'custom', title: title.text.trim(),
-        description: description.text.trim(), achieved: achieved,
-        unlockTime: achieved ? (existing?.unlockTime ?? DateTime.now().millisecondsSinceEpoch ~/ 1000) : 0));
+      await GameStore.instance.saveCustomAchievement(
+        RealmAchievement(
+          id: existing?.id,
+          gameId: gameId,
+          source: 'custom',
+          title: title.text.trim(),
+          description: description.text.trim(),
+          characterId: characterId,
+          diaryEntryId: diaryEntryId,
+          achieved: achieved,
+          unlockTime: achieved
+              ? (existing?.unlockTime ??
+                    DateTime.now().millisecondsSinceEpoch ~/ 1000)
+              : 0,
+        ),
+      );
       if (mounted) setState(() => refresh++);
     }
-    title.dispose(); description.dispose();
+    title.dispose();
+    description.dispose();
   }
 
-  Widget _diaryPage(RealmTheme t, bool compact) =>
-    FutureBuilder<List<DiaryEntry>>(
-      key: ValueKey(refresh), future: GameStore.instance.diaryEntries(),
-      builder: (context, snapshot) {
-        final entries = snapshot.data ?? [];
-        return SingleChildScrollView(padding: EdgeInsets.all(compact ? 18 : 30),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('ХРОНИКИ ПРИКЛЮЧЕНИЙ', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 2)),
-                const SizedBox(height: 7),
-                Text('Дневник прохождения', style: TextStyle(color: t.text, fontSize: 29)),
-                Text('События, заметки и воспоминания из игр.', style: TextStyle(color: t.muted, fontSize: 12)),
-              ])),
-              FilledButton.icon(onPressed: () => _editDiaryEntry(t, null),
-                icon: const Icon(Icons.add), label: const Text('Новая запись')),
-            ]),
+  Widget _diaryPage(
+    RealmTheme t,
+    bool compact,
+  ) => FutureBuilder<List<DiaryEntry>>(
+    key: ValueKey(refresh),
+    future: GameStore.instance.diaryEntries(),
+    builder: (context, snapshot) {
+      final entries = snapshot.data ?? [];
+      return SingleChildScrollView(
+        padding: EdgeInsets.all(compact ? 18 : 30),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'ХРОНИКИ ПРИКЛЮЧЕНИЙ',
+                        style: TextStyle(
+                          color: t.accent,
+                          fontSize: 10,
+                          letterSpacing: 2,
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      Text(
+                        'Дневник прохождения',
+                        style: TextStyle(color: t.text, fontSize: 29),
+                      ),
+                      Text(
+                        'События, заметки и воспоминания из игр.',
+                        style: TextStyle(color: t.muted, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                FilledButton.icon(
+                  onPressed: () => _editDiaryEntry(t, null),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Новая запись'),
+                ),
+              ],
+            ),
             const SizedBox(height: 22),
             if (snapshot.connectionState == ConnectionState.waiting)
               const Center(child: CircularProgressIndicator())
             else if (entries.isEmpty)
-              _card(t, Padding(padding: const EdgeInsets.all(32), child: Center(child: Column(children: [
-                ThemeIcon(theme: t, name: 'diary', size: 42),
-                const SizedBox(height: 12),
-                Text('История пока не началась', style: TextStyle(color: t.text, fontSize: 17)),
-                const SizedBox(height: 6),
-                Text('Добавляй игровые события, заметки и скриншоты.', style: TextStyle(color: t.muted, fontSize: 12)),
-              ]))))
-            else
-              ...entries.map((entry) => Padding(padding: const EdgeInsets.only(bottom: 12),
-                child: InkWell(borderRadius: BorderRadius.circular(14),
-                  onTap: () => _showDiaryEntry(t, entry),
-                  child: _card(t, Padding(padding: const EdgeInsets.all(17),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        Expanded(child: Text(entry.title, style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w600))),
-                        Text(_diaryDate(entry.createdAt), style: TextStyle(color: t.muted, fontSize: 11)),
-                      ]),
-                      const SizedBox(height: 6),
-                      FutureBuilder<Game?>(future: GameStore.instance.game(entry.gameId),
-                        builder: (context, s) => Text(s.data?.title ?? 'Загрузка игры…', style: TextStyle(color: t.accent, fontSize: 11))),
-                      if (entry.content.isNotEmpty) ...[
-                        const SizedBox(height: 9),
-                        Text(entry.content, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.muted, fontSize: 12)),
+              _card(
+                t,
+                Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Center(
+                    child: Column(
+                      children: [
+                        ThemeIcon(theme: t, name: 'diary', size: 42),
+                        const SizedBox(height: 12),
+                        Text(
+                          'История пока не началась',
+                          style: TextStyle(color: t.text, fontSize: 17),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Добавляй игровые события, заметки и скриншоты.',
+                          style: TextStyle(color: t.muted, fontSize: 12),
+                        ),
                       ],
-                      Builder(builder: (_) {
-                        try {
-                          final images = (jsonDecode(entry.attachments) as List).where((a) => a['kind'] == 'image').toList();
-                          if (images.isEmpty) return const SizedBox();
-                          return Padding(padding: const EdgeInsets.only(top: 12),
-                            child: Wrap(spacing: 8, runSpacing: 8, children: images.take(4).map((a) {
-                              final path = a['path'] as String? ?? '';
-                              return ClipRRect(borderRadius: BorderRadius.circular(8),
-                                child: File(path).existsSync() ? Image.file(File(path), width: 76, height: 58, fit: BoxFit.cover)
-                                  : Container(width: 76, height: 58, color: t.panel, child: const Icon(Icons.image_not_supported_outlined)));
-                            }).toList()));
-                        } catch (_) { return const SizedBox(); }
-                      }),
-                      const SizedBox(height: 8),
-                      Text('Открыть запись  ›', style: TextStyle(color: t.accent, fontSize: 11)),
-                    ])))))),
-          ]));
-      });
+                    ),
+                  ),
+                ),
+              )
+            else
+              ...entries.map(
+                (entry) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => _showDiaryEntry(t, entry),
+                    child: _card(
+                      t,
+                      Padding(
+                        padding: const EdgeInsets.all(17),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    entry.title,
+                                    style: TextStyle(
+                                      color: t.text,
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  _diaryDate(entry.createdAt),
+                                  style: TextStyle(
+                                    color: t.muted,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 7,
+                              runSpacing: 5,
+                              children: [_detailChip(t, entry.category)],
+                            ),
+                            const SizedBox(height: 6),
+                            FutureBuilder<Game?>(
+                              future: GameStore.instance.game(entry.gameId),
+                              builder: (context, s) => Text(
+                                s.data?.title ?? 'Загрузка игры…',
+                                style: TextStyle(color: t.accent, fontSize: 11),
+                              ),
+                            ),
+                            if (entry.content.isNotEmpty) ...[
+                              const SizedBox(height: 9),
+                              Text(
+                                entry.content,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: t.muted, fontSize: 12),
+                              ),
+                            ],
+                            Builder(
+                              builder: (_) {
+                                try {
+                                  final images =
+                                      (jsonDecode(entry.attachments) as List)
+                                          .where((a) => a['kind'] == 'image')
+                                          .toList();
+                                  if (images.isEmpty) return const SizedBox();
+                                  return Padding(
+                                    padding: const EdgeInsets.only(top: 12),
+                                    child: Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: images.take(4).map((a) {
+                                        final path = a['path'] as String? ?? '';
+                                        return ClipRRect(
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                          child: File(path).existsSync()
+                                              ? Image.file(
+                                                  File(path),
+                                                  width: 76,
+                                                  height: 58,
+                                                  fit: BoxFit.cover,
+                                                )
+                                              : Container(
+                                                  width: 76,
+                                                  height: 58,
+                                                  color: t.panel,
+                                                  child: const Icon(
+                                                    Icons
+                                                        .image_not_supported_outlined,
+                                                  ),
+                                                ),
+                                        );
+                                      }).toList(),
+                                    ),
+                                  );
+                                } catch (_) {
+                                  return const SizedBox();
+                                }
+                              },
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Открыть запись  ›',
+                              style: TextStyle(color: t.accent, fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    },
+  );
 
   String _diaryDate(DateTime date) =>
-      date.day.toString().padLeft(2, '0') + '.' +
-      date.month.toString().padLeft(2, '0') + '.' + date.year.toString();
+      date.day.toString().padLeft(2, '0') +
+      '.' +
+      date.month.toString().padLeft(2, '0') +
+      '.' +
+      date.year.toString();
 
   Future<void> _editDiaryEntry(RealmTheme t, DiaryEntry? entry) async {
     final games = await GameStore.instance.games();
     final characters = await GameStore.instance.characters();
     if (games.isEmpty) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Сначала добавь игру в библиотеку.')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Сначала добавь игру в библиотеку.')),
+        );
       return;
     }
     final title = TextEditingController(text: entry?.title ?? '');
@@ -1325,13 +3969,23 @@ class _ShellState extends State<Shell>{
     final link = TextEditingController();
     int gameId = entry?.gameId ?? games.first.id!;
     int? characterId = entry?.characterId;
+    String category = entry?.category ?? 'Событие';
     DateTime createdAt = entry?.createdAt ?? DateTime.now();
     List<Map<String, dynamic>> attachments = [];
-    try { attachments = (jsonDecode(entry?.attachments ?? '[]') as List).map((v) => Map<String, dynamic>.from(v)).toList(); } catch (_) {}
+    try {
+      attachments = (jsonDecode(entry?.attachments ?? '[]') as List)
+          .map((v) => Map<String, dynamic>.from(v))
+          .toList();
+    } catch (_) {}
     final form = GlobalKey<FormState>();
 
-    Future<void> addFiles(StateSetter update, {required bool imagesOnly}) async {
-      final picked = await FilePicker.pickFiles(type: imagesOnly ? FileType.image : FileType.any);
+    Future<void> addFiles(
+      StateSetter update, {
+      required bool imagesOnly,
+    }) async {
+      final picked = await FilePicker.pickFiles(
+        type: imagesOnly ? FileType.image : FileType.any,
+      );
       if (picked.isEmpty) return;
       final dir = await getApplicationSupportDirectory();
       final folder = Directory(p.join(dir.path, 'diary_attachments'));
@@ -1340,247 +3994,1141 @@ class _ShellState extends State<Shell>{
         if (file.path == null) continue;
         final source = File(file.path!);
         final ext = p.extension(source.path);
-        final destination = p.join(folder.path, 'entry_' + DateTime.now().microsecondsSinceEpoch.toString() + '_' + attachments.length.toString() + ext);
+        final destination = p.join(
+          folder.path,
+          'entry_' +
+              DateTime.now().microsecondsSinceEpoch.toString() +
+              '_' +
+              attachments.length.toString() +
+              ext,
+        );
         await source.copy(destination);
-        update(() => attachments.add({'kind': imagesOnly ? 'image' : 'file', 'name': file.name, 'path': destination}));
+        update(
+          () => attachments.add({
+            'kind': imagesOnly ? 'image' : 'file',
+            'name': file.name,
+            'path': destination,
+          }),
+        );
       }
     }
 
-    final saved = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
-      builder: (ctx, update) => AlertDialog(
-        backgroundColor: t.surface,
-        title: Text(entry == null ? 'Новая запись' : 'Редактировать запись', style: TextStyle(color: t.text)),
-        content: SizedBox(width: 570, child: Form(key: form, child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextFormField(controller: title, decoration: const InputDecoration(labelText: 'Заголовок'),
-              validator: (v) => v == null || v.trim().isEmpty ? 'Укажи заголовок' : null),
-            _gamePicker(theme: t, games: games, selectedId: gameId, label: 'Игра',
-              onChanged: (v) => update(() { if (v != null) { gameId = v; if (characterId != null && !characters.any((c) => c.id == characterId && c.gameId == gameId)) characterId = null; } })),
-            InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () async {
-                final search = TextEditingController();
-                final available = characters.where((c) => c.gameId == gameId).toList();
-                final result = await showDialog<int>(
-                  context: ctx,
-                  builder: (pickerContext) => StatefulBuilder(
-                    builder: (pickerContext, refreshPicker) {
-                      final query = search.text.trim().toLowerCase();
-                      final filtered = available.where((c) =>
-                        c.name.toLowerCase().contains(query) ||
-                        c.role.toLowerCase().contains(query)).toList();
-                      return AlertDialog(
-                        backgroundColor: t.surface,
-                        title: Text('Выбрать персонажа', style: TextStyle(color: t.text)),
-                        content: SizedBox(width: 440, height: 400, child: Column(children: [
-                          TextField(controller: search, autofocus: true,
-                            onChanged: (_) => refreshPicker(() {}),
-                            decoration: const InputDecoration(
-                              prefixIcon: Icon(Icons.search),
-                              hintText: 'Поиск по имени или роли')),
-                          const SizedBox(height: 8),
-                          Expanded(child: ListView(children: [
-                            ListTile(
-                              leading: Icon(Icons.person_outline, color: t.muted),
-                              title: Text('Без персонажа', style: TextStyle(color: t.text)),
-                              onTap: () => Navigator.pop(pickerContext, -1)),
-                            ...filtered.map((c) => ListTile(
-                              selected: c.id == characterId,
-                              selectedTileColor: t.panel,
-                              leading: ClipRRect(
-                                borderRadius: BorderRadius.circular(7),
-                                child: c.imagePath.isNotEmpty && File(c.imagePath).existsSync()
-                                  ? Image.file(File(c.imagePath), width: 42, height: 42, fit: BoxFit.cover)
-                                  : Container(width: 42, height: 42, color: t.panel,
-                                      child: Icon(Icons.person_outline, color: t.accent)),
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) => AlertDialog(
+          backgroundColor: t.surface,
+          title: Text(
+            entry == null ? 'Новая запись' : 'Редактировать запись',
+            style: TextStyle(color: t.text),
+          ),
+          content: SizedBox(
+            width: 570,
+            child: Form(
+              key: form,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextFormField(
+                      controller: title,
+                      decoration: const InputDecoration(labelText: 'Заголовок'),
+                      validator: (v) => v == null || v.trim().isEmpty
+                          ? 'Укажи заголовок'
+                          : null,
+                    ),
+                    _gamePicker(
+                      theme: t,
+                      games: games,
+                      selectedId: gameId,
+                      label: 'Игра',
+                      onChanged: (v) => update(() {
+                        if (v != null) {
+                          gameId = v;
+                          if (characterId != null &&
+                              !characters.any(
+                                (c) =>
+                                    c.id == characterId && c.gameId == gameId,
+                              ))
+                            characterId = null;
+                        }
+                      }),
+                    ),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () async {
+                        final search = TextEditingController();
+                        final available = characters
+                            .where((c) => c.gameId == gameId)
+                            .toList();
+                        final result = await showDialog<int>(
+                          context: ctx,
+                          builder: (pickerContext) => StatefulBuilder(
+                            builder: (pickerContext, refreshPicker) {
+                              final query = search.text.trim().toLowerCase();
+                              final filtered = available
+                                  .where(
+                                    (c) =>
+                                        c.name.toLowerCase().contains(query) ||
+                                        c.role.toLowerCase().contains(query),
+                                  )
+                                  .toList();
+                              return AlertDialog(
+                                backgroundColor: t.surface,
+                                title: Text(
+                                  'Выбрать персонажа',
+                                  style: TextStyle(color: t.text),
+                                ),
+                                content: SizedBox(
+                                  width: 440,
+                                  height: 400,
+                                  child: Column(
+                                    children: [
+                                      TextField(
+                                        controller: search,
+                                        autofocus: true,
+                                        onChanged: (_) => refreshPicker(() {}),
+                                        decoration: const InputDecoration(
+                                          prefixIcon: Icon(Icons.search),
+                                          hintText: 'Поиск по имени или роли',
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Expanded(
+                                        child: ListView(
+                                          children: [
+                                            ListTile(
+                                              leading: Icon(
+                                                Icons.person_outline,
+                                                color: t.muted,
+                                              ),
+                                              title: Text(
+                                                'Без персонажа',
+                                                style: TextStyle(color: t.text),
+                                              ),
+                                              onTap: () => Navigator.pop(
+                                                pickerContext,
+                                                -1,
+                                              ),
+                                            ),
+                                            ...filtered.map(
+                                              (c) => ListTile(
+                                                selected: c.id == characterId,
+                                                selectedTileColor: t.panel,
+                                                leading: ClipRRect(
+                                                  borderRadius:
+                                                      BorderRadius.circular(7),
+                                                  child:
+                                                      c.imagePath.isNotEmpty &&
+                                                          File(c.imagePath)
+                                                              .existsSync()
+                                                      ? Image.file(
+                                                          File(c.imagePath),
+                                                          width: 42,
+                                                          height: 42,
+                                                          fit: BoxFit.cover,
+                                                        )
+                                                      : Container(
+                                                          width: 42,
+                                                          height: 42,
+                                                          color: t.panel,
+                                                          child: Icon(
+                                                            Icons
+                                                                .person_outline,
+                                                            color: t.accent,
+                                                          ),
+                                                        ),
+                                                ),
+                                                title: Text(
+                                                  c.name,
+                                                  style: TextStyle(
+                                                    color: t.text,
+                                                  ),
+                                                ),
+                                                subtitle: Text(
+                                                  c.role.isEmpty
+                                                      ? 'Без роли'
+                                                      : c.role,
+                                                  style: TextStyle(
+                                                    color: t.muted,
+                                                    fontSize: 11,
+                                                  ),
+                                                ),
+                                                trailing: c.id == characterId
+                                                    ? Icon(
+                                                        Icons.check_circle,
+                                                        color: t.accent,
+                                                      )
+                                                    : null,
+                                                onTap: () => Navigator.pop(
+                                                  pickerContext,
+                                                  c.id,
+                                                ),
+                                              ),
+                                            ),
+                                            if (filtered.isEmpty)
+                                              Padding(
+                                                padding: const EdgeInsets.all(
+                                                  20,
+                                                ),
+                                                child: Text(
+                                                  'Персонажи не найдены',
+                                                  style: TextStyle(
+                                                    color: t.muted,
+                                                  ),
+                                                  textAlign: TextAlign.center,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.pop(pickerContext),
+                                    child: const Text('Отмена'),
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                        );
+                        search.dispose();
+                        if (result != null)
+                          update(
+                            () => characterId = result < 0 ? null : result,
+                          );
+                      },
+                      child: InputDecorator(
+                        decoration: InputDecoration(
+                          labelText: 'Персонаж (необязательно)',
+                          suffixIcon: Icon(Icons.expand_more, color: t.accent),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.person_outline, color: t.accent),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                characters
+                                        .where((c) => c.id == characterId)
+                                        .firstOrNull
+                                        ?.name ??
+                                    'Без персонажа',
+                                style: TextStyle(
+                                  color: characterId == null ? t.muted : t.text,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              title: Text(c.name, style: TextStyle(color: t.text)),
-                              subtitle: Text(c.role.isEmpty ? 'Без роли' : c.role,
-                                style: TextStyle(color: t.muted, fontSize: 11)),
-                              trailing: c.id == characterId ? Icon(Icons.check_circle, color: t.accent) : null,
-                              onTap: () => Navigator.pop(pickerContext, c.id))),
-                            if (filtered.isEmpty)
-                              Padding(padding: const EdgeInsets.all(20),
-                                child: Text('Персонажи не найдены',
-                                  style: TextStyle(color: t.muted), textAlign: TextAlign.center)),
-                          ])),
-                        ])),
-                        actions: [TextButton(
-                          onPressed: () => Navigator.pop(pickerContext),
-                          child: const Text('Отмена'))],
-                      );
-                    },
-                  ),
-                );
-                search.dispose();
-                if (result != null) update(() => characterId = result < 0 ? null : result);
-              },
-              child: InputDecorator(
-                decoration: InputDecoration(
-                  labelText: 'Персонаж (необязательно)',
-                  suffixIcon: Icon(Icons.expand_more, color: t.accent)),
-                child: Row(children: [
-                  Icon(Icons.person_outline, color: t.accent),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(
-                    characters.where((c) => c.id == characterId).firstOrNull?.name ?? 'Без персонажа',
-                    style: TextStyle(color: characterId == null ? t.muted : t.text),
-                    maxLines: 1, overflow: TextOverflow.ellipsis)),
-                ]),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    DropdownButtonFormField<String>(
+                      initialValue: category,
+                      decoration: const InputDecoration(
+                        labelText: 'Тип записи',
+                      ),
+                      items:
+                          const [
+                                'Событие',
+                                'Задание',
+                                'Открытие',
+                                'Битва',
+                                'Персонаж',
+                                'Скриншот',
+                                'Заметка',
+                              ]
+                              .map(
+                                (value) => DropdownMenuItem(
+                                  value: value,
+                                  child: Text(value),
+                                ),
+                              )
+                              .toList(),
+                      onChanged: (value) => update(() {
+                        if (value != null) category = value;
+                      }),
+                    ),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: ctx,
+                            initialDate: createdAt,
+                            firstDate: DateTime(2000),
+                            lastDate: DateTime(2100),
+                            helpText: 'Дата события',
+                          );
+                          if (picked != null) {
+                            update(() {
+                              createdAt = DateTime(
+                                picked.year,
+                                picked.month,
+                                picked.day,
+                                createdAt.hour,
+                                createdAt.minute,
+                              );
+                            });
+                          }
+                        },
+                        icon: Icon(
+                          Icons.calendar_today_outlined,
+                          color: t.accent,
+                        ),
+                        label: Text(
+                          'Дата события: ${_diaryDate(createdAt)}',
+                          style: TextStyle(color: t.text),
+                        ),
+                      ),
+                    ),
+                    TextFormField(
+                      controller: content,
+                      maxLines: 6,
+                      decoration: const InputDecoration(
+                        labelText: 'Что произошло?',
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'ВЛОЖЕНИЯ',
+                        style: TextStyle(
+                          color: t.accent,
+                          fontSize: 10,
+                          letterSpacing: 1.5,
+                        ),
+                      ),
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        TextButton.icon(
+                          onPressed: () => addFiles(update, imagesOnly: true),
+                          icon: const Icon(Icons.image_outlined),
+                          label: const Text('Скриншоты'),
+                        ),
+                        TextButton.icon(
+                          onPressed: () => addFiles(update, imagesOnly: false),
+                          icon: const Icon(Icons.attach_file),
+                          label: const Text('Файлы'),
+                        ),
+                      ],
+                    ),
+                    ...attachments.asMap().entries.map(
+                      (e) => ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          e.value['kind'] == 'image'
+                              ? Icons.image
+                              : Icons.insert_drive_file,
+                          color: t.accent,
+                        ),
+                        title: Text(
+                          e.value['name'] ?? 'Вложение',
+                          style: TextStyle(color: t.text, fontSize: 12),
+                        ),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.close, size: 17),
+                          onPressed: () =>
+                              update(() => attachments.removeAt(e.key)),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: link,
+                            decoration: const InputDecoration(
+                              labelText: 'Ссылка',
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Добавить ссылку',
+                          icon: const Icon(Icons.add_link),
+                          onPressed: () {
+                            final value = link.text.trim();
+                            final uri = Uri.tryParse(value);
+                            if (uri != null &&
+                                (uri.scheme == 'https' ||
+                                    uri.scheme == 'http') &&
+                                uri.host.isNotEmpty) {
+                              update(() {
+                                attachments.add({
+                                  'kind': 'link',
+                                  'name': value,
+                                  'url': value,
+                                });
+                                link.clear();
+                              });
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                    ...attachments
+                        .where((a) => a['kind'] == 'link')
+                        .map(
+                          (a) => ListTile(
+                            dense: true,
+                            leading: Icon(Icons.link, color: t.accent),
+                            title: Text(
+                              a['name'],
+                              style: TextStyle(color: t.text, fontSize: 11),
+                            ),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.close, size: 17),
+                              onPressed: () =>
+                                  update(() => attachments.remove(a)),
+                            ),
+                          ),
+                        ),
+                  ],
+                ),
               ),
             ),
-            TextFormField(controller: content, maxLines: 6, decoration: const InputDecoration(labelText: 'Что произошло?')),
-            const SizedBox(height: 14),
-            Align(alignment: Alignment.centerLeft, child: Text('ВЛОЖЕНИЯ', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 1.5))),
-            Wrap(spacing: 8, children: [
-              TextButton.icon(onPressed: () => addFiles(update, imagesOnly: true), icon: const Icon(Icons.image_outlined), label: const Text('Скриншоты')),
-              TextButton.icon(onPressed: () => addFiles(update, imagesOnly: false), icon: const Icon(Icons.attach_file), label: const Text('Файлы')),
-            ]),
-            ...attachments.asMap().entries.map((e) => ListTile(dense: true, contentPadding: EdgeInsets.zero,
-              leading: Icon(e.value['kind'] == 'image' ? Icons.image : Icons.insert_drive_file, color: t.accent),
-              title: Text(e.value['name'] ?? 'Вложение', style: TextStyle(color: t.text, fontSize: 12)),
-              trailing: IconButton(icon: const Icon(Icons.close, size: 17), onPressed: () => update(() => attachments.removeAt(e.key))))),
-            Row(children: [
-              Expanded(child: TextField(controller: link, decoration: const InputDecoration(labelText: 'Ссылка'))),
-              IconButton(tooltip: 'Добавить ссылку', icon: const Icon(Icons.add_link), onPressed: () {
-                final value = link.text.trim();
-                final uri = Uri.tryParse(value);
-                if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty) {
-                  update(() { attachments.add({'kind': 'link', 'name': value, 'url': value}); link.clear(); });
-                }
-              }),
-            ]),
-            ...attachments.where((a) => a['kind'] == 'link').map((a) => ListTile(dense: true,
-              leading: Icon(Icons.link, color: t.accent), title: Text(a['name'], style: TextStyle(color: t.text, fontSize: 11)),
-              trailing: IconButton(icon: const Icon(Icons.close, size: 17), onPressed: () => update(() => attachments.remove(a))))),
-          ]),
-        ))),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена')),
-          FilledButton(onPressed: () { if (form.currentState!.validate()) Navigator.pop(ctx, true); }, child: const Text('Сохранить')),
-        ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (form.currentState!.validate()) Navigator.pop(ctx, true);
+              },
+              child: const Text('Сохранить'),
+            ),
+          ],
+        ),
       ),
-    ));
+    );
     if (saved == true) {
-      await GameStore.instance.saveDiaryEntry(DiaryEntry(id: entry?.id, gameId: gameId, characterId: characterId,
-        title: title.text.trim(), content: content.text.trim(), attachments: jsonEncode(attachments), createdAt: createdAt));
+      await GameStore.instance.saveDiaryEntry(
+        DiaryEntry(
+          id: entry?.id,
+          gameId: gameId,
+          characterId: characterId,
+          title: title.text.trim(),
+          content: content.text.trim(),
+          attachments: jsonEncode(attachments),
+          category: category,
+          createdAt: createdAt,
+        ),
+      );
       if (mounted) setState(() => refresh++);
     }
-    title.dispose(); content.dispose(); link.dispose();
+    title.dispose();
+    content.dispose();
+    link.dispose();
   }
 
   Future<void> _showDiaryEntry(RealmTheme t, DiaryEntry entry) async {
     List<dynamic> attachments = [];
-    try { attachments = jsonDecode(entry.attachments) as List; } catch (_) {}
-    await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
-      backgroundColor: t.surface, title: Text(entry.title, style: TextStyle(color: t.text)),
-      content: SizedBox(width: 570, child: SingleChildScrollView(child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(_diaryDate(entry.createdAt), style: TextStyle(color: t.accent, fontSize: 11)),
-          const SizedBox(height: 8),
-          FutureBuilder<Game?>(future: GameStore.instance.game(entry.gameId),
-            builder: (context, s) => Text(s.data?.title ?? '', style: TextStyle(color: t.muted, fontSize: 12))),
-          if (entry.content.isNotEmpty) ...[const SizedBox(height: 14), SelectableText(entry.content, style: TextStyle(color: t.text))],
-          const SizedBox(height: 14),
-          ...attachments.map((a) {
-            if (a['kind'] == 'image') {
-              final path = a['path'] as String? ?? '';
-              return Padding(padding: const EdgeInsets.only(bottom: 10), child: File(path).existsSync()
-                ? ClipRRect(borderRadius: BorderRadius.circular(9), child: Image.file(File(path), width: double.infinity, fit: BoxFit.contain))
-                : Text('Изображение недоступно', style: TextStyle(color: t.muted)));
-            }
-            if (a['kind'] == 'link') {
-              final url = a['url'] as String;
-              return TextButton.icon(onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
-                icon: const Icon(Icons.open_in_new), label: Text(url));
-            }
-            final path = a['path'] as String? ?? '';
-            return ListTile(dense: true, leading: const Icon(Icons.insert_drive_file), title: Text(a['name'] ?? 'Файл'),
-              subtitle: Text(File(path).existsSync() ? path : 'Файл недоступен'));
-          }),
-        ],
-      ))),
-      actions: [
-        TextButton(onPressed: () async { Navigator.pop(ctx); await _editDiaryEntry(t, entry); }, child: const Text('Редактировать')),
-        TextButton(onPressed: () async {
-          await GameStore.instance.deleteDiaryEntry(entry.id!);
-          if (mounted) setState(() => refresh++);
-          if (ctx.mounted) Navigator.pop(ctx);
-        }, child: const Text('Удалить')),
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Закрыть')),
-      ],
-    ));
+    try {
+      attachments = jsonDecode(entry.attachments) as List;
+    } catch (_) {}
+    final game = await GameStore.instance.game(entry.gameId);
+    final characters = entry.characterId == null
+        ? <RealmCharacter>[]
+        : await GameStore.instance.characters();
+    final character = characters
+        .where((item) => item.id == entry.characterId)
+        .firstOrNull;
+    if (!mounted) return;
+
+    final images = attachments
+        .where((item) => item['kind'] == 'image')
+        .toList();
+    final links = attachments.where((item) => item['kind'] == 'link').toList();
+    final files = attachments
+        .where((item) => item['kind'] != 'image' && item['kind'] != 'link')
+        .toList();
+
+    await showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: .58),
+      builder: (ctx) => Dialog(
+        backgroundColor: t.surface,
+        surfaceTintColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: t.accent.withValues(alpha: .22)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          width: 760,
+          height: MediaQuery.of(ctx).size.height * .82,
+          child: Column(
+            children: [
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(28, 24, 22, 22),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [t.panel, t.surface],
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: t.accent.withValues(alpha: .14),
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: Icon(
+                        entry.category == 'Битва'
+                            ? Icons.shield_outlined
+                            : entry.category == 'Открытие'
+                            ? Icons.auto_awesome
+                            : entry.category == 'Задание'
+                            ? Icons.flag_outlined
+                            : entry.category == 'Персонаж'
+                            ? Icons.person_outline
+                            : entry.category == 'Скриншот'
+                            ? Icons.photo_camera_back_outlined
+                            : entry.category == 'Заметка'
+                            ? Icons.edit_note
+                            : Icons.bookmark_outline,
+                        color: t.accent,
+                        size: 25,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            entry.category.toUpperCase(),
+                            style: TextStyle(
+                              color: t.accent,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 2,
+                            ),
+                          ),
+                          const SizedBox(height: 7),
+                          Text(
+                            entry.title,
+                            style: TextStyle(
+                              color: t.text,
+                              fontSize: 23,
+                              fontWeight: FontWeight.w700,
+                              height: 1.2,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              _detailChip(t, _diaryDate(entry.createdAt)),
+                              if (game != null) _detailChip(t, game.title),
+                              if (character != null)
+                                _detailChip(t, character.name),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Закрыть',
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: Icon(Icons.close, color: t.muted),
+                    ),
+                  ],
+                ),
+              ),
+              Divider(height: 1, color: t.accent.withValues(alpha: .16)),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(28, 24, 28, 28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (entry.content.trim().isNotEmpty) ...[
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.notes_rounded,
+                              color: t.accent,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 9),
+                            Text(
+                              'ЗАПИСЬ',
+                              style: TextStyle(
+                                color: t.muted,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1.8,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 13),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: t.panel.withValues(alpha: .72),
+                            borderRadius: BorderRadius.circular(17),
+                            border: Border.all(
+                              color: t.accent.withValues(alpha: .12),
+                            ),
+                          ),
+                          child: SelectableText(
+                            entry.content,
+                            style: TextStyle(
+                              color: t.text,
+                              fontSize: 14,
+                              height: 1.75,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 26),
+                      ],
+                      if (images.isNotEmpty) ...[
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.photo_library_outlined,
+                              color: t.accent,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 9),
+                            Text(
+                              'СКРИНШОТЫ И ИЗОБРАЖЕНИЯ · ${images.length}',
+                              style: TextStyle(
+                                color: t.muted,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 13),
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 12,
+                          children: images.map<Widget>((a) {
+                            final path = a['path'] as String? ?? '';
+                            return ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: Container(
+                                width: 320,
+                                height: 210,
+                                color: t.panel,
+                                child: File(path).existsSync()
+                                    ? Image.file(
+                                        File(path),
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, _, _) => Center(
+                                          child: Icon(
+                                            Icons.broken_image_outlined,
+                                            color: t.muted,
+                                            size: 32,
+                                          ),
+                                        ),
+                                      )
+                                    : Center(
+                                        child: Text(
+                                          'Изображение недоступно',
+                                          style: TextStyle(color: t.muted),
+                                        ),
+                                      ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                        const SizedBox(height: 26),
+                      ],
+                      if (links.isNotEmpty) ...[
+                        Row(
+                          children: [
+                            Icon(Icons.link, color: t.accent, size: 18),
+                            const SizedBox(width: 9),
+                            Text(
+                              'ССЫЛКИ · ${links.length}',
+                              style: TextStyle(
+                                color: t.muted,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        ...links.map((a) {
+                          final url = a['url'] as String? ?? '';
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Material(
+                              color: t.panel.withValues(alpha: .72),
+                              borderRadius: BorderRadius.circular(12),
+                              child: ListTile(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                leading: Icon(
+                                  Icons.open_in_new,
+                                  color: t.accent,
+                                ),
+                                title: Text(
+                                  url,
+                                  style: TextStyle(color: t.text),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                onTap: () => launchUrl(
+                                  Uri.parse(url),
+                                  mode: LaunchMode.externalApplication,
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                        const SizedBox(height: 18),
+                      ],
+                      if (files.isNotEmpty) ...[
+                        Row(
+                          children: [
+                            Icon(Icons.attach_file, color: t.accent, size: 18),
+                            const SizedBox(width: 9),
+                            Text(
+                              'ФАЙЛЫ · ${files.length}',
+                              style: TextStyle(
+                                color: t.muted,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        ...files.map((a) {
+                          final path = a['path'] as String? ?? '';
+                          final exists =
+                              path.isNotEmpty && File(path).existsSync();
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            decoration: BoxDecoration(
+                              color: t.panel.withValues(alpha: .72),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: ListTile(
+                              leading: Icon(
+                                exists
+                                    ? Icons.insert_drive_file_outlined
+                                    : Icons.warning_amber_rounded,
+                                color: t.accent,
+                              ),
+                              title: Text(
+                                a['name'] as String? ?? 'Файл',
+                                style: TextStyle(color: t.text),
+                              ),
+                              subtitle: Text(
+                                exists ? 'Файл прикреплён' : 'Файл недоступен',
+                                style: TextStyle(color: t.muted, fontSize: 11),
+                              ),
+                            ),
+                          );
+                        }),
+                      ],
+                      if (entry.content.trim().isEmpty &&
+                          images.isEmpty &&
+                          links.isEmpty &&
+                          files.isEmpty)
+                        Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(30),
+                            child: Text(
+                              'В этой записи пока нет содержимого',
+                              style: TextStyle(color: t.muted),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              Divider(height: 1, color: t.accent.withValues(alpha: .16)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 12, 22, 14),
+                child: Row(
+                  children: [
+                    TextButton.icon(
+                      onPressed: () async {
+                        Navigator.pop(ctx);
+                        await _editDiaryEntry(t, entry);
+                      },
+                      icon: const Icon(Icons.edit_outlined),
+                      label: const Text('Редактировать'),
+                      style: TextButton.styleFrom(foregroundColor: t.accent),
+                    ),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () async {
+                        final confirmed = await showDialog<bool>(
+                          context: ctx,
+                          builder: (confirmContext) => AlertDialog(
+                            backgroundColor: t.surface,
+                            title: Text(
+                              'Удалить запись?',
+                              style: TextStyle(color: t.text),
+                            ),
+                            content: Text(
+                              'Запись и её вложения будут удалены из дневника.',
+                              style: TextStyle(color: t.muted),
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.pop(confirmContext, false),
+                                child: const Text('Отмена'),
+                              ),
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.pop(confirmContext, true),
+                                child: const Text('Удалить'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed != true) return;
+                        await GameStore.instance.deleteDiaryEntry(entry.id!);
+                        if (mounted) setState(() => refresh++);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      },
+                      child: const Text('Удалить'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.redAccent,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: t.accent,
+                        foregroundColor: t.dark ? Colors.black : Colors.white,
+                      ),
+                      child: const Text('Готово'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
-  Widget _charactersPage(RealmTheme t, bool compact) =>
-    FutureBuilder<List<RealmCharacter>>(
-      key: ValueKey(refresh),
-      future: GameStore.instance.characters(),
-      builder: (context, snapshot) {
-        final items = snapshot.data ?? [];
-        return SingleChildScrollView(
-          padding: EdgeInsets.all(compact ? 18 : 30),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('ТВОИ ГЕРОИ', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 2)),
-                const SizedBox(height: 7),
-                Text('Персонажи', style: TextStyle(color: t.text, fontSize: 29)),
-                Text('Истории, характеристики и билды.', style: TextStyle(color: t.muted, fontSize: 12)),
-              ])),
-              FilledButton.icon(onPressed: () => _editCharacter(t, null),
-                icon: const Icon(Icons.add), label: const Text('Добавить')),
-            ]),
-            const SizedBox(height: 22),
-            if (items.isEmpty)
-              _card(t, Padding(padding: const EdgeInsets.all(28), child: Center(child: Column(children: [
-                ThemeIcon(theme: t, name: 'diary', size: 38),
-                const SizedBox(height: 12),
-                Text('Здесь пока нет персонажей', style: TextStyle(color: t.text, fontSize: 17)),
-                const SizedBox(height: 6),
-                Text('Создай героя и привяжи его к игре.', style: TextStyle(color: t.muted, fontSize: 12)),
-              ]))))
-            else
-              Wrap(spacing: 13, runSpacing: 13, children: items.map((c) => InkWell(
-                onTap: () => _showCharacter(t, c),
-                borderRadius: BorderRadius.circular(14),
-                child: Container(width: compact ? 240 : 285, padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: t.accent.withValues(alpha: .2))),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      ClipRRect(borderRadius: BorderRadius.circular(9),
-                        child: c.imagePath.isNotEmpty && File(c.imagePath).existsSync()
-                          ? Image.file(File(c.imagePath), width: 48, height: 48, fit: BoxFit.cover)
-                          : Container(width: 48, height: 48, color: t.panel,
-                              child: Center(child: ThemeIcon(theme: t, name: 'diary', size: 24)))),
-                      const SizedBox(width: 10),
-                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(c.name, style: TextStyle(color: t.text, fontWeight: FontWeight.w600)),
-                        Text(c.role.isEmpty ? 'Без роли' : c.role, style: TextStyle(color: t.muted, fontSize: 11)),
-                      ])),
-                    ]),
-                    const SizedBox(height: 10),
-                    FutureBuilder<Game?>(
-                      future: c.gameId == null ? Future.value(null) : GameStore.instance.game(c.gameId!),
-                      builder: (context, s) => Text(s.data?.title ?? 'Игра не привязана',
-                        style: TextStyle(color: t.accent, fontSize: 11))),
-                    if (c.biography.isNotEmpty) Text(c.biography, maxLines: 2,
-                      overflow: TextOverflow.ellipsis, style: TextStyle(color: t.muted, fontSize: 11)),
-                  ]),
+  Widget _charactersPage(
+    RealmTheme t,
+    bool compact,
+  ) => FutureBuilder<List<RealmCharacter>>(
+    key: ValueKey(refresh),
+    future: GameStore.instance.characters(),
+    builder: (context, snapshot) {
+      final allItems = snapshot.data ?? [];
+      final query = _characterQuery.trim().toLowerCase();
+      final items = allItems
+          .where(
+            (c) =>
+                query.isEmpty ||
+                c.name.toLowerCase().contains(query) ||
+                c.role.toLowerCase().contains(query) ||
+                c.biography.toLowerCase().contains(query) ||
+                c.appearance.toLowerCase().contains(query) ||
+                c.notes.toLowerCase().contains(query),
+          )
+          .toList();
+      return SingleChildScrollView(
+        padding: EdgeInsets.all(compact ? 18 : 30),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'ТВОИ ГЕРОИ',
+                        style: TextStyle(
+                          color: t.accent,
+                          fontSize: 10,
+                          letterSpacing: 2,
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      Text(
+                        'Персонажи',
+                        style: TextStyle(color: t.text, fontSize: 29),
+                      ),
+                      Text(
+                        'Истории, характеристики и билды.',
+                        style: TextStyle(color: t.muted, fontSize: 12),
+                      ),
+                    ],
+                  ),
                 ),
-              )).toList()),
-          ]),
-        );
-      },
-    );
+                FilledButton.icon(
+                  onPressed: () => _editCharacter(t, null),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Добавить'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 22),
+            TextField(
+              onChanged: (value) => setState(() => _characterQuery = value),
+              style: TextStyle(color: t.text, fontSize: 13),
+              decoration: InputDecoration(
+                hintText: 'Поиск по имени, роли или описанию',
+                hintStyle: TextStyle(color: t.muted, fontSize: 12),
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _characterQuery.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Очистить поиск',
+                        onPressed: () => setState(() => _characterQuery = ''),
+                        icon: const Icon(Icons.close),
+                      ),
+                filled: true,
+                fillColor: t.surface,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(13),
+                  borderSide: BorderSide(color: t.accent.withValues(alpha: .2)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Найдено: ${items.length} из ${allItems.length}',
+              style: TextStyle(color: t.muted, fontSize: 11),
+            ),
+            const SizedBox(height: 12),
+            if (items.isEmpty)
+              _card(
+                t,
+                Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: Center(
+                    child: Column(
+                      children: [
+                        ThemeIcon(theme: t, name: 'diary', size: 38),
+                        const SizedBox(height: 12),
+                        Text(
+                          allItems.isEmpty
+                              ? 'Здесь пока нет персонажей'
+                              : 'Ничего не найдено',
+                          style: TextStyle(color: t.text, fontSize: 17),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          allItems.isEmpty
+                              ? 'Создай героя и привяжи его к игре.'
+                              : 'Измени поисковый запрос.',
+                          style: TextStyle(color: t.muted, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            else
+              Wrap(
+                spacing: 13,
+                runSpacing: 13,
+                children: items
+                    .map(
+                      (c) => InkWell(
+                        onTap: () => _showCharacter(t, c),
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          width: compact ? 240 : 285,
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: t.surface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: t.accent.withValues(alpha: .2),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(9),
+                                    child:
+                                        c.imagePath.isNotEmpty &&
+                                            File(c.imagePath).existsSync()
+                                        ? Image.file(
+                                            File(c.imagePath),
+                                            width: 48,
+                                            height: 48,
+                                            fit: BoxFit.cover,
+                                          )
+                                        : Container(
+                                            width: 48,
+                                            height: 48,
+                                            color: t.panel,
+                                            child: Center(
+                                              child: ThemeIcon(
+                                                theme: t,
+                                                name: 'diary',
+                                                size: 24,
+                                              ),
+                                            ),
+                                          ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          c.name,
+                                          style: TextStyle(
+                                            color: t.text,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        Text(
+                                          c.role.isEmpty ? 'Без роли' : c.role,
+                                          style: TextStyle(
+                                            color: t.muted,
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              FutureBuilder<Game?>(
+                                future: c.gameId == null
+                                    ? Future.value(null)
+                                    : GameStore.instance.game(c.gameId!),
+                                builder: (context, s) => Text(
+                                  s.data?.title ?? 'Игра не привязана',
+                                  style: TextStyle(
+                                    color: t.accent,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ),
+                              if (c.biography.isNotEmpty)
+                                Text(
+                                  c.biography,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: t.muted,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              const SizedBox(height: 8),
+                              FutureBuilder<List<GameBuild>>(
+                                future: GameStore.instance.characterBuilds(
+                                  c.id!,
+                                ),
+                                builder: (context, buildsSnapshot) {
+                                  final builds = buildsSnapshot.data ?? [];
+                                  final stats = _characterStats(c, builds);
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 6,
+                                        children: [
+                                          _detailChip(
+                                            t,
+                                            '${builds.length} ${builds.length == 1 ? 'билд' : 'билдов'}',
+                                          ),
+                                          if (stats.isNotEmpty)
+                                            ...stats
+                                                .take(3)
+                                                .map(
+                                                  (stat) => _detailChip(
+                                                    t,
+                                                    '${stat.key}: ${stat.value}',
+                                                  ),
+                                                ),
+                                        ],
+                                      ),
+                                      if (c.notes.isNotEmpty) ...[
+                                        const SizedBox(height: 7),
+                                        Text(
+                                          c.notes,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: t.muted.withValues(
+                                              alpha: .8,
+                                            ),
+                                            fontSize: 10,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+          ],
+        ),
+      );
+    },
+  );
 
-  List<MapEntry<String, String>> _characterStats(RealmCharacter character, List<GameBuild> builds) {
+  List<MapEntry<String, String>> _characterStats(
+    RealmCharacter character,
+    List<GameBuild> builds,
+  ) {
     final result = <MapEntry<String, String>>[];
     for (final build in builds) {
       final values = BuildEngine.decode(build.data);
       final schema = BuildEngine.byId(build.schemaId);
-      for (final field in schema.fields.where((field) => field.type == BuildFieldType.statList)) {
+      for (final field in schema.fields.where(
+        (field) => field.type == BuildFieldType.statList,
+      )) {
         try {
           final rows = jsonDecode(values[field.key] ?? '[]');
           if (rows is List) {
@@ -1598,8 +5146,21 @@ class _ShellState extends State<Shell>{
     if (result.isNotEmpty) return result;
     try {
       final legacy = jsonDecode(character.attributes);
-      if (legacy is Map) return legacy.entries.map((e) => MapEntry(e.key.toString(), e.value.toString())).toList();
-      if (legacy is List) return legacy.whereType<Map>().map((e) => MapEntry(e['name']?.toString() ?? '', e['value']?.toString() ?? '')).where((e) => e.key.isNotEmpty).toList();
+      if (legacy is Map)
+        return legacy.entries
+            .map((e) => MapEntry(e.key.toString(), e.value.toString()))
+            .toList();
+      if (legacy is List)
+        return legacy
+            .whereType<Map>()
+            .map(
+              (e) => MapEntry(
+                e['name']?.toString() ?? '',
+                e['value']?.toString() ?? '',
+              ),
+            )
+            .where((e) => e.key.isNotEmpty)
+            .toList();
     } catch (_) {}
     return [];
   }
@@ -1613,8 +5174,9 @@ class _ShellState extends State<Shell>{
     String imagePath = character?.imagePath ?? '';
     final games = await GameStore.instance.games();
     final allBuilds = await GameStore.instance.builds();
-    final existingBuilds = character?.id == null ? <GameBuild>[] :
-        await GameStore.instance.characterBuilds(character!.id!);
+    final existingBuilds = character?.id == null
+        ? <GameBuild>[]
+        : await GameStore.instance.characterBuilds(character!.id!);
     final selectedBuildIds = existingBuilds.map((b) => b.id!).toSet();
     int? gameId = character?.gameId;
     final form = GlobalKey<FormState>();
@@ -1627,478 +5189,2597 @@ class _ShellState extends State<Shell>{
       final images = Directory(p.join(dir.path, 'character_images'));
       await images.create(recursive: true);
       final extension = p.extension(source.path).toLowerCase();
-      final destination = p.join(images.path, 'character_' + DateTime.now().microsecondsSinceEpoch.toString() + extension);
+      final destination = p.join(
+        images.path,
+        'character_' +
+            DateTime.now().microsecondsSinceEpoch.toString() +
+            extension,
+      );
       await source.copy(destination);
       update(() => imagePath = destination);
     }
 
-    final saved = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
-      builder: (ctx, update) => AlertDialog(
-        backgroundColor: t.surface,
-        title: Text(character == null ? 'Новый персонаж' : 'Редактировать персонажа',
-          style: TextStyle(color: t.text)),
-        content: SizedBox(width: 560, child: Form(key: form, child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Имя'),
-              validator: (v) => v == null || v.trim().isEmpty ? 'Укажи имя' : null),
-            _gamePicker(theme: t, games: games, selectedId: gameId, allowNone: true,
-              label: 'Связанная игра',
-              onChanged: (v) => update(() { gameId = v; })),
-            TextFormField(controller: role, decoration: const InputDecoration(labelText: 'Класс / роль / происхождение')),
-            const SizedBox(height: 14),
-            Align(alignment: Alignment.centerLeft, child: Text('ПОРТРЕТ ПЕРСОНАЖА',
-              style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 1.5))),
-            const SizedBox(height: 8),
-            Container(
-              width: double.infinity, height: 190,
-              decoration: BoxDecoration(color: t.panel, borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: t.accent.withValues(alpha: .25))),
-              clipBehavior: Clip.antiAlias,
-              child: imagePath.isNotEmpty && File(imagePath).existsSync()
-                  ? Image.file(File(imagePath), fit: BoxFit.contain)
-                  : Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.image_outlined, size: 38, color: t.muted),
-                      const SizedBox(height: 7),
-                      Text('Изображение ещё не выбрано', style: TextStyle(color: t.muted, fontSize: 12)),
-                    ])),
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) => AlertDialog(
+          backgroundColor: t.surface,
+          title: Text(
+            character == null ? 'Новый персонаж' : 'Редактировать персонажа',
+            style: TextStyle(color: t.text),
+          ),
+          content: SizedBox(
+            width: 560,
+            child: Form(
+              key: form,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextFormField(
+                      controller: name,
+                      decoration: const InputDecoration(labelText: 'Имя'),
+                      validator: (v) =>
+                          v == null || v.trim().isEmpty ? 'Укажи имя' : null,
+                    ),
+                    _gamePicker(
+                      theme: t,
+                      games: games,
+                      selectedId: gameId,
+                      allowNone: true,
+                      label: 'Связанная игра',
+                      onChanged: (v) => update(() {
+                        gameId = v;
+                      }),
+                    ),
+                    TextFormField(
+                      controller: role,
+                      decoration: const InputDecoration(
+                        labelText: 'Класс / роль / происхождение',
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'ПОРТРЕТ ПЕРСОНАЖА',
+                        style: TextStyle(
+                          color: t.accent,
+                          fontSize: 10,
+                          letterSpacing: 1.5,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      height: 190,
+                      decoration: BoxDecoration(
+                        color: t.panel,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: t.accent.withValues(alpha: .25),
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child:
+                          imagePath.isNotEmpty && File(imagePath).existsSync()
+                          ? Image.file(File(imagePath), fit: BoxFit.contain)
+                          : Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.image_outlined,
+                                    size: 38,
+                                    color: t.muted,
+                                  ),
+                                  const SizedBox(height: 7),
+                                  Text(
+                                    'Изображение ещё не выбрано',
+                                    style: TextStyle(
+                                      color: t.muted,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                    ),
+                    Row(
+                      children: [
+                        TextButton.icon(
+                          onPressed: () => chooseImage(update),
+                          icon: const Icon(Icons.upload_file, size: 17),
+                          label: const Text('Выбрать изображение'),
+                        ),
+                        if (imagePath.isNotEmpty)
+                          IconButton(
+                            tooltip: 'Убрать изображение',
+                            onPressed: () => update(() => imagePath = ''),
+                            icon: const Icon(Icons.delete_outline),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'ПРИВЯЗАННЫЕ БИЛДЫ',
+                        style: TextStyle(
+                          color: t.accent,
+                          fontSize: 10,
+                          letterSpacing: 1.5,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    if (allBuilds
+                        .where((b) => gameId == null || b.gameId == gameId)
+                        .isEmpty)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Для выбранной игры пока нет билдов.',
+                          style: TextStyle(color: t.muted, fontSize: 12),
+                        ),
+                      )
+                    else
+                      ...allBuilds
+                          .where((b) => gameId == null || b.gameId == gameId)
+                          .map(
+                            (b) => CheckboxListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              value: selectedBuildIds.contains(b.id),
+                              title: Text(
+                                b.title,
+                                style: TextStyle(color: t.text, fontSize: 12),
+                              ),
+                              subtitle: Text(
+                                BuildEngine.byId(b.schemaId).name,
+                                style: TextStyle(color: t.muted, fontSize: 10),
+                              ),
+                              onChanged: (value) => update(() {
+                                if (value == true) {
+                                  selectedBuildIds.add(b.id!);
+                                } else {
+                                  selectedBuildIds.remove(b.id);
+                                }
+                              }),
+                            ),
+                          ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: appearance,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        labelText: 'Внешность / описание образа',
+                      ),
+                    ),
+                    TextFormField(
+                      controller: biography,
+                      maxLines: 4,
+                      decoration: const InputDecoration(
+                        labelText: 'Биография и история',
+                      ),
+                    ),
+                    TextFormField(
+                      controller: notes,
+                      maxLines: 3,
+                      decoration: const InputDecoration(labelText: 'Заметки'),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            Row(children: [
-              TextButton.icon(onPressed: () => chooseImage(update),
-                icon: const Icon(Icons.upload_file, size: 17), label: const Text('Выбрать изображение')),
-              if (imagePath.isNotEmpty) IconButton(
-                tooltip: 'Убрать изображение',
-                onPressed: () => update(() => imagePath = ''),
-                icon: const Icon(Icons.delete_outline)),
-            ]),
-            const SizedBox(height: 12),
-            Align(alignment: Alignment.centerLeft, child: Text('ПРИВЯЗАННЫЕ БИЛДЫ',
-              style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 1.5))),
-            const SizedBox(height: 5),
-            if (allBuilds.where((b) => gameId == null || b.gameId == gameId).isEmpty)
-              Align(alignment: Alignment.centerLeft, child: Text('Для выбранной игры пока нет билдов.',
-                style: TextStyle(color: t.muted, fontSize: 12)))
-            else
-              ...allBuilds.where((b) => gameId == null || b.gameId == gameId).map((b) =>
-                CheckboxListTile(
-                  dense: true, contentPadding: EdgeInsets.zero,
-                  value: selectedBuildIds.contains(b.id),
-                  title: Text(b.title, style: TextStyle(color: t.text, fontSize: 12)),
-                  subtitle: Text(BuildEngine.byId(b.schemaId).name,
-                    style: TextStyle(color: t.muted, fontSize: 10)),
-                  onChanged: (value) => update(() {
-                    if (value == true) { selectedBuildIds.add(b.id!); }
-                    else { selectedBuildIds.remove(b.id); }
-                  }),
-                )),
-            const SizedBox(height: 8),
-            TextFormField(controller: appearance, maxLines: 2,
-              decoration: const InputDecoration(labelText: 'Внешность / описание образа')),
-            TextFormField(controller: biography, maxLines: 4,
-              decoration: const InputDecoration(labelText: 'Биография и история')),
-            TextFormField(controller: notes, maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Заметки')),
-          ]),
-        ))),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена')),
-          FilledButton(onPressed: () {
-            if (form.currentState!.validate()) Navigator.pop(ctx, true);
-          }, child: const Text('Сохранить')),
-        ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (form.currentState!.validate()) Navigator.pop(ctx, true);
+              },
+              child: const Text('Сохранить'),
+            ),
+          ],
+        ),
       ),
-    ));
+    );
     if (saved == true) {
-      final allowedBuildIds = selectedBuildIds.where((id) =>
-        allBuilds.any((b) => b.id == id && (gameId == null || b.gameId == gameId))).toList();
-      await GameStore.instance.saveCharacter(RealmCharacter(
-        id: character?.id, gameId: gameId, name: name.text.trim(), role: role.text.trim(),
-        imagePath: imagePath, biography: biography.text.trim(), notes: notes.text.trim(),
-        appearance: appearance.text.trim(), attributes: character?.attributes ?? '[]',
-      ), allowedBuildIds);
+      final allowedBuildIds = selectedBuildIds
+          .where(
+            (id) => allBuilds.any(
+              (b) => b.id == id && (gameId == null || b.gameId == gameId),
+            ),
+          )
+          .toList();
+      await GameStore.instance.saveCharacter(
+        RealmCharacter(
+          id: character?.id,
+          gameId: gameId,
+          name: name.text.trim(),
+          role: role.text.trim(),
+          imagePath: imagePath,
+          biography: biography.text.trim(),
+          notes: notes.text.trim(),
+          appearance: appearance.text.trim(),
+          attributes: character?.attributes ?? '[]',
+        ),
+        allowedBuildIds,
+      );
       if (mounted) setState(() => refresh++);
     }
-    for (final c in [name, role, biography, notes, appearance]) { c.dispose(); }
+    for (final c in [name, role, biography, notes, appearance]) {
+      c.dispose();
+    }
+  }
+
+  List<GameBuild> _characterBuildRoots(List<GameBuild> builds) {
+    final families = <int, List<GameBuild>>{};
+    for (final build in builds) {
+      final rootId = build.parentBuildId ?? build.id;
+      if (rootId == null) continue;
+      families.putIfAbsent(rootId, () => []).add(build);
+    }
+    return families.values.map((versions) {
+      return versions.firstWhere(
+        (version) => version.id == (version.parentBuildId ?? version.id),
+        orElse: () => versions.first,
+      );
+    }).toList()..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  }
+
+  Future<void> _openCharacterBuild(GameBuild build, RealmTheme t) async {
+    final games = await GameStore.instance.games();
+    Game? game;
+    for (final item in games) {
+      if (item.id == build.gameId) {
+        game = item;
+        break;
+      }
+    }
+    if (mounted) await _viewBuild(build, game, t);
+  }
+
+  Widget _characterProgression(
+    RealmTheme t,
+    RealmCharacter character,
+    List<GameBuild> versions,
+  ) {
+    final ordered = [...versions]
+      ..sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
+    return Theme(
+      data: Theme.of(context).copyWith(
+        dividerColor: t.accent.withValues(alpha: .14),
+        splashColor: t.accent.withValues(alpha: .08),
+        highlightColor: t.accent.withValues(alpha: .05),
+      ),
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.only(left: 4, right: 8),
+        childrenPadding: const EdgeInsets.only(left: 12, right: 4, bottom: 8),
+        leading: Icon(Icons.timeline_rounded, color: t.accent, size: 19),
+        title: Text(
+          'История развития · ${ordered.length} версий',
+          style: TextStyle(
+            color: t.accent,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        subtitle: Text(
+          'От первой сохранённой версии до последней',
+          style: TextStyle(color: t.muted, fontSize: 10),
+        ),
+        children: [
+          for (var index = 0; index < ordered.length; index++)
+            Builder(
+              builder: (context) {
+                final version = ordered[index];
+                final current = _characterStats(character, [version]);
+                final previous = index == 0
+                    ? <MapEntry<String, String>>[]
+                    : _characterStats(character, [ordered[index - 1]]);
+                final previousValues = {
+                  for (final item in previous) item.key: item.value,
+                };
+                final changed = current
+                    .where((item) => previousValues[item.key] != item.value)
+                    .toList();
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 7),
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    color: t.panel.withValues(alpha: .48),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: t.accent.withValues(alpha: .13)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 22,
+                            height: 22,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: t.accent.withValues(alpha: .16),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Text(
+                              '${index + 1}',
+                              style: TextStyle(
+                                color: t.accent,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              version.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: t.text,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            _diaryDate(version.updatedAt),
+                            style: TextStyle(color: t.muted, fontSize: 9),
+                          ),
+                        ],
+                      ),
+                      if (current.isNotEmpty) ...[
+                        const SizedBox(height: 7),
+                        Wrap(
+                          spacing: 5,
+                          runSpacing: 5,
+                          children: changed.take(10).map((item) {
+                            final oldValue = previousValues[item.key];
+                            return _detailChip(
+                              t,
+                              oldValue == null
+                                  ? '${item.key}: ${item.value}'
+                                  : '${item.key}: $oldValue → ${item.value}',
+                            );
+                          }).toList(),
+                        ),
+                        if (changed.length > 10)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              'И ещё ${changed.length - 10} изменений',
+                              style: TextStyle(color: t.muted, fontSize: 9),
+                            ),
+                          ),
+                      ] else
+                        Padding(
+                          padding: const EdgeInsets.only(top: 5),
+                          child: Text(
+                            'В этой версии нет сохранённых характеристик.',
+                            style: TextStyle(color: t.muted, fontSize: 10),
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
   }
 
   Future<void> _showCharacter(RealmTheme t, RealmCharacter c) async {
-    await showDialog<void>(context: context, builder: (ctx) => StatefulBuilder(
-      builder: (ctx, update) => AlertDialog(
-        backgroundColor: t.surface,
-        title: Text(c.name, style: TextStyle(color: t.text)),
-        content: SizedBox(width: 540, child: SingleChildScrollView(child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (c.role.isNotEmpty) Text(c.role, style: TextStyle(color: t.accent)),
-            if (c.gameId != null) FutureBuilder<Game?>(
-              future: GameStore.instance.game(c.gameId!),
-              builder: (context, s) => Text(s.data?.title ?? '', style: TextStyle(color: t.muted, fontSize: 11))),
-            if (c.imagePath.isNotEmpty && File(c.imagePath).existsSync()) ...[
-              const SizedBox(height: 12),
-              ClipRRect(borderRadius: BorderRadius.circular(12),
-                child: Image.file(File(c.imagePath), width: double.infinity, height: 260, fit: BoxFit.contain)),
-            ],
-            if (c.appearance.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text('ОБРАЗ', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 1.2)),
-              Text(c.appearance, style: TextStyle(color: t.text)),
-            ],
-            if (c.biography.isNotEmpty) ...[
-              const SizedBox(height: 12), Text('БИОГРАФИЯ', style: TextStyle(color: t.accent, fontSize: 10)),
-              Text(c.biography, style: TextStyle(color: t.text)),
-            ],
-            const SizedBox(height: 12), Text('СВЯЗАННЫЕ БИЛДЫ', style: TextStyle(color: t.accent, fontSize: 10)),
-            FutureBuilder<List<GameBuild>>(
-              key: ValueKey(refresh), future: GameStore.instance.characterBuilds(c.id!),
-              builder: (context, s) {
-                final list = s.data ?? [];
-                final stats = _characterStats(c, list);
-                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (stats.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Text('ХАРАКТЕРИСТИКИ ИЗ БИЛДА', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 1.2)),
-                    const SizedBox(height: 6),
-                    Wrap(spacing: 7, runSpacing: 7, children: stats.map((stat) => _detailChip(t, '${stat.key}: ${stat.value}')).toList()),
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) => AlertDialog(
+          backgroundColor: t.surface,
+          title: Text(c.name, style: TextStyle(color: t.text)),
+          content: SizedBox(
+            width: 760,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (c.role.isNotEmpty) _detailChip(t, c.role),
+                      if (c.gameId != null)
+                        FutureBuilder<Game?>(
+                          future: GameStore.instance.game(c.gameId!),
+                          builder: (context, s) => s.data == null
+                              ? const SizedBox.shrink()
+                              : _detailChip(t, s.data!.title),
+                        ),
+                    ],
+                  ),
+                  if (c.imagePath.isNotEmpty &&
+                      File(c.imagePath).existsSync()) ...[
+                    const SizedBox(height: 16),
+                    Container(
+                      width: double.infinity,
+                      height: 330,
+                      decoration: BoxDecoration(
+                        color: t.panel,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: t.accent.withValues(alpha: .22),
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Image.file(
+                        File(c.imagePath),
+                        width: double.infinity,
+                        height: 330,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
                   ],
-                  if (list.isEmpty) Text('Пока нет привязанных билдов', style: TextStyle(color: t.muted)),
-                  ...list.map((b) => ListTile(dense: true, title: Text(b.title, style: TextStyle(color: t.text)),
-                    subtitle: Text(BuildEngine.byId(b.schemaId).name),
-                    trailing: IconButton(icon: const Icon(Icons.link_off), onPressed: () async {
-                      await GameStore.instance.detachBuild(c.id!, b.id!); update(() => refresh++);
-                    }))),
-                  TextButton.icon(onPressed: () async {
-                    await _attachCharacterBuild(t, c); update(() => refresh++);
-                  }, icon: const Icon(Icons.add_link), label: const Text('Привязать билд')),
-                ]);
-              }),
-            if (c.notes.isNotEmpty) ...[
-              const SizedBox(height: 12), Text('ЗАМЕТКИ', style: TextStyle(color: t.accent, fontSize: 10)),
-              Text(c.notes, style: TextStyle(color: t.text)),
-            ],
+                  if (c.appearance.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      'ОБРАЗ',
+                      style: TextStyle(
+                        color: t.accent,
+                        fontSize: 10,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                    Text(c.appearance, style: TextStyle(color: t.text)),
+                  ],
+                  if (c.biography.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      'БИОГРАФИЯ',
+                      style: TextStyle(color: t.accent, fontSize: 10),
+                    ),
+                    Text(c.biography, style: TextStyle(color: t.text)),
+                  ],
+                  const SizedBox(height: 12),
+                  Text(
+                    'СВЯЗАННЫЕ БИЛДЫ',
+                    style: TextStyle(color: t.accent, fontSize: 10),
+                  ),
+                  FutureBuilder<List<GameBuild>>(
+                    key: ValueKey(refresh),
+                    future: GameStore.instance.characterBuilds(c.id!),
+                    builder: (context, s) {
+                      final list = s.data ?? [];
+                      final stats = _characterStats(c, list);
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (stats.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Text(
+                              'ХАРАКТЕРИСТИКИ ИЗ БИЛДА',
+                              style: TextStyle(
+                                color: t.accent,
+                                fontSize: 10,
+                                letterSpacing: 1.2,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 7,
+                              runSpacing: 7,
+                              children: stats
+                                  .map(
+                                    (stat) => _detailChip(
+                                      t,
+                                      '${stat.key}: ${stat.value}',
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          ],
+                          if (list.isEmpty)
+                            Text(
+                              'Пока нет привязанных билдов',
+                              style: TextStyle(color: t.muted),
+                            ),
+                          ..._characterBuildRoots(list).map((b) {
+                            return FutureBuilder<List<GameBuild>>(
+                              future: GameStore.instance.buildVersions(b),
+                              builder: (context, versionSnapshot) {
+                                final versionCount =
+                                    versionSnapshot.data?.length ?? 1;
+                                return Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    ListTile(
+                                      dense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                      onTap: () => _openCharacterBuild(b, t),
+                                      leading: Icon(
+                                        Icons.auto_awesome_mosaic_outlined,
+                                        color: t.accent,
+                                      ),
+                                      title: Text(
+                                        b.title,
+                                        style: TextStyle(
+                                          color: t.text,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      subtitle: Text(
+                                        '${BuildEngine.byId(b.schemaId).name} · $versionCount ${versionCount == 1 ? 'версия' : 'версии'}',
+                                        style: TextStyle(
+                                          color: t.muted,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                      trailing: Wrap(
+                                        spacing: 0,
+                                        children: [
+                                          if (versionCount > 1)
+                                            IconButton(
+                                              tooltip: 'Выбрать версию',
+                                              icon: Icon(
+                                                Icons.history_rounded,
+                                                color: t.accent,
+                                              ),
+                                              onPressed: () =>
+                                                  _showBuildVersions(b, t),
+                                            ),
+                                          IconButton(
+                                            tooltip: 'Отвязать билд',
+                                            icon: Icon(
+                                              Icons.link_off,
+                                              color: t.muted,
+                                            ),
+                                            onPressed: () async {
+                                              final versions = await GameStore
+                                                  .instance
+                                                  .buildVersions(b);
+                                              for (final version in versions) {
+                                                if (version.id != null) {
+                                                  await GameStore.instance
+                                                      .detachBuild(
+                                                        c.id!,
+                                                        version.id!,
+                                                      );
+                                                }
+                                              }
+                                              update(() => refresh++);
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (versionCount > 1)
+                                      _characterProgression(
+                                        t,
+                                        c,
+                                        versionSnapshot.data ?? [b],
+                                      ),
+                                  ],
+                                );
+                              },
+                            );
+                          }),
+                          TextButton.icon(
+                            onPressed: () async {
+                              await _attachCharacterBuild(t, c);
+                              update(() => refresh++);
+                            },
+                            icon: const Icon(Icons.add_link),
+                            label: const Text('Привязать билд'),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                  if (c.gameId != null) ...[
+                    const SizedBox(height: 18),
+                    Divider(color: t.accent.withValues(alpha: .18)),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.auto_stories_outlined,
+                          color: t.accent,
+                          size: 17,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'ХРОНИКА ПЕРСОНАЖА',
+                          style: TextStyle(
+                            color: t.accent,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.3,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    FutureBuilder<List<DiaryEntry>>(
+                      key: ValueKey('character-history-${c.id}-$refresh'),
+                      future: GameStore.instance.diaryEntries(gameId: c.gameId),
+                      builder: (context, historySnapshot) {
+                        final history =
+                            (historySnapshot.data ?? [])
+                                .where((entry) => entry.characterId == c.id)
+                                .toList()
+                              ..sort(
+                                (a, b) => b.createdAt.compareTo(a.createdAt),
+                              );
+                        if (historySnapshot.connectionState ==
+                            ConnectionState.waiting) {
+                          return Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Center(
+                              child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: t.accent,
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+                        if (history.isEmpty) {
+                          return Text(
+                            'Записей, связанных с этим персонажем, пока нет. '
+                            'Назначай героя в дневнике игры, чтобы собирать его историю здесь.',
+                            style: TextStyle(
+                              color: t.muted,
+                              fontSize: 12,
+                              height: 1.5,
+                            ),
+                          );
+                        }
+                        final categories = <String, int>{};
+                        for (final entry in history) {
+                          categories.update(
+                            entry.category,
+                            (count) => count + 1,
+                            ifAbsent: () => 1,
+                          );
+                        }
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                _detailChip(t, '${history.length} записей'),
+                                ...categories.entries
+                                    .take(4)
+                                    .map(
+                                      (item) => _detailChip(
+                                        t,
+                                        '${item.key}: ${item.value}',
+                                      ),
+                                    ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            ...history
+                                .take(6)
+                                .map(
+                                  (entry) => ListTile(
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
+                                    visualDensity: const VisualDensity(
+                                      vertical: -2,
+                                    ),
+                                    leading: Icon(
+                                      entry.category == 'Битва'
+                                          ? Icons.shield_outlined
+                                          : entry.category == 'Открытие'
+                                          ? Icons.auto_awesome
+                                          : entry.category == 'Задание'
+                                          ? Icons.flag_outlined
+                                          : Icons.bookmark_outline,
+                                      color: t.accent,
+                                      size: 18,
+                                    ),
+                                    title: Text(
+                                      entry.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: t.text,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      '${entry.category} · ${_diaryDate(entry.createdAt)}',
+                                      style: TextStyle(
+                                        color: t.muted,
+                                        fontSize: 10,
+                                      ),
+                                    ),
+                                    trailing: Icon(
+                                      Icons.chevron_right,
+                                      color: t.muted,
+                                      size: 18,
+                                    ),
+                                    onTap: () => _showDiaryEntry(t, entry),
+                                  ),
+                                ),
+                            if (history.length > 6)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  'Показаны последние 6 из ${history.length}',
+                                  style: TextStyle(
+                                    color: t.muted,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                  if (c.notes.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      'ЗАМЕТКИ',
+                      style: TextStyle(color: t.accent, fontSize: 10),
+                    ),
+                    Text(c.notes, style: TextStyle(color: t.text)),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await _editCharacter(t, c);
+              },
+              child: const Text('Редактировать'),
+            ),
+            if (c.gameId != null)
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final game = await GameStore.instance.game(c.gameId!);
+                  if (game != null && ctx.mounted) _openGame(game, t);
+                },
+                icon: const Icon(Icons.videogame_asset_outlined),
+                label: const Text('Открыть игру'),
+              ),
+            TextButton(
+              onPressed: () async {
+                final confirmed = await showDialog<bool>(
+                  context: ctx,
+                  builder: (confirmContext) => AlertDialog(
+                    backgroundColor: t.surface,
+                    title: Text(
+                      'Удалить персонажа?',
+                      style: TextStyle(color: t.text),
+                    ),
+                    content: Text(
+                      '«${c.name}» будет удалён без возможности восстановления из приложения. Связанные билды и записи игры останутся. Продолжить?',
+                      style: TextStyle(color: t.muted),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(confirmContext, false),
+                        child: const Text('Отмена'),
+                      ),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.red.shade700,
+                        ),
+                        onPressed: () => Navigator.pop(confirmContext, true),
+                        child: const Text('Удалить'),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirmed != true) return;
+                await GameStore.instance.deleteCharacter(c.id!);
+                if (mounted) setState(() => refresh++);
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: const Text('Удалить'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Закрыть'),
+            ),
           ],
-        ))),
-        actions: [
-          TextButton(onPressed: () async { Navigator.pop(ctx); await _editCharacter(t, c); },
-            child: const Text('Редактировать')),
-          TextButton(onPressed: () async {
-            await GameStore.instance.deleteCharacter(c.id!);
-            if (mounted) setState(() => refresh++);
-            if (ctx.mounted) Navigator.pop(ctx);
-          }, child: const Text('Удалить')),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Закрыть')),
-        ],
+        ),
       ),
-    ));
+    );
   }
 
   Future<void> _attachCharacterBuild(RealmTheme t, RealmCharacter c) async {
     final builds = await GameStore.instance.builds(gameId: c.gameId);
     if (builds.isEmpty) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Для этой игры пока нет билдов.')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Для этой игры пока нет билдов.')),
+        );
       return;
     }
     int? selected = builds.first.id;
-    final id = await showDialog<int>(context: context, builder: (ctx) => StatefulBuilder(
-      builder: (ctx, update) => AlertDialog(
-        backgroundColor: t.surface, title: const Text('Привязать билд'),
-        content: DropdownButtonFormField<int>(initialValue: selected,
-          items: builds.map((b) => DropdownMenuItem(value: b.id, child: Text(b.title))).toList(),
-          onChanged: (v) => update(() => selected = v)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, selected), child: const Text('Привязать')),
-        ],
-      )));
+    final id = await showDialog<int>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) => AlertDialog(
+          backgroundColor: t.surface,
+          title: const Text('Привязать билд'),
+          content: DropdownButtonFormField<int>(
+            initialValue: selected,
+            items: builds
+                .map((b) => DropdownMenuItem(value: b.id, child: Text(b.title)))
+                .toList(),
+            onChanged: (v) => update(() => selected = v),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, selected),
+              child: const Text('Привязать'),
+            ),
+          ],
+        ),
+      ),
+    );
     if (id != null) await GameStore.instance.attachBuild(c.id!, id);
   }
 
-  Widget _libraryHome(RealmTheme t,bool compact,{required bool showAll})=>FutureBuilder<List<Game>>(
-    key:ValueKey(refresh),future:GameStore.instance.games(),builder:(context,s){
-      final games=s.data??[];
-      final query = _gameQuery.trim().toLowerCase();
-      final filteredGames = games.where((g) {
-        final matchesQuery = query.isEmpty || g.title.toLowerCase().contains(query) || g.genre.toLowerCase().contains(query) || g.platform.toLowerCase().contains(query) || g.status.toLowerCase().contains(query);
-        return matchesQuery &&
-          (_libraryStatus == 'Все статусы' || g.status == _libraryStatus) &&
-          (!_favoritesOnly || g.isFavorite);
-      }).toList();
-      filteredGames.sort((a,b) {
-        int result;
-        switch (_librarySort) {
-          case 'По названию': result = a.title.toLowerCase().compareTo(b.title.toLowerCase()); break;
-          case 'Время в Steam': result = (a.playtimeMinutes ?? 0).compareTo(b.playtimeMinutes ?? 0); break;
-          case 'По статусу': result = a.status.toLowerCase().compareTo(b.status.toLowerCase()); break;
-          case 'По жанру': result = a.genre.toLowerCase().compareTo(b.genre.toLowerCase()); break;
-          default: result = (a.id ?? 0).compareTo(b.id ?? 0);
-        }
-        return _libraryAscending ? result : -result;
-      });
-      return SingleChildScrollView(padding:EdgeInsets.all(compact?18:32),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(showAll?'\u041a\u041e\u041b\u041b\u0415\u041a\u0426\u0418\u042f':'\u0422\u0412\u041e\u0418 \u041c\u0418\u0420\u042b, \u0422\u0412\u041e\u0418 \u041f\u0420\u0410\u0412\u0418\u041b\u0410',style:TextStyle(color:t.accent,fontSize:10,letterSpacing:2)),
-        const SizedBox(height:8),Row(children:[Expanded(child:Text(showAll?'\u041c\u043e\u044f \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0430':'\u0414\u043e\u0431\u0440\u043e \u043f\u043e\u0436\u0430\u043b\u043e\u0432\u0430\u0442\u044c \u0432 Realms',style:TextStyle(color:t.text,fontSize:compact?24:31))),if(showAll)Wrap(spacing:8,children:[OutlinedButton.icon(onPressed:()=>_searchSteamCatalog(t),icon:ThemeIcon(theme:t,name:'search',size:16),label:const Text('\u041d\u0430\u0439\u0442\u0438 \u0432 Steam')),FilledButton.icon(onPressed:()=>_addGame(t),icon:ThemeIcon(theme:t,name:'add',size:17),label:const Text('\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c'))])]),
-        const SizedBox(height:8),Text('Игровая библиотека, персонажи и истории прохождения.',style:TextStyle(color:t.muted,fontSize:12)),
-        const SizedBox(height:22),_steamCard(t),if(!showAll)const SizedBox(height:20),
-        if(!showAll)Wrap(spacing:12,runSpacing:12,children:[_stat(t,'ИГРЫ',games.length.toString(),'games'),_stat(t,'БИЛДЫ','0','tasks'),_stat(t,'ИГРОВЫЕ ЧАСЫ',(games.fold<int>(0,(sum,g)=>sum+(g.playtimeMinutes??0)) ~/ 60).toString(),'calendar')]),
-        const SizedBox(height:26),if(!showAll)Text('Твоя библиотека',style:TextStyle(color:t.text,fontSize:20)),
-        if(!showAll)const SizedBox(height:12),
-        if(showAll) ...[
-          const SizedBox(height:18),
-          TextField(
-            onChanged:(value)=>setState(()=>_gameQuery=value),
-            style:TextStyle(color:t.text,fontSize:13),
-            decoration:InputDecoration(
-              hintText: '\u041f\u043e\u0438\u0441\u043a \u043f\u043e \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u044e, \u0436\u0430\u043d\u0440\u0443 \u0438\u043b\u0438 \u043f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u0435',
-              hintStyle:TextStyle(color:t.muted,fontSize:12),
-              prefixIcon:Padding(padding:const EdgeInsets.all(12),child:ThemeIcon(theme:t,name:'search',size:19)),
-              suffixIcon:_gameQuery.isEmpty?null:IconButton(onPressed:()=>setState(()=>_gameQuery=''),icon:ThemeIcon(theme:t,name:'close',size:17)),
-              filled:true,fillColor:t.surface,
-              border:OutlineInputBorder(borderRadius:BorderRadius.circular(13),borderSide:BorderSide(color:t.accent.withValues(alpha:.2))),
-              enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(13),borderSide:BorderSide(color:t.accent.withValues(alpha:.2))),
-              focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(13),borderSide:BorderSide(color:t.accent,width:1.4)),
-              contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:14),
-            ),
-          ),
-          const SizedBox(height:12),
-          FilterChip(
-            selected: _favoritesOnly,
-            avatar: Icon(_favoritesOnly ? Icons.star : Icons.star_border, size: 17),
-            label: const Text('Только избранное'),
-            onSelected: (value) => setState(() => _favoritesOnly = value),
-          ),
-          Wrap(spacing:10,runSpacing:10,crossAxisAlignment:WrapCrossAlignment.center,children:[
-            SizedBox(width:220,child:DropdownButtonFormField<String>(initialValue:_librarySort,isExpanded:true,decoration:const InputDecoration(labelText:'Сортировка',prefixIcon:Icon(Icons.sort)),items:['Добавлены недавно','По названию','Время в Steam','По статусу','По жанру'].map((v)=>DropdownMenuItem(value:v,child:Text(v,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setState(()=>_librarySort=v??_librarySort))),
-            IconButton(tooltip:_libraryAscending?'По возрастанию':'По убыванию',onPressed:()=>setState(()=>_libraryAscending=!_libraryAscending),icon:Icon(_libraryAscending?Icons.arrow_upward:Icons.arrow_downward,color:t.accent)),
-            SizedBox(width:190,child:DropdownButtonFormField<String>(initialValue:_libraryStatus,isExpanded:true,decoration:const InputDecoration(labelText:'Статус',prefixIcon:Icon(Icons.filter_list)),items:['Все статусы','Не начата','Играю','Пройдена','На паузе','Заброшена'].map((v)=>DropdownMenuItem(value:v,child:Text(v,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setState(()=>_libraryStatus=v??_libraryStatus))),
-            Text('${filteredGames.length} из ${games.length}',style:TextStyle(color:t.muted,fontSize:11)),
-          ]),
-          const SizedBox(height:18),
-        ],
-        if(games.isEmpty)_empty(t)
-        else if(filteredGames.isEmpty)_card(t,Padding(padding:const EdgeInsets.symmetric(vertical:28),child:Center(child:Column(children:[ThemeIcon(theme:t,name:'search',size:32),const SizedBox(height:10),Text('РќРёС‡РµРіРѕ РЅРµ РЅР°Р№РґРµРЅРѕ',style:TextStyle(color:t.text,fontSize:16)),const SizedBox(height:5),Text('РџРѕРїСЂРѕР±СѓР№ РёР·РјРµРЅРёС‚СЊ РїРѕРёСЃРєРѕРІС‹Р№ Р·Р°РїСЂРѕСЃ.',style:TextStyle(color:t.muted,fontSize:12))]))))
-        else _gameGrid(t,showAll?filteredGames:games.take(4).toList(),compact),
-      ]));
-    });
-  Widget _steamCard(RealmTheme t)=>_card(t,Row(children:[
-    ThemeIcon(theme:t,name:'games',size:27),const SizedBox(width:12),
-    Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text('Steam',style:TextStyle(color:t.text,fontWeight:FontWeight.w600)),
-      const SizedBox(height:3),
-      Text(_steamProfile == null
-        ? '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438 \u0430\u043a\u043a\u0430\u0443\u043d\u0442 Steam, \u0447\u0442\u043e\u0431\u044b \u0438\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0443 \u0438 \u0438\u0433\u0440\u043e\u0432\u043e\u0435 \u0432\u0440\u0435\u043c\u044f.'
-        : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0451\u043d \u0430\u043a\u043a\u0430\u0443\u043d\u0442 ${_steamProfile!.personaName}',
-        style:TextStyle(color:t.muted,fontSize:11)),
-      if (_steamError != null) Padding(padding:const EdgeInsets.only(top:5),
-        child:Text(_steamError!,style:TextStyle(color:t.dark?const Color(0xFFFFB4AB):const Color(0xFFB3261E),fontSize:11))),
-      if (_steamImported != null) Padding(padding:const EdgeInsets.only(top:4),
-        child:Text('\u041d\u043e\u0432\u044b\u0445 \u0438\u0433\u0440 \u0434\u043e\u0431\u0430\u0432\u043b\u0435\u043d\u043e: ${_steamImported}',style:TextStyle(color:t.accent,fontSize:11))),
-    ])),
-    if (_steamBusy) const SizedBox(width:22,height:22,child:CircularProgressIndicator(strokeWidth:2))
-    else if (_steamProfile == null)
-      OutlinedButton(onPressed: _steamBackendUnavailable ? _restoreSteam : () => _connectSteam(t), child: Text(_steamBackendUnavailable ? '\u041f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0443' : (_steamNeedsReconnect ? '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c \u0437\u0430\u043d\u043e\u0432\u043e' : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c Steam'), style: TextStyle(color:t.accent,fontSize:11)))
-    else
-      Wrap(spacing:6,children:[
-        FilledButton.icon(
-          onPressed: _steamBusy ? null : () => _syncSteamLibrary(t),
-          icon: const Icon(Icons.sync, size: 16),
-          label: const Text('Синхронизировать'),
-        ),
-        IconButton(tooltip:'\u041e\u0442\u043a\u043b\u044e\u0447\u0438\u0442\u044c Steam',onPressed:() async {
-          await SteamService.instance.disconnect();
-          if(mounted) setState((){_steamProfile=null;_steamImported=null;_steamError=null;});
-        },icon:ThemeIcon(theme:t,name:'close',size:18)),
-      ]),
-  ]));  Widget _stat(RealmTheme t,String label,String value,String icon)=>Container(width:170,padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:t.surface,borderRadius:BorderRadius.circular(15),border:Border.all(color:t.accent.withValues(alpha: .17))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[ThemeIcon(theme:t,name:icon,size:24),const SizedBox(height:12),Text(value,style:TextStyle(color:t.text,fontSize:22)),Text(label,style:TextStyle(color:t.muted,fontSize:9,letterSpacing:1))]));
-  Widget _empty(RealmTheme t)=>_card(t,Padding(padding:const EdgeInsets.symmetric(vertical:28),child:Center(child:Column(children:[ThemeIcon(theme:t,name:'wishes',size:38),const SizedBox(height:12),Text('Твоя коллекция пока пуста',style:TextStyle(color:t.text,fontSize:17)),const SizedBox(height:6),Text('Добавь игру вручную или подключи Steam.',style:TextStyle(color:t.muted,fontSize:12)),const SizedBox(height:15),FilledButton.icon(onPressed:()=>_addGame(t),icon:ThemeIcon(theme:t,name:'add',size:24),label:const Text('Добавить игру'))]))));
-  Widget _gameGrid(RealmTheme t, List<Game> games, bool compact) {
-    return Wrap(
-      spacing: 13,
-      runSpacing: 13,
-      children: games.map((g) {
-        return InkWell(
-          borderRadius: BorderRadius.circular(15),
-          onTap: () => _openGame(g, t),
-          child: Container(
-          width: compact ? 175 : 220,
-          padding: const EdgeInsets.all(13),
-          decoration: BoxDecoration(
-            color: t.surface,
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: t.accent.withValues(alpha: .17)),
-          ),
-          child: Column(
+  Widget _overviewHome(RealmTheme t, bool compact) => FutureBuilder<List<Game>>(
+    key: ValueKey('overview-redesign-$refresh'),
+    future: GameStore.instance.games(),
+    builder: (context, snapshot) {
+      final games =
+          (snapshot.data ?? <Game>[]).where((game) => !game.isHidden).toList()
+            ..sort(
+              (a, b) =>
+                  (b.playtimeMinutes ?? 0).compareTo(a.playtimeMinutes ?? 0),
+            );
+      final featured = games.isEmpty ? null : games.first;
+      final otherGames = games.skip(1).take(6).toList();
+      final totalMinutes = games.fold<int>(
+        0,
+        (total, game) => total + (game.playtimeMinutes ?? 0),
+      );
+      final favorites = games.where((game) => game.isFavorite).length;
+
+      Widget metric(String value, String label, String icon) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ThemeIcon(theme: t, name: icon, size: 16, opacity: .8),
+          const SizedBox(width: 8),
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(11),
-                child: SizedBox(
-                  height: 112,
-                  width: double.infinity,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (g.headerUrl != null)
-                        Image.network(
-                          g.headerUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => Container(
-                            color: t.panel,
-                            child: Center(child: ThemeIcon(theme: t, name: 'games', size: 34)),
-                          ),
-                        )
-                      else
-                        Container(
-                          color: t.panel,
-                          child: Center(child: ThemeIcon(theme: t, name: 'games', size: 34)),
-                        ),
-                      if (g.isFavorite)
-                        Positioned(
-                          top: 7,
-                          right: 7,
-                          child: Container(
-                            padding: const EdgeInsets.all(5),
-                            decoration: BoxDecoration(
-                              color: t.bg.withValues(alpha: .82),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(Icons.star, color: t.accent, size: 15),
-                          ),
-                        ),
-                    ],
-                  ),
+              Text(
+                value,
+                style: TextStyle(
+                  color: t.text,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: 11),
-              Text(g.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: t.text, fontWeight: FontWeight.w600, height: 1.2)),
-              const SizedBox(height: 5),
-              Row(children: [
-                Icon(Icons.videogame_asset_outlined, size: 13, color: t.muted),
-                const SizedBox(width: 4),
-                Expanded(child: Text(g.platform, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: t.muted, fontSize: 10))),
-              ]),
-              if (g.genre.trim().isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(g.genre, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: t.muted, fontSize: 10)),
-              ],
-              if (g.playtimeMinutes != null) ...[
-                const SizedBox(height: 5),
-                Row(children: [
-                  Icon(Icons.schedule_rounded, size: 13, color: t.accent),
-                  const SizedBox(width: 4),
-                  Text(
-                    g.playtimeMinutes! >= 60
-                      ? '${g.playtimeMinutes! ~/ 60} ч ${g.playtimeMinutes! % 60} мин'
-                      : '${g.playtimeMinutes} мин',
-                    style: TextStyle(color: t.muted, fontSize: 10),
-                  ),
-                ]),
-              ],
-              const SizedBox(height: 8),
-              Row(children: [
-                Expanded(child: Text(
-                  g.isFavorite ? 'В избранном' : ' ',
-                  style: TextStyle(color: t.accent, fontSize: 10),
-                )),
-                IconButton(
-                  tooltip: g.isFavorite ? 'Убрать из избранного' : 'В избранное',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: g.id == null ? null : () async {
-                    await GameStore.instance.updateFavorite(g.id!, !g.isFavorite);
-                    if (mounted) setState(() => refresh++);
-                  },
-                  icon: Icon(g.isFavorite ? Icons.star : Icons.star_border,
-                    color: g.isFavorite ? t.accent : t.muted, size: 19),
-                ),
-                PopupMenuButton<String>(
-                  tooltip: 'Настроить запуск игры',
-                  onSelected: (value) async {
-                    if (g.id == null) return;
-                    if (value == 'set') {
-                      final picked = await FilePicker.pickFiles(
-                        type: FileType.custom, allowedExtensions: ['exe'],
-                      );
-                      final path = picked.isEmpty ? null : picked.first.path;
-                      if (path != null) await GameStore.instance.updateExecutable(g.id!, path);
-                    } else if (value == 'remove') {
-                      await GameStore.instance.updateExecutable(g.id!, null);
-                    }
-                    if (mounted) setState(() => refresh++);
-                  },
-                  itemBuilder: (_) => [
-                    PopupMenuItem(value: 'set', child: Text(g.executablePath == null ? 'Выбрать EXE-файл' : 'Изменить EXE-файл')),
-                    if (g.executablePath != null)
-                      const PopupMenuItem(value: 'remove', child: Text('Убрать EXE-файл')),
-                  ],
-                  icon: Icon(Icons.settings, color: t.muted, size: 18),
-                ),
-                if (g.executablePath != null || g.steamAppId != null)
-                  IconButton(
-                    tooltip: 'Запустить игру',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () async {
-                      try {
-                        if (g.steamAppId != null) {
-                          final launched = await launchUrl(
-                            Uri.parse('steam://run/${g.steamAppId}'),
-                            mode: LaunchMode.externalApplication,
-                          );
-                          if (!launched) {
-                            throw Exception('Steam не подтвердил запуск игры.');
-                          }
-                        } else if (g.executablePath != null) {
-                          await Process.start(
-                            g.executablePath!,
-                            [],
-                            mode: ProcessStartMode.detached,
-                          );
-                        }
-                      } catch (error) {
-                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Не удалось запустить игру: $error')),
-                        );
-                      }
-                    },
-                    icon: Icon(Icons.play_arrow_rounded, color: t.accent, size: 21),
-                  ),
-              ]),
-              PopupMenuButton<String>(
-                tooltip: '\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c \u0441\u0442\u0430\u0442\u0443\u0441 \u0438\u0433\u0440\u044b',
-                onSelected: (value) async {
-                  if (g.id == null || value == g.status) return;
-                  await GameStore.instance.updateStatus(g.id!, value);
-                  if (mounted) setState(() => refresh++);
-                },
-                itemBuilder: (context) => ['\u041d\u0435 \u043d\u0430\u0447\u0430\u0442\u0430','\u0418\u0433\u0440\u0430\u044e','\u041f\u0440\u043e\u0439\u0434\u0435\u043d\u0430','\u041d\u0430 \u043f\u0430\u0443\u0437\u0435','\u0417\u0430\u0431\u0440\u043e\u0448\u0435\u043d\u0430']
-                    .map((value) => PopupMenuItem<String>(
-                      value: value,
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        if (value == g.status) Icon(Icons.check, size: 16, color: t.accent)
-                        else const SizedBox(width: 16),
-                        const SizedBox(width: 7),
-                        Text(value),
-                      ]),
-                    )).toList(),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: t.panel,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: t.accent.withValues(alpha: .22)),
-                  ),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(g.status, style: TextStyle(color: t.accent, fontSize: 10)),
-                    const SizedBox(width: 5),
-                    Icon(Icons.expand_more,size:16,color:t.accent),
-                  ]),
+              Text(
+                label,
+                style: TextStyle(
+                  color: t.muted,
+                  fontSize: 9,
+                  letterSpacing: .7,
                 ),
               ),
             ],
           ),
+        ],
+      );
+
+      Widget gameCard(Game game) => InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => _openGame(game, t),
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: t.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: t.accent.withValues(alpha: .16)),
           ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (game.headerUrl != null && game.headerUrl!.isNotEmpty)
+                      Image.network(
+                        game.headerUrl!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => ColoredBox(
+                          color: t.accent.withValues(alpha: .12),
+                          child: Center(
+                            child: ThemeIcon(
+                              theme: t,
+                              name: 'games',
+                              size: 30,
+                              opacity: .65,
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      ColoredBox(
+                        color: t.accent.withValues(alpha: .12),
+                        child: Center(
+                          child: ThemeIcon(
+                            theme: t,
+                            name: 'games',
+                            size: 30,
+                            opacity: .65,
+                          ),
+                        ),
+                      ),
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.transparent,
+                              t.bg.withValues(alpha: .55),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (game.isFavorite)
+                      Positioned(
+                        right: 10,
+                        top: 10,
+                        child: ThemeIcon(theme: t, name: 'favorite', size: 17),
+                      ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      game.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: t.text,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${game.platform}  ·  ${(game.playtimeMinutes ?? 0) ~/ 60} ч',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: t.muted, fontSize: 10),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      return SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          compact ? 16 : 30,
+          25,
+          compact ? 16 : 30,
+          32,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'ТВОЁ ИГРОВОЕ ПРОСТРАНСТВО',
+              style: TextStyle(
+                color: t.accent,
+                fontSize: 10,
+                letterSpacing: 2.1,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 7),
+            Text(
+              'Твои миры',
+              style: TextStyle(
+                color: t.text,
+                fontSize: compact ? 27 : 32,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              'Всё, что ты играешь, создаёшь и исследуешь.',
+              style: TextStyle(color: t.muted, fontSize: 12),
+            ),
+            const SizedBox(height: 22),
+
+            if (snapshot.connectionState == ConnectionState.waiting)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(32),
+                  child: CircularProgressIndicator(),
+                ),
+              )
+            else if (featured == null)
+              Container(
+                width: double.infinity,
+                padding: EdgeInsets.all(compact ? 22 : 32),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(22),
+                  color: t.surface,
+                  border: Border.all(color: t.accent.withValues(alpha: .2)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ThemeIcon(theme: t, name: 'wishes', size: 38, opacity: .8),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Здесь начинается твоё приключение',
+                      style: TextStyle(
+                        color: t.text,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Text(
+                      'Добавь первую игру, чтобы собрать свою игровую коллекцию.',
+                      style: TextStyle(color: t.muted, fontSize: 12),
+                    ),
+                    const SizedBox(height: 18),
+                    FilledButton.icon(
+                      onPressed: () => _addGame(t),
+                      icon: ThemeIcon(theme: t, name: 'add', size: 17),
+                      label: const Text('Добавить игру'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: t.accent,
+                        foregroundColor: t.bg,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              Container(
+                height: compact ? 260 : 300,
+                width: double.infinity,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(22),
+                  color: t.surface,
+                  border: Border.all(color: t.accent.withValues(alpha: .25)),
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (featured.headerUrl != null &&
+                        featured.headerUrl!.isNotEmpty)
+                      Image.network(
+                        featured.headerUrl!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                      ),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          colors: [
+                            t.bg.withValues(alpha: .96),
+                            t.bg.withValues(alpha: .78),
+                            t.bg.withValues(alpha: .18),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: EdgeInsets.all(compact ? 20 : 30),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: compact ? 320 : 500,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'ТВОЙ САМЫЙ ИГРАЕМЫЙ МИР',
+                                style: TextStyle(
+                                  color: t.accent,
+                                  fontSize: 10,
+                                  letterSpacing: 1.8,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                featured.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: t.text,
+                                  fontSize: compact ? 25 : 34,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                [
+                                  if (featured.genre.isNotEmpty) featured.genre,
+                                  featured.platform,
+                                  '${(featured.playtimeMinutes ?? 0) ~/ 60} ч в игре',
+                                ].join('  ·  '),
+                                maxLines: 2,
+                                style: TextStyle(
+                                  color: t.text.withValues(alpha: .82),
+                                  fontSize: 12,
+                                ),
+                              ),
+                              const SizedBox(height: 20),
+                              FilledButton.icon(
+                                onPressed: () => _openGame(featured, t),
+                                icon: ThemeIcon(
+                                  theme: t,
+                                  name: 'games',
+                                  size: 17,
+                                ),
+                                label: const Text('Открыть мир'),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: t.accent,
+                                  foregroundColor: t.bg,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                    vertical: 13,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+            if (games.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 14 : 22,
+                  vertical: 15,
+                ),
+                decoration: BoxDecoration(
+                  color: t.surface.withValues(alpha: .72),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: t.accent.withValues(alpha: .13)),
+                ),
+                child: Wrap(
+                  spacing: compact ? 20 : 34,
+                  runSpacing: 14,
+                  children: [
+                    metric('${games.length}', 'ИГР В КОЛЛЕКЦИИ', 'games'),
+                    metric('${totalMinutes ~/ 60}', 'ЧАСОВ В ИГРЕ', 'calendar'),
+                    metric('$favorites', 'В ИЗБРАННОМ', 'favorite'),
+                  ],
+                ),
+              ),
+            ],
+
+            if (otherGames.isNotEmpty) ...[
+              const SizedBox(height: 28),
+              Text(
+                'ЕЩЁ В ТВОЕЙ КОЛЛЕКЦИИ',
+                style: TextStyle(
+                  color: t.text,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: .7,
+                ),
+              ),
+              const SizedBox(height: 13),
+              GridView.count(
+                crossAxisCount: compact ? 1 : 3,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: compact ? 2.7 : 1.55,
+                children: otherGames.map(gameCard).toList(),
+              ),
+            ],
+          ],
+        ),
+      );
+    },
+  );
+
+  Widget _libraryHome(
+    RealmTheme t,
+    bool compact, {
+    required bool showAll,
+  }) => FutureBuilder<List<Game>>(
+    key: ValueKey(refresh),
+    future: GameStore.instance.games(includeHidden: true),
+    builder: (context, s) {
+      final games = s.data ?? [];
+      final query = _gameQuery.trim().toLowerCase();
+      final platforms =
+          games
+              .where((g) => g.isHidden == _showArchivedGames)
+              .map((g) => g.platform.trim())
+              .where((v) => v.isNotEmpty)
+              .toSet()
+              .toList()
+            ..sort();
+      final filteredGames = games.where((g) {
+        final matchesQuery =
+            query.isEmpty ||
+            g.title.toLowerCase().contains(query) ||
+            g.genre.toLowerCase().contains(query) ||
+            g.platform.toLowerCase().contains(query) ||
+            g.status.toLowerCase().contains(query);
+        return matchesQuery &&
+            (g.isHidden == _showArchivedGames) &&
+            (_libraryStatus == 'Все статусы' || g.status == _libraryStatus) &&
+            (_libraryPlatform ==
+                    '\u0412\u0441\u0435 \u043f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u044b' ||
+                g.platform == _libraryPlatform) &&
+            (!_favoritesOnly || g.isFavorite) &&
+            (_libraryCollectionId == null ||
+                (g.id != null &&
+                    (_gameCollectionMemberships[g.id!] ?? {}).contains(
+                      _libraryCollectionId,
+                    )));
+      }).toList();
+      filteredGames.sort((a, b) {
+        int result;
+        switch (_librarySort) {
+          case 'По названию':
+            result = a.title.toLowerCase().compareTo(b.title.toLowerCase());
+            break;
+          case 'Время в Steam':
+            result = (a.playtimeMinutes ?? 0).compareTo(b.playtimeMinutes ?? 0);
+            break;
+          case 'По статусу':
+            result = a.status.toLowerCase().compareTo(b.status.toLowerCase());
+            break;
+          case 'По жанру':
+            result = a.genre.toLowerCase().compareTo(b.genre.toLowerCase());
+            break;
+          default:
+            result = (a.id ?? 0).compareTo(b.id ?? 0);
+        }
+        return _libraryAscending ? result : -result;
+      });
+      final displayedGames = filteredGames.take(_libraryVisibleLimit).toList();
+      return SingleChildScrollView(
+        padding: EdgeInsets.all(compact ? 18 : 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              showAll
+                  ? '\u041a\u041e\u041b\u041b\u0415\u041a\u0426\u0418\u042f'
+                  : '\u0422\u0412\u041e\u0418 \u041c\u0418\u0420\u042b, \u0422\u0412\u041e\u0418 \u041f\u0420\u0410\u0412\u0418\u041b\u0410',
+              style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 2),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    showAll
+                        ? '\u041c\u043e\u044f \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0430'
+                        : '\u0414\u043e\u0431\u0440\u043e \u043f\u043e\u0436\u0430\u043b\u043e\u0432\u0430\u0442\u044c \u0432 Realms',
+                    style: TextStyle(
+                      color: t.text,
+                      fontSize: compact ? 24 : 31,
+                    ),
+                  ),
+                ),
+                if (showAll)
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () => _searchSteamCatalog(t),
+                        icon: ThemeIcon(theme: t, name: 'search', size: 16),
+                        label: const Text(
+                          '\u041d\u0430\u0439\u0442\u0438 \u0432 Steam',
+                        ),
+                      ),
+                      FilledButton.icon(
+                        onPressed: () => _addGame(t),
+                        icon: ThemeIcon(theme: t, name: 'add', size: 17),
+                        label: const Text(
+                          '\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c',
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Игровая библиотека, персонажи и истории прохождения.',
+              style: TextStyle(color: t.muted, fontSize: 12),
+            ),
+            const SizedBox(height: 22),
+            _steamCard(t),
+            if (!showAll) const SizedBox(height: 20),
+            if (!showAll)
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  _stat(t, 'ИГРЫ', games.length.toString(), 'games'),
+                  _stat(t, 'БИЛДЫ', '0', 'tasks'),
+                  _stat(
+                    t,
+                    'ИГРОВЫЕ ЧАСЫ',
+                    (games.fold<int>(
+                              0,
+                              (sum, g) => sum + (g.playtimeMinutes ?? 0),
+                            ) ~/
+                            60)
+                        .toString(),
+                    'calendar',
+                  ),
+                ],
+              ),
+            const SizedBox(height: 26),
+            if (!showAll)
+              Text(
+                'Твоя библиотека',
+                style: TextStyle(color: t.text, fontSize: 20),
+              ),
+            if (!showAll) const SizedBox(height: 12),
+            if (showAll) ...[
+              const SizedBox(height: 18),
+              TextField(
+                onChanged: (value) => setState(() => _gameQuery = value),
+                style: TextStyle(color: t.text, fontSize: 13),
+                decoration: InputDecoration(
+                  hintText: '\u041f\u043e\u0438\u0441\u043a \u043f\u043e \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u044e, \u0436\u0430\u043d\u0440\u0443 \u0438\u043b\u0438 \u043f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u0435',
+                  hintStyle: TextStyle(color: t.muted, fontSize: 12),
+                  prefixIcon: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: ThemeIcon(theme: t, name: 'search', size: 19),
+                  ),
+                  suffixIcon: _gameQuery.isEmpty
+                      ? null
+                      : IconButton(
+                          onPressed: () => setState(() => _gameQuery = ''),
+                          icon: ThemeIcon(theme: t, name: 'close', size: 17),
+                        ),
+                  filled: true,
+                  fillColor: t.surface,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(13),
+                    borderSide: BorderSide(
+                      color: t.accent.withValues(alpha: .2),
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(13),
+                    borderSide: BorderSide(
+                      color: t.accent.withValues(alpha: .2),
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(13),
+                    borderSide: BorderSide(color: t.accent, width: 1.4),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 14,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(
+                    value: false,
+                    label: Text('Игры'),
+                    icon: Icon(Icons.grid_view_rounded),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    label: Text('Подборки'),
+                    icon: Icon(Icons.collections_bookmark_outlined),
+                  ),
+                ],
+                selected: {_showCollectionsPage},
+                onSelectionChanged: (value) => setState(() {
+                  _showCollectionsPage = value.first;
+                  _libraryCollectionId = null;
+                }),
+                showSelectedIcon: false,
+              ),
+              const SizedBox(height: 12),
+              if (!_showCollectionsPage) ...[
+                Row(
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () => setState(() {
+                        _selectionMode = !_selectionMode;
+                        _selectedGameIds.clear();
+                      }),
+                      icon: Icon(
+                        _selectionMode ? Icons.close : Icons.checklist,
+                        size: 17,
+                      ),
+                      label: Text(
+                        _selectionMode ? 'Отменить выбор' : 'Выбрать игры',
+                      ),
+                    ),
+                    if (_selectionMode) ...[
+                      const SizedBox(width: 8),
+                      TextButton(
+                        onPressed: () => setState(() {
+                          _selectedGameIds
+                            ..clear()
+                            ..addAll(
+                              filteredGames
+                                  .where((g) => g.id != null)
+                                  .map((g) => g.id!),
+                            );
+                        }),
+                        child: const Text('Выбрать все'),
+                      ),
+                    ],
+                  ],
+                ),
+                if (_selectionMode && _selectedGameIds.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  _card(
+                    t,
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            'Выбрано: ${_selectedGameIds.length}',
+                            style: TextStyle(
+                              color: t.text,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => _applyBulkGameAction(
+                              games,
+                              _showArchivedGames ? 'restore' : 'archive',
+                              t,
+                            ),
+                            icon: Icon(
+                              _showArchivedGames
+                                  ? Icons.unarchive_outlined
+                                  : Icons.archive_outlined,
+                              size: 16,
+                            ),
+                            label: Text(
+                              _showArchivedGames ? 'В библиотеку' : 'В архив',
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () =>
+                                _applyBulkGameAction(games, 'favorite', t),
+                            icon: const Icon(Icons.star_outline, size: 16),
+                            label: const Text('В избранное'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () =>
+                                _applyBulkGameAction(games, 'unfavorite', t),
+                            icon: const Icon(Icons.star_border, size: 16),
+                            label: const Text('Убрать из избранного'),
+                          ),
+                          TextButton.icon(
+                            onPressed: () =>
+                                _applyBulkGameAction(games, 'delete', t),
+                            icon: const Icon(Icons.delete_outline, size: 16),
+                            label: const Text('Удалить'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    FilterChip(
+                      selected: _showArchivedGames,
+                      avatar: Icon(
+                        _showArchivedGames
+                            ? Icons.inventory_2
+                            : Icons.videogame_asset_outlined,
+                        size: 17,
+                      ),
+                      label: Text(
+                        _showArchivedGames ? 'Архив' : 'Основная библиотека',
+                      ),
+                      onSelected: (value) => setState(() {
+                        _showArchivedGames = value;
+                        _favoritesOnly = false;
+                      }),
+                    ),
+                    if (!_showArchivedGames)
+                      FilterChip(
+                        selected: _favoritesOnly,
+                        avatar: Icon(
+                          _favoritesOnly ? Icons.star : Icons.star_border,
+                          size: 17,
+                        ),
+                        label: const Text('Только избранное'),
+                        onSelected: (value) =>
+                            setState(() => _favoritesOnly = value),
+                      ),
+                  ],
+                ),
+                if (_collections.isNotEmpty || showAll) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      FilterChip(
+                        label: const Text('Все подборки'),
+                        selected: _libraryCollectionId == null,
+                        onSelected: (_) =>
+                            setState(() => _libraryCollectionId = null),
+                      ),
+                      for (final collection in _collections)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            FilterChip(
+                              label: Text(collection['name'] as String),
+                              selected:
+                                  _libraryCollectionId == collection['id'],
+                              onSelected: (_) => setState(
+                                () => _libraryCollectionId =
+                                    collection['id'] as int,
+                              ),
+                            ),
+                            PopupMenuButton<String>(
+                              tooltip: 'Управление подборкой',
+                              onSelected: (value) {
+                                if (value == 'delete')
+                                  _deleteGameCollection(
+                                    collection['id'] as int,
+                                    collection['name'] as String,
+                                  );
+                              },
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(
+                                  value: 'delete',
+                                  child: Text('Удалить подборку'),
+                                ),
+                              ],
+                              icon: const Icon(Icons.more_vert, size: 16),
+                            ),
+                          ],
+                        ),
+                      ActionChip(
+                        avatar: const Icon(Icons.add, size: 16),
+                        label: const Text('Новая подборка'),
+                        onPressed: () => _createGameCollection(t),
+                      ),
+                    ],
+                  ),
+                ],
+                Row(
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () => setState(
+                        () => _showLibraryFilters = !_showLibraryFilters,
+                      ),
+                      icon: const Icon(Icons.tune, size: 17),
+                      label: Text(
+                        _showLibraryFilters ? 'Скрыть фильтры' : 'Фильтры',
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '${filteredGames.length} игр',
+                      style: TextStyle(color: t.muted, fontSize: 11),
+                    ),
+                  ],
+                ),
+                if (_showLibraryFilters) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 220,
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _librarySort,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Сортировка',
+                            prefixIcon: Icon(Icons.sort),
+                          ),
+                          items:
+                              [
+                                    'Добавлены недавно',
+                                    'По названию',
+                                    'Время в Steam',
+                                    'По статусу',
+                                    'По жанру',
+                                  ]
+                                  .map(
+                                    (v) => DropdownMenuItem(
+                                      value: v,
+                                      child: Text(
+                                        v,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                          onChanged: (v) =>
+                              setState(() => _librarySort = v ?? _librarySort),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: _libraryAscending
+                            ? 'По возрастанию'
+                            : 'По убыванию',
+                        onPressed: () => setState(
+                          () => _libraryAscending = !_libraryAscending,
+                        ),
+                        icon: Icon(
+                          _libraryAscending
+                              ? Icons.arrow_upward
+                              : Icons.arrow_downward,
+                          color: t.accent,
+                        ),
+                      ),
+                      SizedBox(
+                        width: 190,
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _libraryStatus,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Статус',
+                            prefixIcon: Icon(Icons.filter_list),
+                          ),
+                          items:
+                              [
+                                    'Все статусы',
+                                    'Не начато',
+                                    'Играю',
+                                    'Пройдена',
+                                    'На паузе',
+                                    'Заброшена',
+                                  ]
+                                  .map(
+                                    (v) => DropdownMenuItem(
+                                      value: v,
+                                      child: Text(
+                                        v,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                          onChanged: (v) => setState(
+                            () => _libraryStatus = v ?? _libraryStatus,
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 190,
+                        child: DropdownButtonFormField<String>(
+                          initialValue: platforms.contains(_libraryPlatform)
+                              ? _libraryPlatform
+                              : '\u0412\u0441\u0435 \u043f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u044b',
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: '\u041f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u0430',
+                            prefixIcon: Icon(Icons.devices),
+                          ),
+                          items:
+                              [
+                                    '\u0412\u0441\u0435 \u043f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u044b',
+                                    ...platforms,
+                                  ]
+                                  .map(
+                                    (v) => DropdownMenuItem(
+                                      value: v,
+                                      child: Text(
+                                        v,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                          onChanged: (v) => setState(
+                            () => _libraryPlatform = v ?? _libraryPlatform,
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 170,
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _libraryCardSize,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Размер карточек',
+                            prefixIcon: Icon(Icons.grid_view),
+                          ),
+                          items: ['Компактный', 'Средний', 'Крупный']
+                              .map(
+                                (v) => DropdownMenuItem(
+                                  value: v,
+                                  child: Text(
+                                    v,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (v) {
+                            if (v != null) _setLibraryCardSize(v);
+                          },
+                        ),
+                      ),
+                      if (_gameQuery.isNotEmpty ||
+                          _libraryStatus != 'Все статусы' ||
+                          _libraryPlatform != 'Все платформы' ||
+                          _favoritesOnly)
+                        TextButton.icon(
+                          onPressed: () => setState(() {
+                            _gameQuery = '';
+                            _libraryStatus = 'Все статусы';
+                            _libraryPlatform = 'Все платформы';
+                            _favoritesOnly = false;
+                          }),
+                          icon: const Icon(Icons.filter_alt_off, size: 16),
+                          label: const Text('Сбросить фильтры'),
+                        ),
+                      Text(
+                        '${filteredGames.length} из ${games.where((g) => g.isHidden == _showArchivedGames).length}',
+                        style: TextStyle(color: t.muted, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                ],
+              ],
+              if (!_showCollectionsPage) ...[
+                if (games.isEmpty && !_showArchivedGames)
+                  _empty(t)
+                else if (filteredGames.isEmpty)
+                  _card(
+                    t,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 28),
+                      child: Center(
+                        child: Column(
+                          children: [
+                            ThemeIcon(
+                              theme: t,
+                              name: _showArchivedGames ? 'inventory' : 'search',
+                              size: 32,
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              _showArchivedGames
+                                  ? 'Архив пока пуст'
+                                  : 'Ничего не найдено',
+                              style: TextStyle(color: t.text, fontSize: 16),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              _showArchivedGames
+                                  ? 'Скрытые игры появятся здесь.'
+                                  : 'Попробуй изменить поисковый запрос.',
+                              style: TextStyle(color: t.muted, fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  _gameGrid(
+                    t,
+                    showAll ? displayedGames : games.take(4).toList(),
+                    compact,
+                  ),
+              ],
+              if (showAll &&
+                  filteredGames.length > displayedGames.length &&
+                  !_showCollectionsPage) ...[
+                const SizedBox(height: 18),
+                Center(
+                  child: OutlinedButton.icon(
+                    onPressed: () => setState(() => _libraryVisibleLimit += 36),
+                    icon: const Icon(Icons.expand_more),
+                    label: Text(
+                      'Показать ещё (${filteredGames.length - displayedGames.length})',
+                    ),
+                  ),
+                ),
+              ],
+            ],
+            if (_showCollectionsPage) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Твои подборки',
+                      style: TextStyle(
+                        color: t.text,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  FilledButton.icon(
+                    onPressed: () => _createGameCollection(t),
+                    icon: const Icon(Icons.add, size: 17),
+                    label: const Text('Создать'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Собирай игры по настроению, жанру или планам на прохождение.',
+                style: TextStyle(color: t.muted, fontSize: 12),
+              ),
+              const SizedBox(height: 16),
+              if (_collections.isEmpty)
+                _card(
+                  t,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 30,
+                      horizontal: 18,
+                    ),
+                    child: Center(
+                      child: Column(
+                        children: [
+                          Icon(
+                            Icons.collections_bookmark_outlined,
+                            size: 34,
+                            color: t.accent,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'Пока нет подборок',
+                            style: TextStyle(color: t.text, fontSize: 16),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            'Создай первую и добавляй в неё любимые игры.',
+                            style: TextStyle(color: t.muted, fontSize: 12),
+                          ),
+                          const SizedBox(height: 12),
+                          FilledButton.icon(
+                            onPressed: () => _createGameCollection(t),
+                            icon: const Icon(Icons.add),
+                            label: const Text('Создать подборку'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              else
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns = (constraints.maxWidth / 260).floor().clamp(
+                      1,
+                      4,
+                    );
+                    return GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: _collections.length,
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        crossAxisSpacing: 14,
+                        mainAxisSpacing: 14,
+                        mainAxisExtent: 150,
+                      ),
+                      itemBuilder: (context, index) {
+                        final collection = _collections[index];
+                        final id = collection['id'] as int;
+                        final name = collection['name'] as String;
+                        final count = _gameCollectionMemberships.values
+                            .where((ids) => ids.contains(id))
+                            .length;
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () => setState(() {
+                            _showCollectionsPage = false;
+                            _libraryCollectionId = id;
+                          }),
+                          child: _card(
+                            t,
+                            Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        Icons.collections_bookmark_outlined,
+                                        color: t.accent,
+                                        size: 23,
+                                      ),
+                                      const Spacer(),
+                                      PopupMenuButton<String>(
+                                        onSelected: (value) {
+                                          if (value == 'delete')
+                                            _deleteGameCollection(id, name);
+                                        },
+                                        itemBuilder: (_) => const [
+                                          PopupMenuItem(
+                                            value: 'delete',
+                                            child: Text('Удалить'),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                  const Spacer(),
+                                  Text(
+                                    name,
+                                    style: TextStyle(
+                                      color: t.text,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '$count игр',
+                                    style: TextStyle(
+                                      color: t.muted,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+            ],
+          ],
+        ),
+      );
+    },
+  );
+  Widget _steamCard(RealmTheme t) => _card(
+    t,
+    Row(
+      children: [
+        ThemeIcon(theme: t, name: 'games', size: 27),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Steam',
+                style: TextStyle(color: t.text, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                _steamProfile == null
+                    ? '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438 \u0430\u043a\u043a\u0430\u0443\u043d\u0442 Steam, \u0447\u0442\u043e\u0431\u044b \u0438\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0443 \u0438 \u0438\u0433\u0440\u043e\u0432\u043e\u0435 \u0432\u0440\u0435\u043c\u044f.'
+                    : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0451\u043d \u0430\u043a\u043a\u0430\u0443\u043d\u0442 ${_steamProfile!.personaName}',
+                style: TextStyle(color: t.muted, fontSize: 11),
+              ),
+              if (_steamError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 5),
+                  child: Text(
+                    _steamError!,
+                    style: TextStyle(
+                      color: t.dark
+                          ? const Color(0xFFFFB4AB)
+                          : const Color(0xFFB3261E),
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+              if (_steamImported != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    '\u041d\u043e\u0432\u044b\u0445 \u0438\u0433\u0440 \u0434\u043e\u0431\u0430\u0432\u043b\u0435\u043d\u043e: ${_steamImported}',
+                    style: TextStyle(color: t.accent, fontSize: 11),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (_steamBusy)
+          const SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        else if (_steamProfile == null)
+          OutlinedButton(
+            onPressed: _steamBackendUnavailable
+                ? _restoreSteam
+                : () => _connectSteam(t),
+            child: Text(
+              _steamBackendUnavailable
+                  ? '\u041f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0443'
+                  : (_steamNeedsReconnect
+                        ? '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c \u0437\u0430\u043d\u043e\u0432\u043e'
+                        : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c Steam'),
+              style: TextStyle(color: t.accent, fontSize: 11),
+            ),
+          )
+        else
+          Wrap(
+            spacing: 6,
+            children: [
+              FilledButton.icon(
+                onPressed: _steamBusy ? null : () => _syncSteamLibrary(t),
+                icon: const Icon(Icons.sync, size: 16),
+                label: const Text('Синхронизировать'),
+              ),
+              IconButton(
+                tooltip: '\u041e\u0442\u043a\u043b\u044e\u0447\u0438\u0442\u044c Steam',
+                onPressed: () async {
+                  await SteamService.instance.disconnect();
+                  if (mounted)
+                    setState(() {
+                      _steamProfile = null;
+                      _steamImported = null;
+                      _steamError = null;
+                    });
+                },
+                icon: ThemeIcon(theme: t, name: 'close', size: 18),
+              ),
+            ],
+          ),
+      ],
+    ),
+  );
+  Widget _stat(RealmTheme t, String label, String value, String icon) =>
+      SizedBox(
+        width: 170,
+        child: _paperSurface(
+          t,
+          padding: const EdgeInsets.all(15),
+          radius: 15,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ThemeIcon(theme: t, name: icon, size: 24),
+              const SizedBox(height: 12),
+              Text(value, style: TextStyle(color: t.text, fontSize: 22)),
+              Text(
+                label,
+                style: TextStyle(color: t.muted, fontSize: 9, letterSpacing: 1),
+              ),
+            ],
+          ),
+        ),
+      );
+  Widget _empty(RealmTheme t) => _card(
+    t,
+    Padding(
+      padding: const EdgeInsets.symmetric(vertical: 28),
+      child: Center(
+        child: Column(
+          children: [
+            ThemeIcon(theme: t, name: 'wishes', size: 38),
+            const SizedBox(height: 12),
+            Text(
+              'Твоя коллекция пока пуста',
+              style: TextStyle(color: t.text, fontSize: 17),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Добавь игру вручную или подключи Steam.',
+              style: TextStyle(color: t.muted, fontSize: 12),
+            ),
+            const SizedBox(height: 15),
+            FilledButton.icon(
+              onPressed: () => _addGame(t),
+              icon: ThemeIcon(theme: t, name: 'add', size: 24),
+              label: const Text('Добавить игру'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  Widget _gameGrid(RealmTheme t, List<Game> games, bool compact) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cardScale = switch (_libraryCardSize) {
+          'Компактный' => 0.88,
+          'Крупный' => 1.16,
+          _ => 1.0,
+        };
+        final targetWidth = (compact ? 205 : 245) * cardScale;
+        final columns = (constraints.maxWidth / targetWidth).floor().clamp(
+          1,
+          5,
         );
-      }).toList(),
+        return GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: games.length,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            crossAxisSpacing: 14,
+            mainAxisSpacing: 14,
+            mainAxisExtent: (compact ? 350 : 365) * cardScale,
+          ),
+          itemBuilder: (context, index) {
+            final g = games[index];
+            return InkWell(
+              borderRadius: BorderRadius.circular(17),
+              onTap: () =>
+                  _selectionMode ? _toggleGameSelection(g) : _openGame(g, t),
+              child: Container(
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: t.surface,
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: t.accent.withValues(alpha: .17)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(11),
+                      child: SizedBox(
+                        height: 132 * cardScale,
+                        width: double.infinity,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            if (g.headerUrl != null &&
+                                File(g.headerUrl!).existsSync())
+                              Image.file(
+                                File(g.headerUrl!),
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => Container(
+                                  color: t.panel,
+                                  child: Center(
+                                    child: ThemeIcon(
+                                      theme: t,
+                                      name: 'games',
+                                      size: 34,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            else if (g.headerUrl != null)
+                              Image.network(
+                                g.headerUrl!,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => Container(
+                                  color: t.panel,
+                                  child: Center(
+                                    child: ThemeIcon(
+                                      theme: t,
+                                      name: 'games',
+                                      size: 34,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            else
+                              Container(
+                                color: t.panel,
+                                child: Center(
+                                  child: ThemeIcon(
+                                    theme: t,
+                                    name: 'games',
+                                    size: 34,
+                                  ),
+                                ),
+                              ),
+                            if (_selectionMode)
+                              Positioned(
+                                top: 7,
+                                left: 7,
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: t.bg.withValues(alpha: .88),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    _selectedGameIds.contains(g.id)
+                                        ? Icons.check_circle
+                                        : Icons.circle_outlined,
+                                    color: _selectedGameIds.contains(g.id)
+                                        ? t.accent
+                                        : t.text,
+                                    size: 24,
+                                  ),
+                                ),
+                              ),
+                            if (g.isFavorite)
+                              Positioned(
+                                top: 7,
+                                right: 7,
+                                child: Container(
+                                  padding: const EdgeInsets.all(5),
+                                  decoration: BoxDecoration(
+                                    color: t.bg.withValues(alpha: .82),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    Icons.star,
+                                    color: t.accent,
+                                    size: 15,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 11),
+                    Text(
+                      g.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: t.text,
+                        fontWeight: FontWeight.w600,
+                        height: 1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.videogame_asset_outlined,
+                          size: 13,
+                          color: t.muted,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            g.platform,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: t.muted, fontSize: 10),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (g.genre.trim().isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        g.genre,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: t.muted, fontSize: 10),
+                      ),
+                    ],
+                    if (g.playtimeMinutes != null) ...[
+                      const SizedBox(height: 5),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.schedule_rounded,
+                            size: 13,
+                            color: t.accent,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            g.playtimeMinutes! >= 60
+                                ? '${g.playtimeMinutes! ~/ 60} ч ${g.playtimeMinutes! % 60} мин'
+                                : '${g.playtimeMinutes} мин',
+                            style: TextStyle(color: t.muted, fontSize: 10),
+                          ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            g.isFavorite ? 'В избранном' : ' ',
+                            style: TextStyle(color: t.accent, fontSize: 10),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Редактировать игру',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => _editGame(g, t),
+                          icon: Icon(
+                            Icons.edit_outlined,
+                            color: t.muted,
+                            size: 18,
+                          ),
+                        ),
+                        PopupMenuButton<String>(
+                          tooltip: 'Управление игрой',
+                          onSelected: (value) async {
+                            if (g.id == null) return;
+                            if (value == 'collections') {
+                              await _manageGameCollections(g, t);
+                            } else if (value == 'archive') {
+                              await GameStore.instance.updateHidden(
+                                g.id!,
+                                true,
+                              );
+                              if (mounted) setState(() => refresh++);
+                            } else if (value == 'restore') {
+                              await GameStore.instance.updateHidden(
+                                g.id!,
+                                false,
+                              );
+                              if (mounted) setState(() => refresh++);
+                            } else if (value == 'delete') {
+                              await _deleteGameWithConfirmation(g, t);
+                            }
+                          },
+                          itemBuilder: (_) => [
+                            const PopupMenuItem(
+                              value: 'collections',
+                              child: Text('Добавить в подборки'),
+                            ),
+                            if (!g.isHidden)
+                              const PopupMenuItem(
+                                value: 'archive',
+                                child: Text('Убрать в архив'),
+                              ),
+                            if (g.isHidden)
+                              const PopupMenuItem(
+                                value: 'restore',
+                                child: Text('Вернуть в библиотеку'),
+                              ),
+                            const PopupMenuItem(
+                              value: 'delete',
+                              child: Text('Удалить навсегда'),
+                            ),
+                          ],
+                          icon: Icon(Icons.more_vert, color: t.muted, size: 19),
+                        ),
+                        IconButton(
+                          tooltip: g.isFavorite
+                              ? 'Убрать из избранного'
+                              : 'В избранное',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: g.id == null
+                              ? null
+                              : () async {
+                                  await GameStore.instance.updateFavorite(
+                                    g.id!,
+                                    !g.isFavorite,
+                                  );
+                                  if (mounted) setState(() => refresh++);
+                                },
+                          icon: Icon(
+                            g.isFavorite ? Icons.star : Icons.star_border,
+                            color: g.isFavorite ? t.accent : t.muted,
+                            size: 19,
+                          ),
+                        ),
+                        PopupMenuButton<String>(
+                          tooltip: 'Настроить запуск игры',
+                          onSelected: (value) async {
+                            if (g.id == null) return;
+                            if (value == 'set') {
+                              final picked = await FilePicker.pickFiles(
+                                type: FileType.custom,
+                                allowedExtensions: ['exe'],
+                              );
+                              final path = picked.isEmpty
+                                  ? null
+                                  : picked.first.path;
+                              if (path != null)
+                                await GameStore.instance.updateExecutable(
+                                  g.id!,
+                                  path,
+                                );
+                            } else if (value == 'remove') {
+                              await GameStore.instance.updateExecutable(
+                                g.id!,
+                                null,
+                              );
+                            }
+                            if (mounted) setState(() => refresh++);
+                          },
+                          itemBuilder: (_) => [
+                            PopupMenuItem(
+                              value: 'set',
+                              child: Text(
+                                g.executablePath == null
+                                    ? 'Выбрать EXE-файл'
+                                    : 'Изменить EXE-файл',
+                              ),
+                            ),
+                            if (g.executablePath != null)
+                              const PopupMenuItem(
+                                value: 'remove',
+                                child: Text('Убрать EXE-файл'),
+                              ),
+                          ],
+                          icon: Icon(Icons.settings, color: t.muted, size: 18),
+                        ),
+                        if (g.executablePath != null || g.steamAppId != null)
+                          IconButton(
+                            tooltip: 'Запустить игру',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () async {
+                              try {
+                                if (g.steamAppId != null) {
+                                  final launched = await launchUrl(
+                                    Uri.parse('steam://run/${g.steamAppId}'),
+                                    mode: LaunchMode.externalApplication,
+                                  );
+                                  if (!launched) {
+                                    throw Exception(
+                                      'Steam не подтвердил запуск игры.',
+                                    );
+                                  }
+                                } else if (g.executablePath != null) {
+                                  await Process.start(
+                                    g.executablePath!,
+                                    [],
+                                    mode: ProcessStartMode.detached,
+                                  );
+                                }
+                              } catch (error) {
+                                if (mounted)
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        'Не удалось запустить игру: $error',
+                                      ),
+                                    ),
+                                  );
+                              }
+                            },
+                            icon: Icon(
+                              Icons.play_arrow_rounded,
+                              color: t.accent,
+                              size: 21,
+                            ),
+                          ),
+                      ],
+                    ),
+                    PopupMenuButton<String>(
+                      tooltip: '\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c \u0441\u0442\u0430\u0442\u0443\u0441 \u0438\u0433\u0440\u044b',
+                      onSelected: (value) async {
+                        if (g.id == null || value == g.status) return;
+                        await GameStore.instance.updateStatus(g.id!, value);
+                        if (mounted) setState(() => refresh++);
+                      },
+                      itemBuilder: (context) =>
+                          [
+                                '\u041d\u0435 \u043d\u0430\u0447\u0430\u0442\u0430',
+                                '\u0418\u0433\u0440\u0430\u044e',
+                                '\u041f\u0440\u043e\u0439\u0434\u0435\u043d\u0430',
+                                '\u041d\u0430 \u043f\u0430\u0443\u0437\u0435',
+                                '\u0417\u0430\u0431\u0440\u043e\u0448\u0435\u043d\u0430',
+                              ]
+                              .map(
+                                (value) => PopupMenuItem<String>(
+                                  value: value,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (value == g.status)
+                                        Icon(
+                                          Icons.check,
+                                          size: 16,
+                                          color: t.accent,
+                                        )
+                                      else
+                                        const SizedBox(width: 16),
+                                      const SizedBox(width: 7),
+                                      Text(value),
+                                    ],
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: t.panel,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: t.accent.withValues(alpha: .22),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              g.status,
+                              style: TextStyle(color: t.accent, fontSize: 10),
+                            ),
+                            const SizedBox(width: 5),
+                            Icon(Icons.expand_more, size: 16, color: t.accent),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
+
   Future<void> _searchSteamCatalog(RealmTheme t) async {
     final controller = TextEditingController();
     List<SteamCatalogGame> results = [];
@@ -2114,19 +7795,36 @@ class _ShellState extends State<Shell>{
           Future<void> search() async {
             final term = controller.text.trim();
             if (term.length < 2) {
-              setDialogState(() { error = '\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u0445\u043e\u0442\u044f \u0431\u044b \u0434\u0432\u0430 \u0441\u0438\u043c\u0432\u043e\u043b\u0430.'; results = []; searched = false; });
+              setDialogState(() {
+                error = '\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u0445\u043e\u0442\u044f \u0431\u044b \u0434\u0432\u0430 \u0441\u0438\u043c\u0432\u043e\u043b\u0430.';
+                results = [];
+                searched = false;
+              });
               return;
             }
-            setDialogState(() { loading = true; error = null; searched = true; });
+            setDialogState(() {
+              loading = true;
+              error = null;
+              searched = true;
+            });
             try {
               final found = await SteamService.instance.searchCatalog(term);
               final existing = <int>{};
               for (final item in found) {
-                if (await GameStore.instance.containsSteamGame(item.appId)) existing.add(item.appId);
+                if (await GameStore.instance.containsSteamGame(item.appId))
+                  existing.add(item.appId);
               }
-              setDialogState(() { results = found; addedIds..clear()..addAll(existing); });
+              setDialogState(() {
+                results = found;
+                addedIds
+                  ..clear()
+                  ..addAll(existing);
+              });
             } catch (e) {
-              setDialogState(() { error = e.toString().replaceFirst('Exception: ', ''); results = []; });
+              setDialogState(() {
+                error = e.toString().replaceFirst('Exception: ', '');
+                results = [];
+              });
             } finally {
               setDialogState(() => loading = false);
             }
@@ -2134,642 +7832,2890 @@ class _ShellState extends State<Shell>{
 
           return AlertDialog(
             backgroundColor: t.surface,
-            title: Text('\u041f\u043e\u0438\u0441\u043a \u0438\u0433\u0440 \u0432 Steam', style: TextStyle(color: t.text)),
+            title: Text(
+              '\u041f\u043e\u0438\u0441\u043a \u0438\u0433\u0440 \u0432 Steam',
+              style: TextStyle(color: t.text),
+            ),
             content: SizedBox(
               width: 620,
               height: 480,
-              child: Column(children: [
-                Row(children: [
-                  Expanded(child: TextField(
-                    controller: controller,
-                    autofocus: true,
-                    style: TextStyle(color: t.text),
-                    decoration: InputDecoration(
-                      hintText: '\u041d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0438\u0433\u0440\u044b',
-                      prefixIcon: const Icon(Icons.search),
-                      filled: true,
-                      fillColor: t.panel,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    onSubmitted: (_) => search(),
-                  )),
-                  const SizedBox(width: 8),
-                  FilledButton(onPressed: loading ? null : search,
-                    child: const Text('\u041d\u0430\u0439\u0442\u0438')),
-                ]),
-                const SizedBox(height: 14),
-                Expanded(child: loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : error != null
-                    ? Center(child: Text(error!, style: TextStyle(color: t.muted), textAlign: TextAlign.center))
-                    : results.isEmpty
-                      ? Center(child: Text(searched ? '\u041d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d\u043e' : '\u0412\u0432\u0435\u0434\u0438 \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0438\u0433\u0440\u044b \u0434\u043b\u044f \u043f\u043e\u0438\u0441\u043a\u0430 \u0432 \u043a\u0430\u0442\u0430\u043b\u043e\u0433\u0435 Steam.',
-                          style: TextStyle(color: t.muted), textAlign: TextAlign.center))
-                      : ListView.separated(
-                          itemCount: results.length,
-                          separatorBuilder: (_, _) => Divider(color: t.accent.withValues(alpha: .14)),
-                          itemBuilder: (context, index) {
-                            final item = results[index];
-                            final added = addedIds.contains(item.appId);
-                            return Row(children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(7),
-                                child: SizedBox(width: 112, height: 53,
-                                  child: item.imageUrl == null
-                                    ? ColoredBox(color: t.panel, child: Icon(Icons.videogame_asset, color: t.muted))
-                                    : Image.network(item.imageUrl!, fit: BoxFit.cover,
-                                        errorBuilder: (_, _, _) => ColoredBox(color: t.panel,
-                                          child: Icon(Icons.videogame_asset, color: t.muted))),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(color: t.text, fontWeight: FontWeight.w600)),
-                                const SizedBox(height: 3),
-                                Text('AppID ' + item.appId.toString() + (item.price == null ? '' : ' В· ' + item.price!),
-                                  style: TextStyle(color: t.muted, fontSize: 11)),
-                              ])),
-                              const SizedBox(width: 8),
-                              if (added)
-                                Text('\u0412 \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0435', style: TextStyle(color: t.accent, fontSize: 11))
-                              else
-                                OutlinedButton(
-                                  onPressed: () async {
-                                    final ok = await GameStore.instance.addCatalogGame(item);
-                                    if (!dialogContext.mounted) return;
-                                    setDialogState(() => addedIds.add(item.appId));
-                                    if (ok && mounted) setState(() => refresh++);
-                                  },
-                                  child: const Text('\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c'),
-                                ),
-                            ]);
-                          },
-                        )),
-              ]),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: controller,
+                          autofocus: true,
+                          style: TextStyle(color: t.text),
+                          decoration: InputDecoration(
+                            hintText: '\u041d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0438\u0433\u0440\u044b',
+                            prefixIcon: const Icon(Icons.search),
+                            filled: true,
+                            fillColor: t.panel,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onSubmitted: (_) => search(),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: loading ? null : search,
+                        child: const Text('\u041d\u0430\u0439\u0442\u0438'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Expanded(
+                    child: loading
+                        ? const Center(child: CircularProgressIndicator())
+                        : error != null
+                        ? Center(
+                            child: Text(
+                              error!,
+                              style: TextStyle(color: t.muted),
+                              textAlign: TextAlign.center,
+                            ),
+                          )
+                        : results.isEmpty
+                        ? Center(
+                            child: Text(
+                              searched
+                                  ? '\u041d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d\u043e'
+                                  : '\u0412\u0432\u0435\u0434\u0438 \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0438\u0433\u0440\u044b \u0434\u043b\u044f \u043f\u043e\u0438\u0441\u043a\u0430 \u0432 \u043a\u0430\u0442\u0430\u043b\u043e\u0433\u0435 Steam.',
+                              style: TextStyle(color: t.muted),
+                              textAlign: TextAlign.center,
+                            ),
+                          )
+                        : ListView.separated(
+                            itemCount: results.length,
+                            separatorBuilder: (_, _) =>
+                                Divider(color: t.accent.withValues(alpha: .14)),
+                            itemBuilder: (context, index) {
+                              final item = results[index];
+                              final added = addedIds.contains(item.appId);
+                              return Row(
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(7),
+                                    child: SizedBox(
+                                      width: 112,
+                                      height: 53,
+                                      child: item.imageUrl == null
+                                          ? ColoredBox(
+                                              color: t.panel,
+                                              child: Icon(
+                                                Icons.videogame_asset,
+                                                color: t.muted,
+                                              ),
+                                            )
+                                          : Image.network(
+                                              item.imageUrl!,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (_, _, _) =>
+                                                  ColoredBox(
+                                                    color: t.panel,
+                                                    child: Icon(
+                                                      Icons.videogame_asset,
+                                                      color: t.muted,
+                                                    ),
+                                                  ),
+                                            ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          item.name,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: t.text,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          'AppID ' +
+                                              item.appId.toString() +
+                                              (item.price == null
+                                                  ? ''
+                                                  : ' В· ' + item.price!),
+                                          style: TextStyle(
+                                            color: t.muted,
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  if (added)
+                                    Text(
+                                      '\u0412 \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0435',
+                                      style: TextStyle(
+                                        color: t.accent,
+                                        fontSize: 11,
+                                      ),
+                                    )
+                                  else
+                                    OutlinedButton(
+                                      onPressed: () async {
+                                        final ok = await GameStore.instance
+                                            .addCatalogGame(item);
+                                        if (!dialogContext.mounted) return;
+                                        setDialogState(
+                                          () => addedIds.add(item.appId),
+                                        );
+                                        if (ok && mounted)
+                                          setState(() => refresh++);
+                                      },
+                                      child: const Text(
+                                        '\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c',
+                                      ),
+                                    ),
+                                ],
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
             ),
-            actions: [TextButton(onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('\u0417\u0430\u043a\u0440\u044b\u0442\u044c'))],
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('\u0417\u0430\u043a\u0440\u044b\u0442\u044c'),
+              ),
+            ],
           );
         },
       ),
     );
     controller.dispose();
   }
-  Future<void> _addGame(RealmTheme t)async{
-    final title=TextEditingController(),genre=TextEditingController();
-    String platform='Steam',status='Не начата';
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setD)=>AlertDialog(backgroundColor:t.surface,title:Text('Добавить игру',style:TextStyle(color:t.text)),content:SizedBox(width:360,child:Column(mainAxisSize:MainAxisSize.min,children:[
-      TextField(controller:title,decoration:const InputDecoration(labelText:'Название игры')),
-      TextField(controller:genre,decoration:const InputDecoration(labelText:'Жанр')),
-      const SizedBox(height:12),DropdownButtonFormField(initialValue:platform,decoration:const InputDecoration(labelText:'Магазин / платформа'),items:['Steam','GOG','Epic Games','Microsoft Store','Другой PC'].map((x)=>DropdownMenuItem(value:x,child:Text(x))).toList(),onChanged:(v)=>setD(()=>platform=v??platform)),
-      const SizedBox(height:12),DropdownButtonFormField(initialValue:status,decoration:const InputDecoration(labelText:'Статус'),items:['Не начата','Играю','Пройдена','На паузе','Заброшена'].map((x)=>DropdownMenuItem(value:x,child:Text(x))).toList(),onChanged:(v)=>setD(()=>status=v??status))
-    ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Сохранить'))])));
-    if(ok==true&&title.text.trim().isNotEmpty){await GameStore.instance.add(Game(title:title.text.trim(),genre:genre.text.trim(),platform:platform,status:status));setState(()=>refresh++);}
-    title.dispose();genre.dispose();
+
+  void _toggleGameSelection(Game game) {
+    if (game.id == null) return;
+    setState(() {
+      if (!_selectedGameIds.add(game.id!)) _selectedGameIds.remove(game.id!);
+    });
   }
-  Widget _buildLibrary(RealmTheme t, bool compact) =>
-      FutureBuilder<List<GameBuild>>(
-        future: GameStore.instance.builds(),
-        builder: (context, snapshot) {
-          final builds = snapshot.data ?? [];
-          return FutureBuilder<List<Game>>(
-            future: GameStore.instance.games(),
-            builder: (context, gameSnapshot) {
-              final games = gameSnapshot.data ?? [];
-              return SingleChildScrollView(
-                padding: EdgeInsets.all(compact ? 18 : 32),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('КОНСТРУКТОР СБОРОК', style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 2)),
-                  const SizedBox(height: 8),
-                  Text('Твои билды', style: TextStyle(color: t.text, fontSize: 29)),
-                  const SizedBox(height: 8),
-                  Text('Универсальные сборки для разных жанров и игровых систем.',
-                    style: TextStyle(color: t.muted, fontSize: 12)),
-                  const SizedBox(height: 22),
-                  if (snapshot.connectionState == ConnectionState.waiting)
-                    const Center(child: CircularProgressIndicator())
-                  else if (builds.isEmpty)
-                    _card(t, Padding(
+
+  Future<void> _applyBulkGameAction(
+    List<Game> games,
+    String action,
+    RealmTheme t,
+  ) async {
+    final selected = games
+        .where((g) => g.id != null && _selectedGameIds.contains(g.id))
+        .toList();
+    if (selected.isEmpty) return;
+    if (action == 'delete') {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: t.surface,
+          title: Text(
+            'Удалить выбранные игры?',
+            style: TextStyle(color: t.text),
+          ),
+          content: Text(
+            'Будет удалено игр: ${selected.length}. Вместе с ними удалятся билды, записи дневника, достижения и игровые сессии. Персонажи сохранятся, но отвяжутся от игр. Это действие нельзя отменить.',
+            style: TextStyle(color: t.muted),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Отмена'),
+            ),
+            FilledButton.tonal(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Удалить'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+      for (final game in selected) {
+        await GameStore.instance.deleteGame(game.id!);
+      }
+    } else {
+      for (final game in selected) {
+        if (action == 'favorite')
+          await GameStore.instance.updateFavorite(game.id!, true);
+        if (action == 'unfavorite')
+          await GameStore.instance.updateFavorite(game.id!, false);
+        if (action == 'archive')
+          await GameStore.instance.updateHidden(game.id!, true);
+        if (action == 'restore')
+          await GameStore.instance.updateHidden(game.id!, false);
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _selectedGameIds.clear();
+      _selectionMode = false;
+      refresh++;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(switch (action) {
+          'delete' => 'Удалено игр: ${selected.length}',
+          'favorite' => 'Добавлено в избранное: ${selected.length}',
+          'unfavorite' => 'Убрано из избранного: ${selected.length}',
+          'archive' => 'Перемещено в архив: ${selected.length}',
+          _ => 'Возвращено в библиотеку: ${selected.length}',
+        }),
+      ),
+    );
+  }
+
+  Future<void> _createGameCollection(RealmTheme t) async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: t.surface,
+        title: Text('Новая подборка', style: TextStyle(color: t.text)),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 32,
+          decoration: const InputDecoration(
+            labelText: 'Название подборки',
+            hintText: 'Например, Сейчас прохожу',
+          ),
+          onSubmitted: (_) =>
+              Navigator.pop(dialogContext, controller.text.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Создать'),
+          ),
+        ],
+      ),
+    );
+    final trimmed = name?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      controller.dispose();
+      return;
+    }
+    try {
+      await GameStore.instance.createCollection(trimmed);
+      await _loadCollections();
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Подборка «$trimmed» создана.')));
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Подборка с таким названием уже существует.'),
+          ),
+        );
+    }
+    controller.dispose();
+  }
+
+  Future<void> _deleteGameCollection(int id, String name) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Удалить подборку?'),
+        content: Text(
+          'Подборка «$name» будет удалена. Сами игры останутся в библиотеке.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton.tonal(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Удалить'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await GameStore.instance.deleteCollection(id);
+    if (_libraryCollectionId == id) _libraryCollectionId = null;
+    await _loadCollections();
+    if (mounted) setState(() => refresh++);
+  }
+
+  Future<void> _manageGameCollections(Game game, RealmTheme t) async {
+    if (game.id == null) return;
+    final collections = await GameStore.instance.collections();
+    final memberships = await GameStore.instance.collectionMemberships();
+    final selected = Set<int>.from(memberships[game.id!] ?? {});
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, updateDialog) => AlertDialog(
+          backgroundColor: t.surface,
+          title: Text('Подборки игры', style: TextStyle(color: t.text)),
+          content: SizedBox(
+            width: 360,
+            child: collections.isEmpty
+                ? Text(
+                    'Подборок пока нет. Создай первую, чтобы распределять игры по своим спискам.',
+                    style: TextStyle(color: t.muted),
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: collections.map((collection) {
+                      final id = collection['id'] as int;
+                      return CheckboxListTile(
+                        value: selected.contains(id),
+                        title: Text(collection['name'] as String),
+                        activeColor: t.accent,
+                        onChanged: (value) => updateDialog(() {
+                          if (value == true) {
+                            selected.add(id);
+                          } else {
+                            selected.remove(id);
+                          }
+                        }),
+                      );
+                    }).toList(),
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Закрыть'),
+            ),
+            TextButton.icon(
+              onPressed: () async {
+                Navigator.pop(dialogContext);
+                await _createGameCollection(t);
+                if (mounted) await _manageGameCollections(game, t);
+              },
+              icon: const Icon(Icons.add, size: 16),
+              label: const Text('Новая'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                for (final collection in collections) {
+                  final id = collection['id'] as int;
+                  await GameStore.instance.setGameCollection(
+                    game.id!,
+                    id,
+                    selected.contains(id),
+                  );
+                }
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+                await _loadCollections();
+                if (mounted) setState(() => refresh++);
+              },
+              child: const Text('Сохранить'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deleteGameWithConfirmation(Game game, RealmTheme t) async {
+    if (game.id == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: t.surface,
+        title: Text('Удалить игру навсегда?', style: TextStyle(color: t.text)),
+        content: Text(
+          '«${game.title}» будет удалена из библиотеки. Также будут удалены её билды, записи дневника, достижения и игровые сессии. Персонажи сохранятся, но отвяжутся от игры. Это действие нельзя отменить.',
+          style: TextStyle(color: t.muted),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton.tonal(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Удалить навсегда'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await GameStore.instance.deleteGame(game.id!);
+      if (mounted) {
+        setState(() => refresh++);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Игра «${game.title}» удалена.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _editGame(Game game, RealmTheme t) async {
+    final title = TextEditingController(text: game.title);
+    final genre = TextEditingController(text: game.genre);
+    String platform = game.platform;
+    String status = game.status;
+    String? coverPath = game.headerUrl;
+    final platforms = <String>{
+      'Steam',
+      'GOG',
+      'Epic Games',
+      'Microsoft Store',
+      'Другой PC',
+      game.platform,
+    }.toList();
+    const statuses = [
+      'Не начато',
+      'Играю',
+      'Пройдена',
+      'На паузе',
+      'Заброшена',
+    ];
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          backgroundColor: t.surface,
+          title: Text('Редактировать игру', style: TextStyle(color: t.text)),
+          content: SizedBox(
+            width: 380,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: title,
+                    decoration: const InputDecoration(
+                      labelText: 'Название игры',
+                    ),
+                  ),
+                  TextField(
+                    controller: genre,
+                    decoration: const InputDecoration(labelText: 'Жанр'),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      if (coverPath != null && File(coverPath!).existsSync())
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.file(
+                            File(coverPath!),
+                            width: 76,
+                            height: 48,
+                            fit: BoxFit.cover,
+                          ),
+                        )
+                      else if (coverPath != null)
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.network(
+                            coverPath!,
+                            width: 76,
+                            height: 48,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Icon(
+                              Icons.image_outlined,
+                              color: t.muted,
+                              size: 28,
+                            ),
+                          ),
+                        )
+                      else
+                        Icon(Icons.image_outlined, color: t.muted, size: 28),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          coverPath == null
+                              ? 'Обложка не выбрана'
+                              : (File(coverPath!).existsSync()
+                                    ? p.basename(coverPath!)
+                                    : 'Обложка Steam'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: t.muted, fontSize: 11),
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: () async {
+                          final picked = await FilePicker.pickFiles(
+                            type: FileType.image,
+                          );
+                          if (picked.isNotEmpty && picked.first.path != null)
+                            setDialogState(() => coverPath = picked.first.path);
+                        },
+                        icon: const Icon(
+                          Icons.photo_library_outlined,
+                          size: 16,
+                        ),
+                        label: const Text('Выбрать'),
+                      ),
+                      if (coverPath != null)
+                        IconButton(
+                          tooltip: 'Сбросить обложку',
+                          onPressed: () =>
+                              setDialogState(() => coverPath = null),
+                          icon: const Icon(Icons.close, size: 16),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: platform,
+                    decoration: const InputDecoration(
+                      labelText: 'Магазин / платформа',
+                    ),
+                    items: platforms
+                        .map((v) => DropdownMenuItem(value: v, child: Text(v)))
+                        .toList(),
+                    onChanged: (v) =>
+                        setDialogState(() => platform = v ?? platform),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: statuses.contains(status)
+                        ? status
+                        : statuses.first,
+                    decoration: const InputDecoration(labelText: 'Статус'),
+                    items: statuses
+                        .map((v) => DropdownMenuItem(value: v, child: Text(v)))
+                        .toList(),
+                    onChanged: (v) =>
+                        setDialogState(() => status = v ?? status),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Сохранить'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok == true && title.text.trim().isNotEmpty && game.id != null) {
+      await GameStore.instance.updateGame(
+        Game(
+          id: game.id,
+          title: title.text.trim(),
+          platform: platform,
+          status: status,
+          genre: genre.text.trim(),
+          steamAppId: game.steamAppId,
+          playtimeMinutes: game.playtimeMinutes,
+          iconUrl: coverPath,
+          headerUrl: coverPath,
+          executablePath: game.executablePath,
+          isFavorite: game.isFavorite,
+        ),
+      );
+      if (mounted) setState(() => refresh++);
+    }
+    title.dispose();
+    genre.dispose();
+  }
+
+  Future<void> _addGame(RealmTheme t) async {
+    final title = TextEditingController(), genre = TextEditingController();
+    String platform = 'Steam', status = 'Не начато';
+    String? coverPath;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          backgroundColor: t.surface,
+          title: Text('Добавить игру', style: TextStyle(color: t.text)),
+          content: SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: title,
+                  decoration: const InputDecoration(labelText: 'Название игры'),
+                ),
+                TextField(
+                  controller: genre,
+                  decoration: const InputDecoration(labelText: 'Жанр'),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    if (coverPath != null && File(coverPath!).existsSync())
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.file(
+                          File(coverPath!),
+                          width: 76,
+                          height: 48,
+                          fit: BoxFit.cover,
+                        ),
+                      )
+                    else
+                      Icon(Icons.image_outlined, color: t.muted, size: 28),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        coverPath == null
+                            ? 'Обложка не выбрана'
+                            : p.basename(coverPath!),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: t.muted, fontSize: 11),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () async {
+                        final picked = await FilePicker.pickFiles(
+                          type: FileType.image,
+                        );
+                        if (picked.isNotEmpty && picked.first.path != null)
+                          setD(() => coverPath = picked.first.path);
+                      },
+                      icon: const Icon(Icons.photo_library_outlined, size: 16),
+                      label: const Text('Выбрать'),
+                    ),
+                    if (coverPath != null)
+                      IconButton(
+                        onPressed: () => setD(() => coverPath = null),
+                        icon: const Icon(Icons.close, size: 16),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField(
+                  initialValue: platform,
+                  decoration: const InputDecoration(
+                    labelText: 'Магазин / платформа',
+                  ),
+                  items:
+                      [
+                            'Steam',
+                            'GOG',
+                            'Epic Games',
+                            'Microsoft Store',
+                            'Другой PC',
+                          ]
+                          .map(
+                            (x) => DropdownMenuItem(value: x, child: Text(x)),
+                          )
+                          .toList(),
+                  onChanged: (v) => setD(() => platform = v ?? platform),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField(
+                  initialValue: status,
+                  decoration: const InputDecoration(labelText: 'Статус'),
+                  items:
+                      [
+                            'Не начато',
+                            'Играю',
+                            'Пройдена',
+                            'На паузе',
+                            'Заброшена',
+                          ]
+                          .map(
+                            (x) => DropdownMenuItem(value: x, child: Text(x)),
+                          )
+                          .toList(),
+                  onChanged: (v) => setD(() => status = v ?? status),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Сохранить'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok == true && title.text.trim().isNotEmpty) {
+      await GameStore.instance.add(
+        Game(
+          title: title.text.trim(),
+          genre: genre.text.trim(),
+          platform: platform,
+          status: status,
+          iconUrl: coverPath,
+          headerUrl: coverPath,
+        ),
+      );
+      setState(() => refresh++);
+    }
+    title.dispose();
+    genre.dispose();
+  }
+
+  Widget _buildLibrary(
+    RealmTheme t,
+    bool compact,
+  ) => FutureBuilder<List<GameBuild>>(
+    future: GameStore.instance.builds(),
+    builder: (context, snapshot) {
+      final builds = snapshot.data ?? [];
+      return FutureBuilder<List<Game>>(
+        future: GameStore.instance.games(),
+        builder: (context, gameSnapshot) {
+          final games = gameSnapshot.data ?? [];
+          final query = _buildQuery.trim().toLowerCase();
+          final filteredBuilds = builds.where((build) {
+            final game = games.where((g) => g.id == build.gameId).firstOrNull;
+            final matchesQuery =
+                query.isEmpty ||
+                build.title.toLowerCase().contains(query) ||
+                (game?.title.toLowerCase().contains(query) ?? false);
+            final matchesSchema =
+                _buildSchemaFilter == 'Все шаблоны' ||
+                BuildEngine.byId(build.schemaId).name == _buildSchemaFilter;
+            return matchesQuery && matchesSchema;
+          }).toList()..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+          final schemaFilters = [
+            'Все шаблоны',
+            ...BuildEngine.all.map((schema) => schema.name),
+          ];
+          return SingleChildScrollView(
+            padding: EdgeInsets.all(compact ? 18 : 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'КОНСТРУКТОР СБОРОК',
+                  style: TextStyle(
+                    color: t.accent,
+                    fontSize: 10,
+                    letterSpacing: 2,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Твои билды',
+                  style: TextStyle(color: t.text, fontSize: 29),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Универсальные сборки для разных жанров и игровых систем.',
+                  style: TextStyle(color: t.muted, fontSize: 12),
+                ),
+                const SizedBox(height: 22),
+                _card(
+                  t,
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      children: [
+                        TextField(
+                          onChanged: (value) =>
+                              setState(() => _buildQuery = value),
+                          decoration: InputDecoration(
+                            prefixIcon: const Icon(Icons.search),
+                            hintText: 'Поиск по билду или игре',
+                            suffixIcon: _buildQuery.isEmpty
+                                ? null
+                                : IconButton(
+                                    onPressed: () =>
+                                        setState(() => _buildQuery = ''),
+                                    icon: const Icon(Icons.close),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<String>(
+                          initialValue:
+                              schemaFilters.contains(_buildSchemaFilter)
+                              ? _buildSchemaFilter
+                              : 'Все шаблоны',
+                          decoration: const InputDecoration(
+                            labelText: 'Тип сборки',
+                          ),
+                          items: schemaFilters
+                              .map(
+                                (name) => DropdownMenuItem(
+                                  value: name,
+                                  child: Text(name),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (value) => setState(
+                            () => _buildSchemaFilter = value ?? 'Все шаблоны',
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Показано: ${filteredBuilds.length} из ${builds.length}',
+                            style: TextStyle(color: t.muted, fontSize: 11),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                if (snapshot.connectionState == ConnectionState.waiting)
+                  const Center(child: CircularProgressIndicator())
+                else if (builds.isEmpty)
+                  _card(
+                    t,
+                    Padding(
                       padding: const EdgeInsets.symmetric(vertical: 25),
-                      child: Column(children: [
-                        ThemeIcon(theme:t,name:'planner',size:38),
-                        const SizedBox(height: 12),
-                        Text('Здесь пока нет билдов', style: TextStyle(color: t.text, fontSize: 17)),
-                        const SizedBox(height: 7),
-                        Text('Открой игру в библиотеке и создай первую сборку.',
-                          textAlign: TextAlign.center, style: TextStyle(color: t.muted, fontSize: 12)),
-                        const SizedBox(height: 15),
-                        OutlinedButton(onPressed: () => setState(() => page = 1),
-                          child: const Text('Перейти в библиотеку')),
-                      ]),
-                    ))
-                  else
-                    Wrap(spacing: 12, runSpacing: 12, children: builds.map((build) {
-                      final game = games.where((g) => g.id == build.gameId).firstOrNull;
+                      child: Column(
+                        children: [
+                          ThemeIcon(theme: t, name: 'planner', size: 38),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Здесь пока нет билдов',
+                            style: TextStyle(color: t.text, fontSize: 17),
+                          ),
+                          const SizedBox(height: 7),
+                          Text(
+                            'Открой игру в библиотеке и создай первую сборку.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: t.muted, fontSize: 12),
+                          ),
+                          const SizedBox(height: 15),
+                          OutlinedButton(
+                            onPressed: () => setState(() => page = 1),
+                            child: const Text('Перейти в библиотеку'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                else if (filteredBuilds.isEmpty)
+                  _card(
+                    t,
+                    Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Center(
+                        child: Text(
+                          'По этим условиям билды не найдены.',
+                          style: TextStyle(color: t.muted),
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: filteredBuilds.map((build) {
+                      final game = games
+                          .where((g) => g.id == build.gameId)
+                          .firstOrNull;
                       return Container(
                         width: compact ? 260 : 300,
                         padding: const EdgeInsets.all(15),
-                        decoration: BoxDecoration(color: t.surface,
+                        decoration: BoxDecoration(
+                          color: t.surface,
                           borderRadius: BorderRadius.circular(15),
-                          border: Border.all(color: t.accent.withValues(alpha: .18))),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          ThemeIcon(theme:t,name:'tasks',size:23),
-                          const SizedBox(height: 10),
-                          Text(build.title, style: TextStyle(color: t.text, fontWeight: FontWeight.w600)),
-                          const SizedBox(height: 4),
-                          Text(game?.title ?? 'Игра удалена', style: TextStyle(color: t.muted, fontSize: 11)),
-                          const SizedBox(height: 10),
-                          Text('\u0418\u0437\u043c\u0435\u043d\u0451\u043d: ${build.updatedAt.toLocal().toString().substring(0, 16)}', style: TextStyle(color: t.muted, fontSize: 10)),
-                          Wrap(spacing: 4, children: [
-                            TextButton(onPressed: () => _viewBuild(build, game, t), child: const Text('\u041e\u0442\u043a\u0440\u044b\u0442\u044c')),
-                            TextButton(onPressed: game == null ? null : () => _editBuild(game, t, build), child: const Text('\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c')),
-                          ]),
-                        ]),
+                          border: Border.all(
+                            color: t.accent.withValues(alpha: .18),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ThemeIcon(theme: t, name: 'tasks', size: 23),
+                            const SizedBox(height: 10),
+                            Text(
+                              build.title,
+                              style: TextStyle(
+                                color: t.text,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              game?.title ?? 'Игра удалена',
+                              style: TextStyle(color: t.muted, fontSize: 11),
+                            ),
+                            const SizedBox(height: 7),
+                            _detailChip(
+                              t,
+                              BuildEngine.byId(build.schemaId).name,
+                            ),
+                            const SizedBox(height: 8),
+                            ..._characterStats(
+                                  RealmCharacter(
+                                    id: -1,
+                                    gameId: build.gameId,
+                                    name: '',
+                                    role: '',
+                                    imagePath: '',
+                                    biography: '',
+                                    notes: '',
+                                    appearance: '',
+                                    attributes: '[]',
+                                  ),
+                                  [build],
+                                )
+                                .take(3)
+                                .map(
+                                  (stat) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 3),
+                                    child: Text(
+                                      '${stat.key}: ${stat.value}',
+                                      style: TextStyle(
+                                        color: t.text,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            Text(
+                              'Изменён: ${build.updatedAt.toLocal().toString().substring(0, 16)}',
+                              style: TextStyle(color: t.muted, fontSize: 10),
+                            ),
+                            Wrap(
+                              spacing: 4,
+                              children: [
+                                TextButton(
+                                  onPressed: () => _viewBuild(build, game, t),
+                                  child: const Text(
+                                    '\u041e\u0442\u043a\u0440\u044b\u0442\u044c',
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: game == null
+                                      ? null
+                                      : () => _editBuild(game, t, build),
+                                  child: const Text(
+                                    '\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c',
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       );
-                    }).toList()),
-                ]),
-              );
-            },
+                    }).toList(),
+                  ),
+              ],
+            ),
           );
         },
       );
+    },
+  );
+
+  Widget _gameTimeline(
+    RealmTheme t,
+    List<DiaryEntry> diary,
+    List<RealmAchievement> achievements,
+    List<PlaySession> sessions,
+    List<GameBuild> builds,
+  ) {
+    final events =
+        <
+          ({
+            DateTime date,
+            String title,
+            String subtitle,
+            IconData icon,
+            VoidCallback? onTap,
+          })
+        >[];
+    for (final entry in diary) {
+      events.add((
+        date: entry.createdAt,
+        title: entry.title,
+        subtitle: 'Дневник · ${entry.category}',
+        icon: Icons.menu_book_outlined,
+        onTap: () => _showDiaryEntry(t, entry),
+      ));
+    }
+    for (final achievement in achievements.where((item) => item.achieved)) {
+      if (achievement.unlockTime <= 0) continue;
+      final date = DateTime.fromMillisecondsSinceEpoch(
+        achievement.unlockTime * 1000,
+      );
+      events.add((
+        date: date,
+        title: achievement.title,
+        subtitle: 'Получено достижение',
+        icon: Icons.emoji_events_outlined,
+        onTap: () => _showAchievementDetails(t, achievement),
+      ));
+    }
+    for (final session in sessions) {
+      events.add((
+        date: session.playedAt,
+        title: 'Игровая сессия · ${session.durationMinutes} мин',
+        subtitle: session.note.isEmpty ? 'Игровая активность' : session.note,
+        icon: Icons.sports_esports_outlined,
+        onTap: null,
+      ));
+    }
+    for (final build in builds) {
+      events.add((
+        date: build.updatedAt,
+        title: build.title,
+        subtitle: 'Сохранена версия билда',
+        icon: Icons.auto_awesome_mosaic_outlined,
+        onTap: () => _openCharacterBuild(build, t),
+      ));
+    }
+    events.sort((a, b) => b.date.compareTo(a.date));
+    final visible = events.take(12).toList();
+    return _card(
+      t,
+      Padding(
+        padding: const EdgeInsets.all(17),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.timeline_rounded, color: t.accent, size: 19),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Хронология игры',
+                    style: TextStyle(
+                      color: t.text,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                _detailChip(t, '${events.length} событий'),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Дневник, достижения, игровые сессии и версии билдов',
+              style: TextStyle(color: t.muted, fontSize: 11),
+            ),
+            const SizedBox(height: 12),
+            if (visible.isEmpty)
+              Text(
+                'Здесь появятся важные события прохождения.',
+                style: TextStyle(color: t.muted, fontSize: 12),
+              )
+            else
+              ...visible.asMap().entries.map((item) {
+                final event = item.value;
+                return Column(
+                  children: [
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      visualDensity: const VisualDensity(vertical: -2),
+                      leading: Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: t.accent.withValues(alpha: .12),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Icon(event.icon, color: t.accent, size: 17),
+                      ),
+                      title: Text(
+                        event.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: t.text,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        '${event.subtitle} · ${_diaryDate(event.date)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: t.muted, fontSize: 10),
+                      ),
+                      trailing: event.onTap == null
+                          ? null
+                          : Icon(Icons.chevron_right, color: t.muted, size: 18),
+                      onTap: event.onTap,
+                    ),
+                    if (item.key != visible.length - 1)
+                      Divider(
+                        height: 1,
+                        thickness: .5,
+                        color: t.accent.withValues(alpha: .12),
+                      ),
+                  ],
+                );
+              }),
+            if (events.length > visible.length)
+              Padding(
+                padding: const EdgeInsets.only(top: 7),
+                child: Text(
+                  'Показаны последние ${visible.length} из ${events.length}',
+                  style: TextStyle(color: t.muted, fontSize: 10),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Future<void> _openGame(Game game, RealmTheme t) async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(
-      backgroundColor: t.bg,
-      appBar: AppBar(
-        backgroundColor: t.surface,
-        foregroundColor: t.text,
-        title: Text(game.title),
-      ),
-      body: Stack(children: [
-        Positioned.fill(child: IgnorePointer(child: ThemeOrnaments(theme: t))),
-        FutureBuilder<List<dynamic>>(
-          future: Future.wait<dynamic>([
-            GameStore.instance.builds(gameId: game.id),
-            GameStore.instance.diaryEntries(gameId: game.id),
-            GameStore.instance.achievements(gameId: game.id),
-            GameStore.instance.characters().then((items) => items.where((c) => c.gameId == game.id).toList()),
-            GameStore.instance.playSessions().then((items) => items.where((session) => session.gameId == game.id).toList()),
-          ]),
-          builder: (context, snapshot) {
-            final data = snapshot.data ?? const <dynamic>[];
-            final builds = data.isEmpty ? <GameBuild>[] : data[0] as List<GameBuild>;
-            final diary = data.length < 2 ? <DiaryEntry>[] : data[1] as List<DiaryEntry>;
-            final achievements = data.length < 3 ? <RealmAchievement>[] : data[2] as List<RealmAchievement>;
-            final characters = data.length < 4 ? <RealmCharacter>[] : data[3] as List<RealmCharacter>;
-            final sessions = data.length < 5 ? <PlaySession>[] : data[4] as List<PlaySession>;
-            final unlocked = achievements.where((a) => a.achieved).length;
-            final sessionMinutes = sessions.fold<int>(0, (sum, item) => sum + item.durationMinutes);
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Container(
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: t.surface,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: t.accent.withValues(alpha: .22)),
+    final sectionKeys = <String, GlobalKey>{
+      'Персонажи': GlobalKey(),
+      'Дневник': GlobalKey(),
+      'Достижения': GlobalKey(),
+      'Галерея': GlobalKey(),
+      'Сессии': GlobalKey(),
+      'Билды': GlobalKey(),
+    };
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          backgroundColor: t.bg,
+          appBar: AppBar(
+            backgroundColor: t.surface,
+            foregroundColor: t.text,
+            title: Text(game.title),
+          ),
+          body: Stack(
+            children: [
+              Positioned.fill(
+                child: IgnorePointer(child: ThemeOrnaments(theme: t)),
+              ),
+              FutureBuilder<List<dynamic>>(
+                future: Future.wait<dynamic>([
+                  GameStore.instance.builds(gameId: game.id),
+                  GameStore.instance.diaryEntries(gameId: game.id),
+                  GameStore.instance.achievements(gameId: game.id),
+                  GameStore.instance.characters().then(
+                    (items) => items.where((c) => c.gameId == game.id).toList(),
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    SizedBox(
-                      height: 245,
-                      width: double.infinity,
-                      child: Stack(fit: StackFit.expand, children: [
-                        if (game.headerUrl != null)
-                          Image.network(game.headerUrl!, fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Container(color: t.panel,
-                              child: Center(child: ThemeIcon(theme: t, name: 'games', size: 52))))
-                        else
-                          Container(color: t.panel,
-                            child: Center(child: ThemeIcon(theme: t, name: 'games', size: 52))),
-                        Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
-                          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                            colors: [Colors.transparent, t.bg.withValues(alpha: .92)]),
-                        ))),
-                        Positioned(left: 22, right: 22, bottom: 18, child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(game.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: Colors.white, fontSize: 27,
-                                fontWeight: FontWeight.w700, shadows: const [Shadow(blurRadius: 8, color: Colors.black54)])),
-                            const SizedBox(height: 8),
-                            Wrap(spacing: 8, runSpacing: 7, children: [
-                              _detailChip(t, game.platform),
-                              _detailChip(t, game.status),
-                              if (game.genre.isNotEmpty) _detailChip(t, game.genre),
-                              if (game.isFavorite) _detailChip(t, 'Избранное'),
-                            ]),
-                          ],
-                        )),
-                      ]),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
-                      child: Wrap(spacing: 9, runSpacing: 9, children: [
-                        if (game.steamAppId != null || game.executablePath != null)
-                          FilledButton.icon(
-                            onPressed: () async {
-                              try {
-                                if (game.steamAppId != null) {
-                                  final launched = await launchUrl(
-                                    Uri.parse('steam://run/${game.steamAppId}'),
-                                    mode: LaunchMode.externalApplication,
-                                  );
-                                  if (!launched) throw Exception('Steam не подтвердил запуск игры.');
-                                } else if (game.executablePath != null) {
-                                  await Process.start(game.executablePath!, [], mode: ProcessStartMode.detached);
-                                }
-                              } catch (error) {
-                                if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('Не удалось запустить игру: $error')));
-                              }
-                            },
-                            icon: const Icon(Icons.play_arrow_rounded),
-                            label: const Text('Играть'),
-                          ),
-                        OutlinedButton.icon(
-                          onPressed: game.id == null ? null : () async {
-                            await GameStore.instance.updateFavorite(game.id!, !game.isFavorite);
-                            if (mounted) setState(() => refresh++);
-                            Navigator.pop(context);
-                            _openGame(Game(
-                              id: game.id,
-                              title: game.title,
-                              platform: game.platform,
-                              status: game.status,
-                              genre: game.genre,
-                              steamAppId: game.steamAppId,
-                              playtimeMinutes: game.playtimeMinutes,
-                              iconUrl: game.iconUrl,
-                              headerUrl: game.headerUrl,
-                              executablePath: game.executablePath,
-                              isFavorite: !game.isFavorite,
-                            ), t);
-                          },
-                          icon: Icon(game.isFavorite ? Icons.star : Icons.star_border),
-                          label: Text(game.isFavorite ? 'Убрать из избранного' : 'В избранное'),
-                        ),
-                        if (game.steamAppId != null)
-                          OutlinedButton.icon(
-                            onPressed: () => launchUrl(Uri.parse('https://store.steampowered.com/app/${game.steamAppId}/'),
-                              mode: LaunchMode.externalApplication),
-                            icon: const Icon(Icons.open_in_new, size: 17),
-                            label: const Text('Страница Steam'),
-                          ),
-                      ]),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
-                      child: Row(children: [
-                        Icon(Icons.schedule_rounded, color: t.accent, size: 17),
-                        const SizedBox(width: 7),
-                        Text(game.playtimeMinutes == null ? 'Время игры не синхронизировано' :
-                          'В Steam: ${game.playtimeMinutes! ~/ 60} ч ${game.playtimeMinutes! % 60} мин',
-                          style: TextStyle(color: t.muted, fontSize: 12)),
-                      ]),
-                    ),
-                  ]),
-                ),
-                const SizedBox(height:18),
-                Wrap(spacing:10,runSpacing:10,children:[
-                  _stat(t,'ПЕРСОНАЖИ','${characters.length}','books'),
-                  _stat(t,'БИЛДЫ','${builds.length}','tasks'),
-                  _stat(t,'ДОСТИЖЕНИЯ','$unlocked/${achievements.length}','success'),
-                  _stat(t,'ЗАПИСИ ДНЕВНИКА','${diary.length}','diary'),
-                  _stat(t,'СЕССИИ','${sessions.length}','calendar'),
-                  _stat(t,'ВРЕМЯ В СЕССИЯХ','${sessionMinutes ~/ 60} ч ${sessionMinutes % 60} м','calendar'),
-                ]),
-                if (game.steamAppId != null) ...[
-                  const SizedBox(height: 20),
-                  _steamDetails(t, game.steamAppId!),
-                ],
-                const SizedBox(height:12),
-                _gameCharactersSection(t, game, characters, diary),
-                const SizedBox(height:12),
-                _gameSection(t,'Дневник прохождения',diary.isEmpty ? 'Записей пока нет.' : diary.take(4).map((entry)=>'${entry.title} · ${entry.createdAt.toLocal().toString().substring(0,10)}').join('  •  ')),
-                const SizedBox(height:12),
-                _gameAchievementSection(t, game, achievements, unlocked),
-                const SizedBox(height:12),
-                _gameSection(t,'Последние игровые сессии',sessions.isEmpty ? 'Игровые сессии пока не записаны.' : sessions.take(4).map((session)=>'${session.playedAt.toLocal().toString().substring(0,10)} · ${session.durationMinutes} мин${session.note.isEmpty ? '' : ' · ${session.note}'}').join('  •  ')),
-                const SizedBox(height:26),
-                Row(children: [
-                  Expanded(child: Text('Сборки игры', style: TextStyle(color: t.text, fontSize: 20))),
-                  if (builds.length >= 2) IconButton(tooltip: '\u0421\u0440\u0430\u0432\u043d\u0438\u0442\u044c \u0431\u0438\u043b\u0434\u044b', onPressed: () => _compareBuilds(t, builds), icon: Icon(Icons.compare_arrows, color: t.accent)),
-                  IconButton(tooltip: '\u0418\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0431\u0438\u043b\u0434', onPressed: () async { await _importBuild(game); if (mounted) setState(() => refresh++); }, icon: Icon(Icons.file_upload_outlined, color: t.accent)),
-                  FilledButton.icon(
-                    onPressed: () async {
-                      await _createBuild(game, t);
-                      if (context.mounted) {
-                        Navigator.pop(context);
-                        _openGame(game, t);
-                      }
-                    },
-                    icon: ThemeIcon(theme:t,name:'add',size:17),
-                    label: const Text('Новый билд'),
+                  GameStore.instance.playSessions().then(
+                    (items) => items
+                        .where((session) => session.gameId == game.id)
+                        .toList(),
                   ),
                 ]),
-                const SizedBox(height: 12),
-                if (builds.isEmpty)
-                  _card(t, Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(children: [
-                      ThemeIcon(theme:t,name:'wishes',size:30),
-                      const SizedBox(height: 9),
-                      Text('Пока нет сборок для этой игры', style: TextStyle(color: t.text)),
-                      const SizedBox(height: 5),
-                      Text('Создай первую и сохрани характеристики, экипировку и тактику.',
-                        textAlign: TextAlign.center, style: TextStyle(color: t.muted, fontSize: 12)),
-                    ]),
-                  ))
-                else
-                  ...builds.map((build) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _card(t, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        ThemeIcon(theme:t,name:'tasks',size:22),
-                        const SizedBox(width: 9),
-                        Expanded(child: Text(build.title, style: TextStyle(color: t.text, fontWeight: FontWeight.w600))),
-                        IconButton(
-                          tooltip: 'Редактировать билд',
-                          onPressed: () async {
-                            await _editBuild(game, t, build);
-                            if (context.mounted) {
-                              Navigator.pop(context);
-                              _openGame(game, t);
-                            }
-                          },
-                          icon: Icon(Icons.edit_outlined, color: t.accent, size: 19),
-                        ),
-                        PopupMenuButton<String>(
-                          onSelected: (action) async {
-                            if (action == 'copy') await GameStore.instance.addBuild(GameBuild(gameId: build.gameId, title: '${build.title} (\u043a\u043e\u043f\u0438\u044f)', schemaId: build.schemaId, data: build.data, updatedAt: DateTime.now()));
-                            if (action == 'delete') {
-                              final confirmed = await showDialog<bool>(
-                                context: context,
-                                builder: (dialogContext) => AlertDialog(
-                                  backgroundColor: t.surface,
-                                  title: Text('\u0423\u0434\u0430\u043b\u0438\u0442\u044c \u0431\u0438\u043b\u0434?', style: TextStyle(color: t.text)),
-                                  content: Text('\u0411\u0438\u043b\u0434 \"${build.title}\" \u0431\u0443\u0434\u0435\u0442 \u0443\u0434\u0430\u043b\u0451\u043d \u0431\u0435\u0437 \u0432\u043e\u0437\u043c\u043e\u0436\\u043d\u043e\u0441\u0442\u0438 \u0432\u043e\u0441\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u044f.', style: TextStyle(color: t.text)),
-                                  actions: [
-                                    TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('\u041e\u0442\u043c\u0435\u043d\u0430')),
-                                    FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('\u0423\u0434\u0430\u043b\u0438\u0442\u044c')),
+                builder: (context, snapshot) {
+                  final data = snapshot.data ?? const <dynamic>[];
+                  final builds = data.isEmpty
+                      ? <GameBuild>[]
+                      : data[0] as List<GameBuild>;
+                  final diary = data.length < 2
+                      ? <DiaryEntry>[]
+                      : data[1] as List<DiaryEntry>;
+                  final achievements = data.length < 3
+                      ? <RealmAchievement>[]
+                      : data[2] as List<RealmAchievement>;
+                  final characters = data.length < 4
+                      ? <RealmCharacter>[]
+                      : data[3] as List<RealmCharacter>;
+                  final sessions = data.length < 5
+                      ? <PlaySession>[]
+                      : data[4] as List<PlaySession>;
+                  final unlocked = achievements.where((a) => a.achieved).length;
+                  final sessionMinutes = sessions.fold<int>(
+                    0,
+                    (sum, item) => sum + item.durationMinutes,
+                  );
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            color: t.surface,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: t.accent.withValues(alpha: .22),
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                height: 245,
+                                width: double.infinity,
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    if (game.headerUrl != null &&
+                                        File(game.headerUrl!).existsSync())
+                                      Image.file(
+                                        File(game.headerUrl!),
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, _, _) => Container(
+                                          color: t.panel,
+                                          child: Center(
+                                            child: ThemeIcon(
+                                              theme: t,
+                                              name: 'games',
+                                              size: 52,
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    else if (game.headerUrl != null)
+                                      Image.network(
+                                        game.headerUrl!,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, _, _) => Container(
+                                          color: t.panel,
+                                          child: Center(
+                                            child: ThemeIcon(
+                                              theme: t,
+                                              name: 'games',
+                                              size: 52,
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    else
+                                      Container(
+                                        color: t.panel,
+                                        child: Center(
+                                          child: ThemeIcon(
+                                            theme: t,
+                                            name: 'games',
+                                            size: 52,
+                                          ),
+                                        ),
+                                      ),
+                                    Positioned.fill(
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          gradient: LinearGradient(
+                                            begin: Alignment.topCenter,
+                                            end: Alignment.bottomCenter,
+                                            colors: [
+                                              Colors.transparent,
+                                              t.bg.withValues(alpha: .92),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    Positioned(
+                                      left: 22,
+                                      right: 22,
+                                      bottom: 18,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            game.title,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 27,
+                                              fontWeight: FontWeight.w700,
+                                              shadows: const [
+                                                Shadow(
+                                                  blurRadius: 8,
+                                                  color: Colors.black54,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Wrap(
+                                            spacing: 8,
+                                            runSpacing: 7,
+                                            children: [
+                                              _detailChip(t, game.platform),
+                                              _detailChip(t, game.status),
+                                              if (game.genre.isNotEmpty)
+                                                _detailChip(t, game.genre),
+                                              if (game.isFavorite)
+                                                _detailChip(t, 'Избранное'),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ],
                                 ),
-                              );
-                              if (confirmed == true && build.id != null) {
-                                final deleted = await GameStore.instance.deleteBuild(build.id!);
-                                if (mounted) {
-                                  setState(() => refresh++);
-                                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(deleted > 0 ? '\u0411\u0438\u043b\u0434 \u0443\u0434\u0430\u043b\u0451\u043d' : '\u0411\u0438\u043b\u0434 \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d')));
-                                }
-                              }
-                            }
-                            if (action == 'export') await _exportBuild(build);
-                            if (action == 'copy' && mounted) setState(() => refresh++);
-                          },
-                          itemBuilder: (_) => const [PopupMenuItem(value: 'copy', child: Text('\u0421\u043e\u0437\u0434\u0430\u0442\u044c \u043a\u043e\u043f\u0438\u044e')), PopupMenuItem(value: 'export', child: Text('\u042d\u043a\u0441\u043f\u043e\u0440\u0442 JSON')), PopupMenuItem(value: 'delete', child: Text('\u0423\u0434\u0430\u043b\u0438\u0442\u044c'))],
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  18,
+                                  14,
+                                  18,
+                                  18,
+                                ),
+                                child: Wrap(
+                                  spacing: 9,
+                                  runSpacing: 9,
+                                  children: [
+                                    if (game.steamAppId != null ||
+                                        game.executablePath != null)
+                                      FilledButton.icon(
+                                        onPressed: () async {
+                                          try {
+                                            if (game.steamAppId != null) {
+                                              final launched = await launchUrl(
+                                                Uri.parse(
+                                                  'steam://run/${game.steamAppId}',
+                                                ),
+                                                mode: LaunchMode
+                                                    .externalApplication,
+                                              );
+                                              if (!launched)
+                                                throw Exception(
+                                                  'Steam не подтвердил запуск игры.',
+                                                );
+                                            } else if (game.executablePath !=
+                                                null) {
+                                              await Process.start(
+                                                game.executablePath!,
+                                                [],
+                                                mode: ProcessStartMode.detached,
+                                              );
+                                            }
+                                          } catch (error) {
+                                            if (mounted)
+                                              ScaffoldMessenger.of(
+                                                context,
+                                              ).showSnackBar(
+                                                SnackBar(
+                                                  content: Text(
+                                                    'Не удалось запустить игру: $error',
+                                                  ),
+                                                ),
+                                              );
+                                          }
+                                        },
+                                        icon: const Icon(
+                                          Icons.play_arrow_rounded,
+                                        ),
+                                        label: const Text('Играть'),
+                                      ),
+                                    OutlinedButton.icon(
+                                      onPressed: game.id == null
+                                          ? null
+                                          : () async {
+                                              await GameStore.instance
+                                                  .updateFavorite(
+                                                    game.id!,
+                                                    !game.isFavorite,
+                                                  );
+                                              if (mounted)
+                                                setState(() => refresh++);
+                                              Navigator.pop(context);
+                                              _openGame(
+                                                Game(
+                                                  id: game.id,
+                                                  title: game.title,
+                                                  platform: game.platform,
+                                                  status: game.status,
+                                                  genre: game.genre,
+                                                  steamAppId: game.steamAppId,
+                                                  playtimeMinutes:
+                                                      game.playtimeMinutes,
+                                                  iconUrl: game.iconUrl,
+                                                  headerUrl: game.headerUrl,
+                                                  executablePath:
+                                                      game.executablePath,
+                                                  isFavorite: !game.isFavorite,
+                                                  isHidden: game.isHidden,
+                                                ),
+                                                t,
+                                              );
+                                            },
+                                      icon: Icon(
+                                        game.isFavorite
+                                            ? Icons.star
+                                            : Icons.star_border,
+                                      ),
+                                      label: Text(
+                                        game.isFavorite
+                                            ? 'Убрать из избранного'
+                                            : 'В избранное',
+                                      ),
+                                    ),
+                                    if (game.steamAppId != null)
+                                      OutlinedButton.icon(
+                                        onPressed: () => launchUrl(
+                                          Uri.parse(
+                                            'https://store.steampowered.com/app/${game.steamAppId}/',
+                                          ),
+                                          mode: LaunchMode.externalApplication,
+                                        ),
+                                        icon: const Icon(
+                                          Icons.open_in_new,
+                                          size: 17,
+                                        ),
+                                        label: const Text('Страница Steam'),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  0,
+                                  20,
+                                  18,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.schedule_rounded,
+                                      color: t.accent,
+                                      size: 17,
+                                    ),
+                                    const SizedBox(width: 7),
+                                    Text(
+                                      game.playtimeMinutes == null
+                                          ? 'Время игры не синхронизировано'
+                                          : 'В Steam: ${game.playtimeMinutes! ~/ 60} ч ${game.playtimeMinutes! % 60} мин',
+                                      style: TextStyle(
+                                        color: t.muted,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ]),
-                      const SizedBox(height: 8),
-                      Text(BuildEngine.byId(build.schemaId).name, style: TextStyle(color: t.muted, fontSize: 11)),
-                      const SizedBox(height: 5),
-                      Text('Сохранено ${build.updatedAt.toLocal().toString().substring(0, 16)}',
-                        style: TextStyle(color: t.muted, fontSize: 10)),
-                    ])),
-                  )),
-              ]),
-            );
-          },
+                        const SizedBox(height: 16),
+                        Wrap(
+                          spacing: 7,
+                          runSpacing: 7,
+                          children: sectionKeys.entries.map((entry) {
+                            return ActionChip(
+                              label: Text(entry.key),
+                              backgroundColor: t.panel,
+                              side: BorderSide(
+                                color: t.accent.withValues(alpha: .22),
+                              ),
+                              labelStyle: TextStyle(
+                                color: t.text,
+                                fontSize: 11,
+                              ),
+                              onPressed: () {
+                                final target = entry.value.currentContext;
+                                if (target != null) {
+                                  Scrollable.ensureVisible(
+                                    target,
+                                    duration: const Duration(milliseconds: 420),
+                                    curve: Curves.easeOutCubic,
+                                    alignment: .06,
+                                  );
+                                }
+                              },
+                            );
+                          }).toList(),
+                        ),
+                        const SizedBox(height: 18),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          children: [
+                            _stat(
+                              t,
+                              'ПЕРСОНАЖИ',
+                              '${characters.length}',
+                              'books',
+                            ),
+                            _stat(t, 'БИЛДЫ', '${builds.length}', 'tasks'),
+                            _stat(
+                              t,
+                              'ДОСТИЖЕНИЯ',
+                              '$unlocked/${achievements.length}',
+                              'success',
+                            ),
+                            _stat(
+                              t,
+                              'ЗАПИСИ ДНЕВНИКА',
+                              '${diary.length}',
+                              'diary',
+                            ),
+                            _stat(
+                              t,
+                              'СЕССИИ',
+                              '${sessions.length}',
+                              'calendar',
+                            ),
+                            _stat(
+                              t,
+                              'ВРЕМЯ В СЕССИЯХ',
+                              '${sessionMinutes ~/ 60} ч ${sessionMinutes % 60} м',
+                              'calendar',
+                            ),
+                          ],
+                        ),
+                        if (game.steamAppId != null) ...[
+                          const SizedBox(height: 20),
+                          _steamDetails(t, game.steamAppId!),
+                        ],
+                        const SizedBox(height: 12),
+                        _gameTimeline(t, diary, achievements, sessions, builds),
+                        const SizedBox(height: 12),
+                        KeyedSubtree(
+                          key: sectionKeys['Персонажи'],
+                          child: _gameCharactersSection(
+                            t,
+                            game,
+                            characters,
+                            diary,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        KeyedSubtree(
+                          key: sectionKeys['Дневник'],
+                          child: _gameSection(
+                            t,
+                            'Дневник прохождения',
+                            diary.isEmpty
+                                ? 'Записей пока нет.'
+                                : diary
+                                      .take(4)
+                                      .map(
+                                        (entry) =>
+                                            '${entry.title} · ${entry.createdAt.toLocal().toString().substring(0, 10)}',
+                                      )
+                                      .join('  •  '),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        KeyedSubtree(
+                          key: sectionKeys['Достижения'],
+                          child: _gameAchievementSection(
+                            t,
+                            game,
+                            achievements,
+                            unlocked,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        KeyedSubtree(
+                          key: sectionKeys['Галерея'],
+                          child: _gameGallerySection(t, game, diary),
+                        ),
+                        const SizedBox(height: 12),
+                        KeyedSubtree(
+                          key: sectionKeys['Сессии'],
+                          child: _gameSection(
+                            t,
+                            'Последние игровые сессии',
+                            sessions.isEmpty
+                                ? 'Игровые сессии пока не записаны.'
+                                : sessions
+                                      .take(4)
+                                      .map(
+                                        (session) =>
+                                            '${session.playedAt.toLocal().toString().substring(0, 10)} · ${session.durationMinutes} мин${session.note.isEmpty ? '' : ' · ${session.note}'}',
+                                      )
+                                      .join('  •  '),
+                          ),
+                        ),
+                        const SizedBox(height: 26),
+                        KeyedSubtree(
+                          key: sectionKeys['Билды'],
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Сборки игры',
+                                  style: TextStyle(color: t.text, fontSize: 20),
+                                ),
+                              ),
+                              if (builds.length >= 2)
+                                IconButton(
+                                  tooltip: '\u0421\u0440\u0430\u0432\u043d\u0438\u0442\u044c \u0431\u0438\u043b\u0434\u044b',
+                                  onPressed: () => _compareBuilds(t, builds),
+                                  icon: Icon(
+                                    Icons.compare_arrows,
+                                    color: t.accent,
+                                  ),
+                                ),
+                              IconButton(
+                                tooltip: '\u0418\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0431\u0438\u043b\u0434',
+                                onPressed: () async {
+                                  await _importBuild(game);
+                                  if (mounted) setState(() => refresh++);
+                                },
+                                icon: Icon(
+                                  Icons.file_upload_outlined,
+                                  color: t.accent,
+                                ),
+                              ),
+                              FilledButton.icon(
+                                onPressed: () async {
+                                  await _createBuild(game, t);
+                                  if (context.mounted) {
+                                    Navigator.pop(context);
+                                    _openGame(game, t);
+                                  }
+                                },
+                                icon: ThemeIcon(
+                                  theme: t,
+                                  name: 'add',
+                                  size: 17,
+                                ),
+                                label: const Text('Новый билд'),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        if (builds.isEmpty)
+                          _card(
+                            t,
+                            Padding(
+                              padding: const EdgeInsets.all(20),
+                              child: Column(
+                                children: [
+                                  ThemeIcon(theme: t, name: 'wishes', size: 30),
+                                  const SizedBox(height: 9),
+                                  Text(
+                                    'Пока нет сборок для этой игры',
+                                    style: TextStyle(color: t.text),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    'Создай первую и сохрани характеристики, экипировку и тактику.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: t.muted,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        else
+                          ...builds.map(
+                            (build) => Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: _card(
+                                t,
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        ThemeIcon(
+                                          theme: t,
+                                          name: 'tasks',
+                                          size: 22,
+                                        ),
+                                        const SizedBox(width: 9),
+                                        Expanded(
+                                          child: Text(
+                                            build.title,
+                                            style: TextStyle(
+                                              color: t.text,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                        IconButton(
+                                          tooltip: 'Редактировать билд',
+                                          onPressed: () async {
+                                            await _editBuild(game, t, build);
+                                            if (context.mounted) {
+                                              Navigator.pop(context);
+                                              _openGame(game, t);
+                                            }
+                                          },
+                                          icon: Icon(
+                                            Icons.edit_outlined,
+                                            color: t.accent,
+                                            size: 19,
+                                          ),
+                                        ),
+                                        PopupMenuButton<String>(
+                                          onSelected: (action) async {
+                                            if (action == 'copy')
+                                              await GameStore.instance.addBuild(
+                                                GameBuild(
+                                                  gameId: build.gameId,
+                                                  title:
+                                                      '${build.title} (\u043a\u043e\u043f\u0438\u044f)',
+                                                  schemaId: build.schemaId,
+                                                  data: build.data,
+                                                  updatedAt: DateTime.now(),
+                                                ),
+                                              );
+                                            if (action == 'delete') {
+                                              final confirmed = await showDialog<bool>(
+                                                context: context,
+                                                builder: (dialogContext) =>
+                                                    AlertDialog(
+                                                      backgroundColor:
+                                                          t.surface,
+                                                      title: Text(
+                                                        '\u0423\u0434\u0430\u043b\u0438\u0442\u044c \u0431\u0438\u043b\u0434?',
+                                                        style: TextStyle(
+                                                          color: t.text,
+                                                        ),
+                                                      ),
+                                                      content: Text(
+                                                        '\u0411\u0438\u043b\u0434 \"${build.title}\" \u0431\u0443\u0434\u0435\u0442 \u0443\u0434\u0430\u043b\u0451\u043d \u0431\u0435\u0437 \u0432\u043e\u0437\u043c\u043e\u0436\\u043d\u043e\u0441\u0442\u0438 \u0432\u043e\u0441\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u044f.',
+                                                        style: TextStyle(
+                                                          color: t.text,
+                                                        ),
+                                                      ),
+                                                      actions: [
+                                                        TextButton(
+                                                          onPressed: () =>
+                                                              Navigator.pop(
+                                                                dialogContext,
+                                                                false,
+                                                              ),
+                                                          child: const Text(
+                                                            '\u041e\u0442\u043c\u0435\u043d\u0430',
+                                                          ),
+                                                        ),
+                                                        FilledButton(
+                                                          onPressed: () =>
+                                                              Navigator.pop(
+                                                                dialogContext,
+                                                                true,
+                                                              ),
+                                                          child: const Text(
+                                                            '\u0423\u0434\u0430\u043b\u0438\u0442\u044c',
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                              );
+                                              if (confirmed == true &&
+                                                  build.id != null) {
+                                                final deleted = await GameStore
+                                                    .instance
+                                                    .deleteBuild(build.id!);
+                                                if (mounted) {
+                                                  setState(() => refresh++);
+                                                  ScaffoldMessenger.of(context)
+                                                      .showSnackBar(
+                                                        SnackBar(
+                                                          content: Text(
+                                                            deleted > 0
+                                                                ? '\u0411\u0438\u043b\u0434 \u0443\u0434\u0430\u043b\u0451\u043d'
+                                                                : '\u0411\u0438\u043b\u0434 \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d',
+                                                          ),
+                                                        ),
+                                                      );
+                                                }
+                                              }
+                                            }
+                                            if (action == 'export')
+                                              await _exportBuild(build);
+                                            if (action == 'copy' && mounted)
+                                              setState(() => refresh++);
+                                          },
+                                          itemBuilder: (_) => const [
+                                            PopupMenuItem(
+                                              value: 'copy',
+                                              child: Text(
+                                                '\u0421\u043e\u0437\u0434\u0430\u0442\u044c \u043a\u043e\u043f\u0438\u044e',
+                                              ),
+                                            ),
+                                            PopupMenuItem(
+                                              value: 'export',
+                                              child: Text(
+                                                '\u042d\u043a\u0441\u043f\u043e\u0440\u0442 JSON',
+                                              ),
+                                            ),
+                                            PopupMenuItem(
+                                              value: 'delete',
+                                              child: Text(
+                                                '\u0423\u0434\u0430\u043b\u0438\u0442\u044c',
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      BuildEngine.byId(build.schemaId).name,
+                                      style: TextStyle(
+                                        color: t.muted,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Text(
+                                      'Сохранено ${build.updatedAt.toLocal().toString().substring(0, 16)}',
+                                      style: TextStyle(
+                                        color: t.muted,
+                                        fontSize: 10,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
         ),
-      ]),
-    )));
+      ),
+    );
   }
 
-  Widget _gameCharactersSection(RealmTheme t, Game game, List<RealmCharacter> characters, List<DiaryEntry> diary) {
-    return _card(t, Padding(padding: const EdgeInsets.all(17), child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(child: Text('Персонажи', style: TextStyle(color: t.text, fontSize: 16, fontWeight: FontWeight.w600))),
-          Text('${characters.length}', style: TextStyle(color: t.accent, fontWeight: FontWeight.w600)),
-          IconButton(tooltip: 'Добавить персонажа', onPressed: () async { await _editCharacter(t, null); },
-            icon: Icon(Icons.person_add_alt_1, color: t.accent)),
-        ]),
-        if (characters.isEmpty)
-          Text('В этой игре пока нет персонажей. Создай первого героя, чтобы вести его историю.', style: TextStyle(color: t.muted))
-        else ...characters.map((c) {
-          final history = diary.where((entry) => entry.characterId == c.id).toList()
-            ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-
-          return Padding(padding: const EdgeInsets.only(top: 12), child: InkWell(
-            borderRadius: BorderRadius.circular(12), onTap: () => _showCharacter(t, c),
-            child: Container(padding: const EdgeInsets.all(11), decoration: BoxDecoration(
-              color: t.panel.withValues(alpha: .55), borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: t.accent.withValues(alpha: .14))),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                ClipRRect(borderRadius: BorderRadius.circular(9), child:
-                  c.imagePath.isNotEmpty && File(c.imagePath).existsSync()
-                    ? Image.file(File(c.imagePath), width: 76, height: 88, fit: BoxFit.cover)
-                    : Container(width: 76, height: 88, color: t.surface,
-                        child: Center(child: Icon(Icons.person_outline, size: 32, color: t.muted)))),
-                const SizedBox(width: 12),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(c.name, style: TextStyle(color: t.text, fontWeight: FontWeight.w600, fontSize: 14)),
-                  if (c.role.isNotEmpty) Text(c.role, style: TextStyle(color: t.accent, fontSize: 11)),
-                  if (c.appearance.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child:
-                    Text(c.appearance, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.muted, fontSize: 11))),
-                  const SizedBox(height: 7),
-                  Wrap(spacing: 6, runSpacing: 5, children: [
-                    _detailChip(t, '${history.length} записей дневника'),
-                  ]),
-                  if (history.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child:
-                    Text('Последнее: ${history.first.title} · ${history.first.createdAt.toLocal().toString().substring(0, 10)}',
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.muted, fontSize: 10))),
-                  FutureBuilder<List<GameBuild>>(future: GameStore.instance.characterBuilds(c.id!), builder: (context, snap) {
-                    final linked = snap.data ?? [];
-                    final stats = _characterStats(c, linked);
-                    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Padding(padding: const EdgeInsets.only(top: 6), child: Text(
-                        linked.isEmpty ? 'Нет привязанных билдов' : 'Билды: ${linked.map((b) => b.title).join(', ')}',
-                        maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.accent, fontSize: 10))),
-                      if (stats.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7), child:
-                        Wrap(spacing: 5, runSpacing: 5, children: stats.take(6).map((stat) =>
-                          _detailChip(t, '${stat.key}: ${stat.value}')).toList())),
-                    ]);
-                  }),
-                ])),
-                Icon(Icons.chevron_right, color: t.muted),
-              ]),
+  Widget _gameGallerySection(RealmTheme t, Game game, List<DiaryEntry> diary) {
+    final images = <({String path, String title, DateTime date})>[];
+    for (final entry in diary) {
+      try {
+        final attachments = jsonDecode(entry.attachments) as List;
+        for (final item in attachments) {
+          final attachment = Map<String, dynamic>.from(item as Map);
+          if (attachment['kind'] != 'image') continue;
+          final path = attachment['path'] as String? ?? '';
+          if (path.isEmpty || !File(path).existsSync()) continue;
+          images.add((path: path, title: entry.title, date: entry.createdAt));
+        }
+      } catch (_) {}
+    }
+    return _card(
+      t,
+      Padding(
+        padding: const EdgeInsets.all(17),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Галерея',
+                    style: TextStyle(
+                      color: t.text,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${images.length}',
+                  style: TextStyle(
+                    color: t.accent,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton.tonalIcon(
+                  onPressed: () async {
+                    await _editDiaryEntry(
+                      t,
+                      DiaryEntry(
+                        gameId: game.id!,
+                        title: 'Скриншот',
+                        content: '',
+                        attachments: '[]',
+                        category: 'Скриншот',
+                        createdAt: DateTime.now(),
+                      ),
+                    );
+                    if (mounted) {
+                      Navigator.pop(context);
+                      _openGame(game, t);
+                    }
+                  },
+                  icon: const Icon(
+                    Icons.add_photo_alternate_outlined,
+                    size: 17,
+                  ),
+                  label: const Text('Добавить'),
+                ),
+              ],
             ),
-          ));
-        }),
-      ],
-    )));
+            const SizedBox(height: 12),
+            if (images.isEmpty)
+              Text(
+                'Здесь будут скриншоты и памятные моменты из этой игры.',
+                style: TextStyle(color: t.muted, fontSize: 12),
+              )
+            else
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final columns = constraints.maxWidth > 720
+                      ? 4
+                      : constraints.maxWidth > 440
+                      ? 3
+                      : 2;
+                  return GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: images.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: columns,
+                      crossAxisSpacing: 9,
+                      mainAxisSpacing: 9,
+                      childAspectRatio: 1.45,
+                    ),
+                    itemBuilder: (context, index) {
+                      final image = images[index];
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => showDialog<void>(
+                          context: context,
+                          builder: (dialogContext) => Dialog(
+                            backgroundColor: t.surface,
+                            child: Padding(
+                              padding: const EdgeInsets.all(10),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Image.file(
+                                      File(image.path),
+                                      fit: BoxFit.contain,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    image.title,
+                                    style: TextStyle(color: t.text),
+                                  ),
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.pop(dialogContext),
+                                    child: const Text('Закрыть'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Image.file(
+                                File(image.path),
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => ColoredBox(
+                                  color: t.panel,
+                                  child: Icon(
+                                    Icons.broken_image_outlined,
+                                    color: t.muted,
+                                  ),
+                                ),
+                              ),
+                              Align(
+                                alignment: Alignment.bottomCenter,
+                                child: Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.fromLTRB(
+                                    9,
+                                    20,
+                                    9,
+                                    7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        Colors.transparent,
+                                        Colors.black.withValues(alpha: .72),
+                                      ],
+                                    ),
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        image.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      Text(
+                                        _diaryDate(image.date),
+                                        style: TextStyle(
+                                          color: Colors.white.withValues(
+                                            alpha: .78,
+                                          ),
+                                          fontSize: 9,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
-  Widget _gameAchievementSection(RealmTheme t, Game game, List<RealmAchievement> achievements, int unlocked) {
-    final filtered = achievements.where((a) {
-      switch (_gameAchievementFilter) {
-        case 'Полученные': return a.achieved;
-        case 'Не полученные': return !a.achieved && !a.hidden;
-        case 'Скрытые': return a.hidden;
-        case 'Свои': return a.source == 'custom';
-        default: return true;
-      }
-    }).toList();
-    return _card(t, Padding(padding:const EdgeInsets.all(17),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Row(children:[Expanded(child:Text('Достижения',style:TextStyle(color:t.text,fontSize:16,fontWeight:FontWeight.w600))),
-        IconButton(tooltip:'Добавить своё достижение',onPressed:()=>_editCustomAchievement(t,game,null),icon:Icon(Icons.add_circle_outline,color:t.accent)),
-        if(game.steamAppId != null) OutlinedButton.icon(onPressed:_achievementSyncing || _steamProfile == null ? null : () async { await _syncAchievements(game); if(mounted) setState(()=>refresh++); },
-          icon:_achievementSyncing ? const SizedBox(width:15,height:15,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.sync,size:16),
-          label:Text(_steamProfile == null ? 'Подключи Steam' : (_achievementSyncing ? 'Синхронизация…' : 'Синхронизировать'))),
-      ]),
-      Text('\u041f\u043e\u043b\u0443\u0447\u0435\u043d\u043e $unlocked \u0438\u0437 \${achievements.length}',style:TextStyle(color:t.muted,fontSize:12)),
-      if(achievements.isNotEmpty) ...[const SizedBox(height:9),LinearProgressIndicator(value:unlocked/achievements.length,minHeight:5)],
-      const SizedBox(height:12),
-      Wrap(spacing:6,runSpacing:6,children:['\u0412\u0441\u0435','\u041f\u043e\u043b\u0443\u0447\u0435\u043d\u043d\u044b\u0435','\u041d\u0435 \u043f\u043e\u043b\u0443\u0447\u0435\u043d\u043d\u044b\u0435','\u0421\u043a\u0440\u044b\u0442\u044b\u0435','\u0421\u0432\u043e\u0438'].map((f)=>ChoiceChip(label:Text(f),selected:_gameAchievementFilter==f,onSelected:(_)=>setState(()=>_gameAchievementFilter=f))).toList()),
-      const SizedBox(height:8),
-      if(filtered.isEmpty) Text('\u0412 \u044d\u0442\u043e\u0439 \u043a\u0430\u0442\u0435\u0433\u043e\u0440\u0438\u0438 \u043f\u043e\u043a\u0430 \u043d\u0438\u0447\u0435\u0433\u043e \u043d\u0435\u0442.',style:TextStyle(color:t.muted,fontSize:12)),
-      ...filtered.map((a)=>ListTile(
-        dense:true,contentPadding:EdgeInsets.zero,
-        leading:a.iconUrl.isNotEmpty ? ClipRRect(borderRadius:BorderRadius.circular(7),child:Image.network(a.iconUrl,width:38,height:38,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Icon(a.achieved?Icons.emoji_events:Icons.lock_outline,color:t.muted))) : Icon(a.achieved?Icons.emoji_events:Icons.lock_outline,color:a.achieved?t.accent:t.muted),
-        title:Text(a.hidden && !a.achieved ? 'Скрытое достижение' : a.title,style:TextStyle(color:t.text,fontSize:12),maxLines:1,overflow:TextOverflow.ellipsis),
-        subtitle:Text(a.hidden && !a.achieved ? 'Секретное достижение' : (a.description.isEmpty ? (a.source=='steam'?'Steam':'Собственное') : a.description),style:TextStyle(color:t.muted,fontSize:10),maxLines:2,overflow:TextOverflow.ellipsis),
-        trailing:Row(mainAxisSize:MainAxisSize.min,children:[if(a.achieved) Icon(Icons.check_circle,color:t.accent,size:17),if(a.source=='custom') PopupMenuButton<String>(onSelected:(v) async { if(v=='edit') await _editCustomAchievement(t,game,a); if(v=='delete' && a.id!=null) { await GameStore.instance.deleteAchievement(a.id!); if(mounted)setState(()=>refresh++); } },itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Изменить')),PopupMenuItem(value:'delete',child:Text('Удалить'))])]),
-        onTap:()=>_showAchievementDetails(t,a),
-      )),
-    ])));
+  Widget _gameCharactersSection(
+    RealmTheme t,
+    Game game,
+    List<RealmCharacter> characters,
+    List<DiaryEntry> diary,
+  ) {
+    return _card(
+      t,
+      Padding(
+        padding: const EdgeInsets.all(17),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Персонажи',
+                    style: TextStyle(
+                      color: t.text,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${characters.length}',
+                  style: TextStyle(
+                    color: t.accent,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Добавить персонажа',
+                  onPressed: () async {
+                    await _editCharacter(t, null);
+                  },
+                  icon: Icon(Icons.person_add_alt_1, color: t.accent),
+                ),
+              ],
+            ),
+            if (characters.isEmpty)
+              Text(
+                'В этой игре пока нет персонажей. Создай первого героя, чтобы вести его историю.',
+                style: TextStyle(color: t.muted),
+              )
+            else
+              ...characters.map((c) {
+                final history =
+                    diary.where((entry) => entry.characterId == c.id).toList()
+                      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+                return Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => _showCharacter(t, c),
+                    child: Container(
+                      padding: const EdgeInsets.all(11),
+                      decoration: BoxDecoration(
+                        color: t.panel.withValues(alpha: .55),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: t.accent.withValues(alpha: .14),
+                        ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(9),
+                            child:
+                                c.imagePath.isNotEmpty &&
+                                    File(c.imagePath).existsSync()
+                                ? Image.file(
+                                    File(c.imagePath),
+                                    width: 76,
+                                    height: 88,
+                                    fit: BoxFit.cover,
+                                  )
+                                : Container(
+                                    width: 76,
+                                    height: 88,
+                                    color: t.surface,
+                                    child: Center(
+                                      child: Icon(
+                                        Icons.person_outline,
+                                        size: 32,
+                                        color: t.muted,
+                                      ),
+                                    ),
+                                  ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  c.name,
+                                  style: TextStyle(
+                                    color: t.text,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                if (c.role.isNotEmpty)
+                                  Text(
+                                    c.role,
+                                    style: TextStyle(
+                                      color: t.accent,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                if (c.appearance.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Text(
+                                      c.appearance,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: t.muted,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ),
+                                const SizedBox(height: 7),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 5,
+                                  children: [
+                                    _detailChip(
+                                      t,
+                                      '${history.length} записей дневника',
+                                    ),
+                                  ],
+                                ),
+                                if (history.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: Text(
+                                      'Последнее: ${history.first.title} · ${history.first.createdAt.toLocal().toString().substring(0, 10)}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: t.muted,
+                                        fontSize: 10,
+                                      ),
+                                    ),
+                                  ),
+                                FutureBuilder<List<GameBuild>>(
+                                  future: GameStore.instance.characterBuilds(
+                                    c.id!,
+                                  ),
+                                  builder: (context, snap) {
+                                    final linked = snap.data ?? [];
+                                    final stats = _characterStats(c, linked);
+                                    return Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            top: 6,
+                                          ),
+                                          child: Text(
+                                            linked.isEmpty
+                                                ? 'Нет привязанных билдов'
+                                                : 'Билды: ${linked.map((b) => b.title).join(', ')}',
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: t.accent,
+                                              fontSize: 10,
+                                            ),
+                                          ),
+                                        ),
+                                        if (stats.isNotEmpty)
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              top: 7,
+                                            ),
+                                            child: Wrap(
+                                              spacing: 5,
+                                              runSpacing: 5,
+                                              children: stats
+                                                  .take(6)
+                                                  .map(
+                                                    (stat) => _detailChip(
+                                                      t,
+                                                      '${stat.key}: ${stat.value}',
+                                                    ),
+                                                  )
+                                                  .toList(),
+                                            ),
+                                          ),
+                                      ],
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(Icons.chevron_right, color: t.muted),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _gameAchievementSection(
+    RealmTheme t,
+    Game game,
+    List<RealmAchievement> achievements,
+    int unlocked,
+  ) {
+    var selectedFilter = _gameAchievementFilter;
+    var searchQuery = '';
+    return StatefulBuilder(
+      builder: (context, updateFilter) {
+        final filtered = achievements.where((a) {
+          final matchesFilter = switch (selectedFilter) {
+            'Полученные' => a.achieved,
+            'Не полученные' => !a.achieved && !a.hidden,
+            'Скрытые' => a.hidden,
+            'Свои' => a.source == 'custom',
+            _ => true,
+          };
+          final query = searchQuery.trim().toLowerCase();
+          final matchesQuery =
+              query.isEmpty ||
+              a.title.toLowerCase().contains(query) ||
+              a.description.toLowerCase().contains(query);
+          return matchesFilter && matchesQuery;
+        }).toList();
+        return _card(
+          t,
+          Padding(
+            padding: const EdgeInsets.all(17),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Достижения',
+                        style: TextStyle(
+                          color: t.text,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Добавить своё достижение',
+                      onPressed: () => _editCustomAchievement(t, game, null),
+                      icon: Icon(Icons.add_circle_outline, color: t.accent),
+                    ),
+                    if (game.steamAppId != null)
+                      OutlinedButton.icon(
+                        onPressed: _achievementSyncing || _steamProfile == null
+                            ? null
+                            : () async {
+                                await _syncAchievements(game);
+                                if (mounted) setState(() => refresh++);
+                              },
+                        icon: _achievementSyncing
+                            ? const SizedBox(
+                                width: 15,
+                                height: 15,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.sync, size: 16),
+                        label: Text(
+                          _steamProfile == null
+                              ? 'Подключи Steam'
+                              : (_achievementSyncing
+                                    ? 'Синхронизация…'
+                                    : 'Синхронизировать'),
+                        ),
+                      ),
+                  ],
+                ),
+                Text(
+                  '\u041f\u043e\u043b\u0443\u0447\u0435\u043d\u043e $unlocked \u0438\u0437 ${achievements.length}',
+                  style: TextStyle(color: t.muted, fontSize: 12),
+                ),
+                if (achievements.isNotEmpty) ...[
+                  const SizedBox(height: 9),
+                  LinearProgressIndicator(
+                    value: unlocked / achievements.length,
+                    minHeight: 5,
+                  ),
+                ],
+                const SizedBox(height: 10),
+                TextField(
+                  onChanged: (value) => updateFilter(() {
+                    searchQuery = value;
+                  }),
+                  style: TextStyle(color: t.text, fontSize: 12),
+                  decoration: InputDecoration(
+                    hintText: 'Найти достижение…',
+                    prefixIcon: Icon(Icons.search, color: t.muted, size: 19),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    filled: true,
+                    fillColor: t.panel.withValues(alpha: .55),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children:
+                      [
+                            '\u0412\u0441\u0435',
+                            '\u041f\u043e\u043b\u0443\u0447\u0435\u043d\u043d\u044b\u0435',
+                            '\u041d\u0435 \u043f\u043e\u043b\u0443\u0447\u0435\u043d\u043d\u044b\u0435',
+                            '\u0421\u043a\u0440\u044b\u0442\u044b\u0435',
+                            '\u0421\u0432\u043e\u0438',
+                          ]
+                          .map(
+                            (f) => ChoiceChip(
+                              label: Text(f),
+                              selected: selectedFilter == f,
+                              onSelected: (_) =>
+                                  updateFilter(() => selectedFilter = f),
+                            ),
+                          )
+                          .toList(),
+                ),
+                const SizedBox(height: 8),
+                if (filtered.isEmpty)
+                  Text(
+                    '\u0412 \u044d\u0442\u043e\u0439 \u043a\u0430\u0442\u0435\u0433\u043e\u0440\u0438\u0438 \u043f\u043e\u043a\u0430 \u043d\u0438\u0447\u0435\u0433\u043e \u043d\u0435\u0442.',
+                    style: TextStyle(color: t.muted, fontSize: 12),
+                  ),
+                if (filtered.isNotEmpty)
+                  SizedBox(
+                    height: filtered.length > 8 ? 350 : filtered.length * 43.0,
+                    child: Scrollbar(
+                      child: ListView.separated(
+                        itemCount: filtered.length,
+                        padding: EdgeInsets.zero,
+                        itemBuilder: (context, index) {
+                          final a = filtered[index];
+                          return ListTile(
+                            dense: true,
+                            visualDensity: const VisualDensity(vertical: -3),
+                            minTileHeight: 41,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 2,
+                            ),
+                            leading: a.iconUrl.isNotEmpty
+                                ? ClipRRect(
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: Image.network(
+                                      a.iconUrl,
+                                      width: 29,
+                                      height: 29,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => Icon(
+                                        a.achieved
+                                            ? Icons.emoji_events
+                                            : Icons.lock_outline,
+                                        color: t.muted,
+                                        size: 18,
+                                      ),
+                                    ),
+                                  )
+                                : Icon(
+                                    a.achieved
+                                        ? Icons.emoji_events
+                                        : Icons.lock_outline,
+                                    color: a.achieved ? t.accent : t.muted,
+                                    size: 18,
+                                  ),
+                            title: Text(
+                              a.hidden && !a.achieved
+                                  ? 'Скрытое достижение'
+                                  : a.title,
+                              style: TextStyle(
+                                color: t.text,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              a.hidden && !a.achieved
+                                  ? 'Секретное достижение'
+                                  : (a.description.isEmpty
+                                        ? (a.source == 'steam'
+                                              ? 'Steam'
+                                              : 'Собственное')
+                                        : a.description),
+                              style: TextStyle(color: t.muted, fontSize: 9),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (a.achieved)
+                                  Icon(
+                                    Icons.check_circle,
+                                    color: t.accent,
+                                    size: 16,
+                                  ),
+                                if (a.source == 'custom')
+                                  PopupMenuButton<String>(
+                                    onSelected: (v) async {
+                                      if (v == 'edit') {
+                                        await _editCustomAchievement(
+                                          t,
+                                          game,
+                                          a,
+                                        );
+                                      } else if (v == 'delete' &&
+                                          a.id != null) {
+                                        await GameStore.instance
+                                            .deleteAchievement(a.id!);
+                                        if (mounted) setState(() => refresh++);
+                                      }
+                                    },
+                                    itemBuilder: (_) => const [
+                                      PopupMenuItem(
+                                        value: 'edit',
+                                        child: Text('Изменить'),
+                                      ),
+                                      PopupMenuItem(
+                                        value: 'delete',
+                                        child: Text('Удалить'),
+                                      ),
+                                    ],
+                                  ),
+                              ],
+                            ),
+                            onTap: () => _showAchievementDetails(t, a),
+                          );
+                        },
+                        separatorBuilder: (_, __) => Divider(
+                          height: 1,
+                          thickness: .5,
+                          color: t.accent.withValues(alpha: .12),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _showAchievementDetails(RealmTheme t, RealmAchievement a) async {
-    await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:t.surface,
-      title:Text(a.hidden && !a.achieved ? 'Скрытое достижение' : a.title,style:TextStyle(color:t.text)),
-      content:SizedBox(width:420,child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-        if(a.iconUrl.isNotEmpty) Center(child:Image.network(a.iconUrl,width:84,height:84,errorBuilder:(_,__,___)=>Icon(Icons.emoji_events,size:64,color:t.muted))),
-        const SizedBox(height:12),
-        Text(a.hidden && !a.achieved ? 'Описание скрыто до получения достижения.' : (a.description.isEmpty?'Описание отсутствует.':a.description),style:TextStyle(color:t.muted)),
-        const SizedBox(height:10),Text(a.achieved?'Получено':'Ещё не получено',style:TextStyle(color:a.achieved?t.accent:t.muted,fontWeight:FontWeight.w600)),
-        if(a.unlockTime>0) Text('Дата получения: ${DateTime.fromMillisecondsSinceEpoch(a.unlockTime*1000).toLocal().toString().substring(0,16)}',style:TextStyle(color:t.muted,fontSize:11)),
-        if(a.rarity!=null) Text('Редкость: ${a.rarity!.toStringAsFixed(1)}%',style:TextStyle(color:t.muted,fontSize:11)),
-        Text(a.source=='steam'?'Источник: Steam':'Собственное достижение',style:TextStyle(color:t.muted,fontSize:11)),
-      ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Закрыть'))]));
+    final characters = a.characterId == null
+        ? <RealmCharacter>[]
+        : await GameStore.instance.characters();
+    final diaryEntries = a.diaryEntryId == null
+        ? <DiaryEntry>[]
+        : await GameStore.instance.diaryEntries(gameId: a.gameId);
+    final character = characters
+        .where((item) => item.id == a.characterId)
+        .firstOrNull;
+    final diaryEntry = diaryEntries
+        .where((item) => item.id == a.diaryEntryId)
+        .firstOrNull;
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: t.surface,
+        title: Text(
+          a.hidden && !a.achieved ? 'Скрытое достижение' : a.title,
+          style: TextStyle(color: t.text),
+        ),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (a.iconUrl.isNotEmpty)
+                Center(
+                  child: Image.network(
+                    a.iconUrl,
+                    width: 84,
+                    height: 84,
+                    errorBuilder: (_, __, ___) =>
+                        Icon(Icons.emoji_events, size: 64, color: t.muted),
+                  ),
+                ),
+              const SizedBox(height: 12),
+              Text(
+                a.hidden && !a.achieved
+                    ? 'Описание скрыто до получения достижения.'
+                    : (a.description.isEmpty
+                          ? 'Описание отсутствует.'
+                          : a.description),
+                style: TextStyle(color: t.muted),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                a.achieved ? 'Получено' : 'Ещё не получено',
+                style: TextStyle(
+                  color: a.achieved ? t.accent : t.muted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (a.unlockTime > 0)
+                Text(
+                  'Дата получения: ${DateTime.fromMillisecondsSinceEpoch(a.unlockTime * 1000).toLocal().toString().substring(0, 16)}',
+                  style: TextStyle(color: t.muted, fontSize: 11),
+                ),
+              if (a.rarity != null)
+                Text(
+                  'Редкость: ${a.rarity!.toStringAsFixed(1)}%',
+                  style: TextStyle(color: t.muted, fontSize: 11),
+                ),
+              Text(
+                a.source == 'steam'
+                    ? 'Источник: Steam'
+                    : 'Собственное достижение',
+                style: TextStyle(color: t.muted, fontSize: 11),
+              ),
+              if (character != null) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Icon(Icons.person_outline, color: t.accent, size: 16),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        'Персонаж: ${character.name}',
+                        style: TextStyle(color: t.text, fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              if (diaryEntry != null) ...[
+                const SizedBox(height: 7),
+                Row(
+                  children: [
+                    Icon(Icons.menu_book_outlined, color: t.accent, size: 16),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        'Дневник: ${diaryEntry.title}',
+                        style: TextStyle(color: t.text, fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Закрыть'),
+          ),
+        ],
+      ),
+    );
   }
 
-  Widget _gameSection(RealmTheme t, String title, String content) => _card(t,
-    Padding(padding:const EdgeInsets.all(17),child:Column(
-      crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(title,style:TextStyle(color:t.text,fontSize:16,fontWeight:FontWeight.w600)),
-        const SizedBox(height:8),
-        Text(content,style:TextStyle(color:t.muted,fontSize:12,height:1.55)),
-      ],
-    )),
+  Widget _gameSection(RealmTheme t, String title, String content) => _card(
+    t,
+    Padding(
+      padding: const EdgeInsets.all(17),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              color: t.text,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            content,
+            style: TextStyle(color: t.muted, fontSize: 12, height: 1.55),
+          ),
+        ],
+      ),
+    ),
   );
 
-  Widget _steamDetails(RealmTheme t, int appId) => FutureBuilder<SteamGameDetails>(
+  Widget _steamDetails(
+    RealmTheme t,
+    int appId,
+  ) => FutureBuilder<SteamGameDetails>(
     future: SteamService.instance.gameDetails(appId),
     builder: (context, snapshot) {
       if (snapshot.connectionState == ConnectionState.waiting) {
-        return _card(t, const Padding(
-          padding: EdgeInsets.all(18),
-          child: Center(child: CircularProgressIndicator()),
-        ));
+        return _card(
+          t,
+          const Padding(
+            padding: EdgeInsets.all(18),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        );
       }
       if (snapshot.hasError || !snapshot.hasData) {
-        return _card(t, Padding(
-          padding: const EdgeInsets.all(15),
-          child: Row(children: [
-            ThemeIcon(theme:t,name:'warning',size:19),
-            const SizedBox(width:10),
-            Expanded(child: Text(
-              '\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c \u0441\u0432\u0435\u0434\u0435\u043d\u0438\u044f Steam. \u041b\u043e\u043a\u0430\u043b\u044c\u043d\u0430\u044f \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0430 \u0438 \u0431\u0438\u043b\u0434\u044b \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u044b.',
-              style: TextStyle(color:t.muted,fontSize:12),
-            )),
-            TextButton(
-              onPressed: () => setState(() => refresh++),
-              child: const Text('\u041f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c'),
+        return _card(
+          t,
+          Padding(
+            padding: const EdgeInsets.all(15),
+            child: Row(
+              children: [
+                ThemeIcon(theme: t, name: 'warning', size: 19),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    '\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c \u0441\u0432\u0435\u0434\u0435\u043d\u0438\u044f Steam. \u041b\u043e\u043a\u0430\u043b\u044c\u043d\u0430\u044f \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0430 \u0438 \u0431\u0438\u043b\u0434\u044b \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u044b.',
+                    style: TextStyle(color: t.muted, fontSize: 12),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => setState(() => refresh++),
+                  child: const Text(
+                    '\u041f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c',
+                  ),
+                ),
+              ],
             ),
-          ]),
-        ));
+          ),
+        );
       }
       final details = snapshot.data!;
+      final shortDescription = _plainSteamDescription(details.shortDescription);
+      final fullDescription = _plainSteamDescription(details.description);
       final supported = <String>[
         if (details.platforms['windows'] == true) 'Windows',
         if (details.platforms['mac'] == true) 'macOS',
         if (details.platforms['linux'] == true) 'Linux',
       ];
-      return _card(t, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('\u041e\u0411 \u0418\u0413\u0420\u0415', style: TextStyle(color:t.accent,fontSize:10,letterSpacing:2)),
-        if (details.shortDescription.isNotEmpty) ...[
-          const SizedBox(height:14),
-          Text(details.shortDescription,
-            style: TextStyle(color:t.text,fontSize:13,height:1.55)),
-        ],
-        if (details.description.isNotEmpty &&
-            details.description.trim() != details.shortDescription.trim()) ...[
-          const SizedBox(height:8),
-          Theme(
-            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-            child: ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              childrenPadding: const EdgeInsets.only(bottom: 12),
-              iconColor: t.accent,
-              collapsedIconColor: t.muted,
-              title: Text('Полное описание', style: TextStyle(color:t.accent,fontSize:12,fontWeight:FontWeight.w600)),
-              children: [
-                SelectableText(details.description,
-                  style: TextStyle(color:t.muted,fontSize:12,height:1.6)),
-              ],
+      return _card(
+        t,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '\u041e\u0411 \u0418\u0413\u0420\u0415',
+              style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 2),
             ),
-          ),
-        ],
-        const SizedBox(height:14),
-        if (details.genres.isNotEmpty) ...[
-          Text('\u0416\u0410\u041D\u0420\u042B',style:TextStyle(color:t.muted,fontSize:9,letterSpacing:1)),
-          const SizedBox(height:6),
-          Wrap(spacing:6,runSpacing:6,children:details.genres.map((x)=>_detailChip(t,x)).toList()),
-          const SizedBox(height:12),
-        ],
-        if (details.categories.isNotEmpty) ...[
-          Text('\u041E\u0421\u041E\u0411\u0415\u041D\u041D\u041E\u0421\u0422\u0418',style:TextStyle(color:t.muted,fontSize:9,letterSpacing:1)),
-          const SizedBox(height:6),
-          Wrap(spacing:6,runSpacing:6,children:details.categories.take(12).map((x)=>_detailChip(t,x)).toList()),
-          const SizedBox(height:12),
-        ],
-        if (details.developers.isNotEmpty)
-          _metadataLine(t,'\u0420\u0430\u0437\u0440\u0430\u0431\u043e\u0442\u0447\u0438\u043a',details.developers.join(', ')),
-        if (details.publishers.isNotEmpty)
-          _metadataLine(t,'\u0418\u0437\u0434\u0430\u0442\u0435\u043b\u044c',details.publishers.join(', ')),
-        if (details.releaseDate.isNotEmpty)
-          _metadataLine(t,'\u0414\u0430\u0442\u0430 \u0432\u044b\u0445\u043e\u0434\u0430',details.releaseDate),
-        if (supported.isNotEmpty)
-          _metadataLine(t,'\u041f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u044b',supported.join(' В· ')),
-        if (details.price.isNotEmpty)
-          _metadataLine(t,'\u0426\u0435\u043d\u0430 \u0432 Steam',details.price),
-        if (details.website.isNotEmpty)
-          _metadataLine(t,'\u0421\u0430\u0439\u0442',details.website),
-        const SizedBox(height:12),
-        Align(alignment:Alignment.centerLeft,child:OutlinedButton.icon(
-          onPressed: () => launchUrl(Uri.parse(details.storeUrl),
-            mode: LaunchMode.externalApplication),
-          icon: ThemeIcon(theme:t,name:'view',size:16),
-          label: const Text('\u041e\u0442\u043a\u0440\u044b\u0442\u044c \u0441\u0442\u0440\u0430\u043d\u0438\u0446\u0443 \u0432 Steam'),
-        )),
-      ]));
+            if (shortDescription.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Text(
+                shortDescription,
+                style: TextStyle(color: t.text, fontSize: 13, height: 1.55),
+              ),
+            ],
+            if (fullDescription.isNotEmpty &&
+                fullDescription != shortDescription) ...[
+              const SizedBox(height: 8),
+              Theme(
+                data: Theme.of(context)
+                    .copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: const EdgeInsets.only(bottom: 12),
+                  iconColor: t.accent,
+                  collapsedIconColor: t.muted,
+                  title: Text(
+                    'Полное описание',
+                    style: TextStyle(
+                      color: t.accent,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  children: [
+                    SelectableText(
+                      fullDescription,
+                      style: TextStyle(
+                        color: t.muted,
+                        fontSize: 12,
+                        height: 1.6,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
+            if (details.genres.isNotEmpty) ...[
+              Text(
+                '\u0416\u0410\u041D\u0420\u042B',
+                style: TextStyle(color: t.muted, fontSize: 9, letterSpacing: 1),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: details.genres.map((x) => _detailChip(t, x)).toList(),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (details.categories.isNotEmpty) ...[
+              Text(
+                '\u041E\u0421\u041E\u0411\u0415\u041D\u041D\u041E\u0421\u0422\u0418',
+                style: TextStyle(color: t.muted, fontSize: 9, letterSpacing: 1),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: details.categories
+                    .take(12)
+                    .map((x) => _detailChip(t, x))
+                    .toList(),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (details.developers.isNotEmpty)
+              _metadataLine(
+                t,
+                '\u0420\u0430\u0437\u0440\u0430\u0431\u043e\u0442\u0447\u0438\u043a',
+                details.developers.join(', '),
+              ),
+            if (details.publishers.isNotEmpty)
+              _metadataLine(
+                t,
+                '\u0418\u0437\u0434\u0430\u0442\u0435\u043b\u044c',
+                details.publishers.join(', '),
+              ),
+            if (details.releaseDate.isNotEmpty)
+              _metadataLine(
+                t,
+                '\u0414\u0430\u0442\u0430 \u0432\u044b\u0445\u043e\u0434\u0430',
+                details.releaseDate,
+              ),
+            if (supported.isNotEmpty)
+              _metadataLine(
+                t,
+                '\u041f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u044b',
+                supported.join(' В· '),
+              ),
+            if (details.price.isNotEmpty)
+              _metadataLine(
+                t,
+                '\u0426\u0435\u043d\u0430 \u0432 Steam',
+                details.price,
+              ),
+            if (details.website.isNotEmpty)
+              _metadataLine(t, '\u0421\u0430\u0439\u0442', details.website),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: () => launchUrl(
+                  Uri.parse(details.storeUrl),
+                  mode: LaunchMode.externalApplication,
+                ),
+                icon: ThemeIcon(theme: t, name: 'view', size: 16),
+                label: const Text(
+                  '\u041e\u0442\u043a\u0440\u044b\u0442\u044c \u0441\u0442\u0440\u0430\u043d\u0438\u0446\u0443 \u0432 Steam',
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
     },
   );
 
-  Widget _metadataLine(RealmTheme t,String label,String value) => Padding(
-    padding: const EdgeInsets.only(bottom:7),
-    child: Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      SizedBox(width:115,child:Text(label,style:TextStyle(color:t.muted,fontSize:11))),
-      Expanded(child:Text(value,style:TextStyle(color:t.text,fontSize:11))),
-    ]),
+  Widget _metadataLine(RealmTheme t, String label, String value) => Padding(
+    padding: const EdgeInsets.only(bottom: 7),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 115,
+          child: Text(label, style: TextStyle(color: t.muted, fontSize: 11)),
+        ),
+        Expanded(
+          child: Text(value, style: TextStyle(color: t.text, fontSize: 11)),
+        ),
+      ],
+    ),
   );
   Widget _detailChip(RealmTheme t, String label) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-    decoration: BoxDecoration(color: t.accent.withValues(alpha: .12),
-      borderRadius: BorderRadius.circular(20)),
+    decoration: BoxDecoration(
+      color: t.accent.withValues(alpha: .12),
+      borderRadius: BorderRadius.circular(20),
+    ),
     child: Text(label, style: TextStyle(color: t.accent, fontSize: 11)),
   );
 
@@ -2779,73 +10725,751 @@ class _ShellState extends State<Shell>{
   Future<void> _viewBuild(GameBuild build, Game? game, RealmTheme t) async {
     final schema = BuildEngine.byId(build.schemaId);
     final values = BuildEngine.decode(build.data);
-    String display(BuildField field) {
-      final value = values[field.key] ?? '';
-      if (value.trim().isEmpty) return '\u2014';
-      if (field.type == BuildFieldType.statList) {
-        try { return (jsonDecode(value) as List).map((row) => '${row['name']}: ${row['value']}').join(String.fromCharCode(10)); } catch (_) { return value; }
-      }
-      return value;
-    }
-    await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
-      backgroundColor: t.surface, title: Text(build.title, style: TextStyle(color: t.text)),
-      content: SizedBox(width: 620, child: SingleChildScrollView(child: Column(
-        mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
-        children: [Text('${game?.title ?? '\u0418\u0433\u0440\u0430'} \u00b7 ${schema.name}', style: TextStyle(color: t.accent, fontSize: 12)), const SizedBox(height: 14),
-          ...schema.fields.where((field) => field.key != 'name').map((field) => Padding(
-            padding: const EdgeInsets.only(bottom: 13), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(field.label, style: TextStyle(color: t.accent, fontSize: 11, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 4), SelectableText(display(field), style: TextStyle(color: t.text, fontSize: 13, height: 1.4)),
-            ]),
-          )),
+    Widget section(
+      String title,
+      Widget child, {
+      IconData icon = Icons.auto_awesome_mosaic_outlined,
+    }) => Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: t.panel.withValues(alpha: .48),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: t.accent.withValues(alpha: .16)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: t.accent, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: t.accent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: .5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          child,
         ],
-      ))),
-      actions: [
-        TextButton(onPressed: () { Navigator.pop(dialogContext); _exportBuild(build); }, child: const Text('\u042d\u043a\u0441\u043f\u043e\u0440\u0442')) ,
-        TextButton(onPressed: () { Navigator.pop(dialogContext); if (game != null) _editBuild(game, t, build); }, child: const Text('\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c')) ,
-        FilledButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('\u0417\u0430\u043a\u0440\u044b\u0442\u044c')),
-      ],
-    ));
+      ),
+    );
+    Widget textValue(String value) => SelectableText(
+      value.trim().isEmpty ? 'Пока не заполнено' : value,
+      style: TextStyle(
+        color: value.trim().isEmpty ? t.muted : t.text,
+        fontSize: 13,
+        height: 1.5,
+      ),
+    );
+    Widget progression(String raw) {
+      List<dynamic> phases = [];
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) phases = decoded;
+      } catch (_) {}
+      if (phases.isEmpty) return textValue(raw);
+      final completedCount = phases
+          .where((phase) => phase is Map && phase['completed'] == true)
+          .length;
+      final progress = completedCount / phases.length;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            margin: const EdgeInsets.only(bottom: 14),
+            decoration: BoxDecoration(
+              color: t.accent.withValues(alpha: .08),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'Прогресс прокачки',
+                      style: TextStyle(
+                        color: t.text,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '$completedCount из ${phases.length}',
+                      style: TextStyle(
+                        color: t.accent,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 9),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 7,
+                    backgroundColor: t.muted.withValues(alpha: .18),
+                    color: t.accent,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  '${(progress * 100).round()}% завершено',
+                  style: TextStyle(color: t.muted, fontSize: 10),
+                ),
+              ],
+            ),
+          ),
+          ...phases.asMap().entries.map((entry) {
+            final phase = entry.value is Map
+                ? entry.value as Map
+                : <dynamic, dynamic>{};
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Column(
+                    children: [
+                      Container(
+                        width: 30,
+                        height: 30,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: t.accent.withValues(alpha: .16),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          '${entry.key + 1}',
+                          style: TextStyle(
+                            color: t.accent,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      if (entry.key < phases.length - 1)
+                        Container(
+                          width: 2,
+                          height: 24,
+                          color: t.accent.withValues(alpha: .25),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(11),
+                      decoration: BoxDecoration(
+                        color: t.surface.withValues(alpha: .65),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  phase['title']?.toString().isNotEmpty == true
+                                      ? phase['title'].toString()
+                                      : 'Этап ${entry.key + 1}',
+                                  style: TextStyle(
+                                    color: phase['completed'] == true
+                                        ? t.muted
+                                        : t.text,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    decoration: phase['completed'] == true
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                  ),
+                                ),
+                              ),
+                              if (phase['completed'] == true)
+                                Icon(
+                                  Icons.check_circle_rounded,
+                                  color: t.accent,
+                                  size: 17,
+                                ),
+                            ],
+                          ),
+                          if ((phase['details']?.toString() ?? '')
+                              .trim()
+                              .isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            SelectableText(
+                              phase['details'].toString(),
+                              style: TextStyle(
+                                color: t.text,
+                                fontSize: 12,
+                                height: 1.45,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+      );
+    }
+
+    Widget fieldContent(BuildField field) {
+      final value = values[field.key] ?? '';
+      if (field.key == 'progression') return progression(value);
+      if (field.type == BuildFieldType.statList) {
+        List<dynamic> rows = [];
+        try {
+          final decoded = jsonDecode(value);
+          if (decoded is List) rows = decoded;
+        } catch (_) {}
+        if (rows.isEmpty) return textValue(value);
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: rows
+              .whereType<Map>()
+              .map(
+                (row) => Container(
+                  constraints: const BoxConstraints(minWidth: 130),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: t.surface.withValues(alpha: .7),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        row['name']?.toString() ?? '',
+                        style: TextStyle(color: t.muted, fontSize: 10),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        row['value']?.toString() ?? '—',
+                        style: TextStyle(
+                          color: t.text,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+              .toList(),
+        );
+      }
+      return textValue(value);
+    }
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: t.surface,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 22),
+        titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 12),
+        contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+        title: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: t.accent.withValues(alpha: .14),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(Icons.menu_book_rounded, color: t.accent),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    build.title,
+                    style: TextStyle(
+                      color: t.text,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    '${game?.title ?? 'Игра'} · ${schema.name}',
+                    style: TextStyle(color: t.muted, fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: 720,
+          height: MediaQuery.of(dialogContext).size.height * .68,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        t.accent.withValues(alpha: .17),
+                        t.panel.withValues(alpha: .6),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.auto_awesome, color: t.accent, size: 22),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'ПРОФИЛЬ СБОРКИ',
+                              style: TextStyle(
+                                color: t.accent,
+                                fontSize: 10,
+                                letterSpacing: 1.3,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'Обновлено: ${build.updatedAt.toLocal().toString().substring(0, 16)}',
+                              style: TextStyle(color: t.muted, fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ...schema.fields
+                    .where((field) => field.key != 'name')
+                    .map(
+                      (field) => section(
+                        field.label,
+                        fieldContent(field),
+                        icon: field.key == 'progression'
+                            ? Icons.route_rounded
+                            : field.type == BuildFieldType.statList
+                            ? Icons.tune_rounded
+                            : Icons.notes_rounded,
+                      ),
+                    ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton.icon(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _showBuildVersions(build, t);
+            },
+            icon: const Icon(Icons.history_rounded, size: 16),
+            label: const Text('Версии'),
+          ),
+          TextButton.icon(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _createBuildVersion(build, t);
+            },
+            icon: const Icon(Icons.copy_rounded, size: 16),
+            label: const Text('Создать версию'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _exportBuild(build);
+            },
+            child: const Text('Экспорт'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              if (game != null) _editBuild(game, t, build);
+            },
+            child: const Text('Изменить'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Закрыть'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _createBuildVersion(GameBuild source, RealmTheme t) async {
+    final versions = await GameStore.instance.buildVersions(source);
+    final controller = TextEditingController(
+      text: '${source.title} · версия ${versions.length + 1}',
+    );
+    final title = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: t.surface,
+        title: Text('Новая версия билда', style: TextStyle(color: t.text)),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          style: TextStyle(color: t.text),
+          decoration: const InputDecoration(labelText: 'Название версии'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Создать'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (title == null || title.isEmpty || source.id == null) return;
+    final rootId = source.parentBuildId ?? source.id!;
+    final newBuildId = await GameStore.instance.addBuild(
+      GameBuild(
+        gameId: source.gameId,
+        title: title,
+        schemaId: source.schemaId,
+        data: source.data,
+        updatedAt: DateTime.now(),
+        parentBuildId: rootId,
+      ),
+    );
+    if (source.id != null) {
+      final linkedCharacters = await GameStore.instance.characterIdsForBuild(
+        source.id!,
+      );
+      for (final characterId in linkedCharacters) {
+        await GameStore.instance.attachBuild(characterId, newBuildId);
+      }
+    }
+    if (mounted) setState(() => refresh++);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Создана отдельная версия «$title»')),
+      );
+    }
+  }
+
+  Future<void> _showBuildVersions(GameBuild source, RealmTheme t) async {
+    final versions = await GameStore.instance.buildVersions(source);
+    if (!mounted) return;
+    final selected = await showDialog<GameBuild>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: t.surface,
+        title: Text('Версии билда', style: TextStyle(color: t.text)),
+        content: SizedBox(
+          width: 420,
+          child: ListView(
+            shrinkWrap: true,
+            children: versions
+                .map(
+                  (version) => ListTile(
+                    leading: Icon(
+                      version.id == source.id
+                          ? Icons.radio_button_checked
+                          : Icons.history_rounded,
+                      color: t.accent,
+                    ),
+                    title: Text(version.title, style: TextStyle(color: t.text)),
+                    subtitle: Text(
+                      version.updatedAt.toLocal().toString().substring(0, 16),
+                      style: TextStyle(color: t.muted, fontSize: 11),
+                    ),
+                    onTap: () => Navigator.pop(dialogContext, version),
+                  ),
+                )
+                .toList(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Закрыть'),
+          ),
+        ],
+      ),
+    );
+    if (selected != null && selected.id != source.id) {
+      final games = await GameStore.instance.games();
+      Game? game;
+      for (final item in games) {
+        if (item.id == selected.gameId) {
+          game = item;
+          break;
+        }
+      }
+      if (mounted) await _viewBuild(selected, game, t);
+    }
   }
 
   Future<void> _exportBuild(GameBuild build) async {
-    final directory = await FilePicker.getDirectoryPath(dialogTitle: '\u041f\u0430\u043f\u043a\u0430 \u0434\u043b\u044f \u044d\u043a\u0441\u043f\u043e\u0440\u0442\u0430 \u0431\u0438\u043b\u0434\u0430');
+    final directory = await FilePicker.getDirectoryPath(
+      dialogTitle: '\u041f\u0430\u043f\u043a\u0430 \u0434\u043b\u044f \u044d\u043a\u0441\u043f\u043e\u0440\u0442\u0430 \u0431\u0438\u043b\u0434\u0430',
+    );
     if (directory == null) return;
-    final name = build.title.replaceAll(RegExp(r'[^a-zA-Z0-9\u0430-\u044f\u0410-\u042f _-]'), '_').trim();
-    final file = File(p.join(directory, '${name.isEmpty ? 'build' : name}.json'));
-    final payload = {'format': 'lunora-realms-build', 'version': 1, 'title': build.title, 'schemaId': build.schemaId, 'data': jsonDecode(build.data), 'updatedAt': build.updatedAt.toIso8601String()};
-    await file.writeAsString(const JsonEncoder.withIndent('  ').convert(payload));
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('\u0411\u0438\u043b\u0434 \u044d\u043a\u0441\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u043d: ${file.path}')));
+    final name = build.title
+        .replaceAll(RegExp(r'[^a-zA-Z0-9\u0430-\u044f\u0410-\u042f _-]'), '_')
+        .trim();
+    final file = File(
+      p.join(directory, '${name.isEmpty ? 'build' : name}.json'),
+    );
+    final payload = {
+      'format': 'lunora-realms-build',
+      'version': 1,
+      'title': build.title,
+      'schemaId': build.schemaId,
+      'data': jsonDecode(build.data),
+      'updatedAt': build.updatedAt.toIso8601String(),
+    };
+    await file.writeAsString(
+      const JsonEncoder.withIndent('  ').convert(payload),
+    );
+    if (mounted)
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '\u0411\u0438\u043b\u0434 \u044d\u043a\u0441\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u043d: ${file.path}',
+          ),
+        ),
+      );
   }
+
   Future<void> _importBuild(Game game) async {
-    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['json']);
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['json'],
+    );
     if (picked.isEmpty || game.id == null) return;
     try {
       final path = picked.first.path;
-      if (path == null) throw const FormatException('\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u043f\u0440\u043e\u0447\u0438\u0442\u0430\u0442\u044c \u0444\u0430\u0439\u043b');
+      if (path == null)
+        throw const FormatException(
+          '\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u043f\u0440\u043e\u0447\u0438\u0442\u0430\u0442\u044c \u0444\u0430\u0439\u043b',
+        );
       final payload = jsonDecode(await File(path).readAsString());
-      if (payload is! Map || payload['format'] != 'lunora-realms-build' || payload['version'] != 1 || payload['data'] is! Map) throw const FormatException('\u041d\u0435\u043f\u043e\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u043c\u044b\u0439 \u0444\u043e\u0440\u043c\u0430\u0442 \u0431\u0438\u043b\u0434\u0430');
+      if (payload is! Map ||
+          payload['format'] != 'lunora-realms-build' ||
+          payload['version'] != 1 ||
+          payload['data'] is! Map)
+        throw const FormatException(
+          '\u041d\u0435\u043f\u043e\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u043c\u044b\u0439 \u0444\u043e\u0440\u043c\u0430\u0442 \u0431\u0438\u043b\u0434\u0430',
+        );
       final schema = BuildEngine.byId(payload['schemaId']?.toString() ?? '');
-      final values = Map<String,String>.from((payload['data'] as Map).map((k,v) => MapEntry(k.toString(), v?.toString() ?? '')));
-      if (BuildEngine.validate(schema, values).isNotEmpty) throw const FormatException('\u041e\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0443\u0435\u0442 \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0431\u0438\u043b\u0434\u0430');
-      await GameStore.instance.addBuild(GameBuild(gameId: game.id!, title: payload['title']?.toString() ?? values['name'] ?? '\u0418\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u043d\u043d\u044b\u0439 \u0431\u0438\u043b\u0434', schemaId: schema.id, data: BuildEngine.encode(values), updatedAt: DateTime.now()));
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('\u0411\u0438\u043b\u0434 \u0438\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u043d')));
-    } catch (error) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('\u041e\u0448\u0438\u0431\u043a\u0430 \u0438\u043c\u043f\u043e\u0440\u0442\u0430: $error'))); }
+      final values = Map<String, String>.from(
+        (payload['data'] as Map).map(
+          (k, v) => MapEntry(k.toString(), v?.toString() ?? ''),
+        ),
+      );
+      if (BuildEngine.validate(schema, values).isNotEmpty)
+        throw const FormatException(
+          '\u041e\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0443\u0435\u0442 \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0431\u0438\u043b\u0434\u0430',
+        );
+      await GameStore.instance.addBuild(
+        GameBuild(
+          gameId: game.id!,
+          title: payload['title']?.toString() ?? values['name'] ?? '\u0418\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u043d\u043d\u044b\u0439 \u0431\u0438\u043b\u0434',
+          schemaId: schema.id,
+          data: BuildEngine.encode(values),
+          updatedAt: DateTime.now(),
+        ),
+      );
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              '\u0411\u0438\u043b\u0434 \u0438\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u043d',
+            ),
+          ),
+        );
+    } catch (error) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '\u041e\u0448\u0438\u0431\u043a\u0430 \u0438\u043c\u043f\u043e\u0440\u0442\u0430: $error',
+            ),
+          ),
+        );
+    }
   }
+
   Future<void> _compareBuilds(RealmTheme t, List<GameBuild> builds) async {
     if (builds.length < 2) return;
-    var left = builds[0]; var right = builds[1];
-    await showDialog<void>(context: context, builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, setDialogState) {
-      final a = BuildEngine.decode(left.data); final b = BuildEngine.decode(right.data);
-      final fields = BuildEngine.byId(left.schemaId).fields.where((f) => f.key != 'name').toList();
-      Widget selector(GameBuild selected, ValueChanged<GameBuild> changed) => DropdownButton<GameBuild>(value: selected, isExpanded: true, dropdownColor: t.surface, items: builds.map((x) => DropdownMenuItem(value: x, child: Text(x.title, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.text)))).toList(), onChanged: (v) { if (v != null) changed(v); });
-      String showValue(Map<String,String> values, BuildField field) { final v = values[field.key] ?? ''; if (field.type == BuildFieldType.statList) { try { return (jsonDecode(v) as List).map((x) => '${x['name']}: ${x['value']}').join('\n'); } catch (_) {} } return v; }
-      return AlertDialog(backgroundColor: t.surface, title: Text('\u0421\u0440\u0430\u0432\u043d\u0435\u043d\u0438\u0435 \u0431\u0438\u043b\u0434\u043e\u0432', style: TextStyle(color: t.text)), content: SizedBox(width: 650, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Row(children: [Expanded(child: selector(left, (v) => setDialogState(() => left = v))), const SizedBox(width: 12), Expanded(child: selector(right, (v) => setDialogState(() => right = v)))]),
-        if (left.schemaId != right.schemaId) Text('\u0414\u043b\u044f \u0441\u0440\u0430\u0432\u043d\u0435\u043d\u0438\u044f \u0432\u044b\u0431\u0435\u0440\u0438 \u0431\u0438\u043b\u0434\u044b \u043e\u0434\u043d\u043e\u0433\u043e \u0448\u0430\u0431\u043b\u043e\u043d\u0430.', style: TextStyle(color: t.accent))
-        else ...fields.map((f) => Padding(padding: const EdgeInsets.only(top: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(f.label, style: TextStyle(color: t.accent, fontSize: 11)), Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Text(showValue(a, f).isEmpty ? '\u2014' : showValue(a, f), style: TextStyle(color: t.text, fontSize: 12))), const SizedBox(width: 12), Expanded(child: Text(showValue(b, f).isEmpty ? '\u2014' : showValue(b, f), style: TextStyle(color: t.text, fontSize: 12)))]),]))),
-      ]))), actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('\u0417\u0430\u043a\u0440\u044b\u0442\u044c'))]);
-    }));
+    var left = builds[0];
+    var right = builds[1];
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          final a = BuildEngine.decode(left.data);
+          final b = BuildEngine.decode(right.data);
+          final fields = BuildEngine.byId(left.schemaId).fields
+              .where((f) => f.key != 'name')
+              .toList();
+          Widget selector(
+            GameBuild selected,
+            ValueChanged<GameBuild> changed,
+          ) => DropdownButton<GameBuild>(
+            value: selected,
+            isExpanded: true,
+            dropdownColor: t.surface,
+            items: builds
+                .map(
+                  (x) => DropdownMenuItem(
+                    value: x,
+                    child: Text(
+                      x.title,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: t.text),
+                    ),
+                  ),
+                )
+                .toList(),
+            onChanged: (v) {
+              if (v != null) changed(v);
+            },
+          );
+          String showValue(Map<String, String> values, BuildField field) {
+            final v = values[field.key] ?? '';
+            if (field.type == BuildFieldType.statList) {
+              try {
+                return (jsonDecode(v) as List)
+                    .map((x) => '${x['name']}: ${x['value']}')
+                    .join('\n');
+              } catch (_) {}
+            }
+            return v;
+          }
+
+          return AlertDialog(
+            backgroundColor: t.surface,
+            title: Text(
+              '\u0421\u0440\u0430\u0432\u043d\u0435\u043d\u0438\u0435 \u0431\u0438\u043b\u0434\u043e\u0432',
+              style: TextStyle(color: t.text),
+            ),
+            content: SizedBox(
+              width: 650,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: selector(
+                            left,
+                            (v) => setDialogState(() => left = v),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: selector(
+                            right,
+                            (v) => setDialogState(() => right = v),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (left.schemaId != right.schemaId)
+                      Text(
+                        '\u0414\u043b\u044f \u0441\u0440\u0430\u0432\u043d\u0435\u043d\u0438\u044f \u0432\u044b\u0431\u0435\u0440\u0438 \u0431\u0438\u043b\u0434\u044b \u043e\u0434\u043d\u043e\u0433\u043e \u0448\u0430\u0431\u043b\u043e\u043d\u0430.',
+                        style: TextStyle(color: t.accent),
+                      )
+                    else
+                      ...fields.map(
+                        (f) => Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                f.label,
+                                style: TextStyle(color: t.accent, fontSize: 11),
+                              ),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      showValue(a, f).isEmpty
+                                          ? '\u2014'
+                                          : showValue(a, f),
+                                      style: TextStyle(
+                                        color: t.text,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      showValue(b, f).isEmpty
+                                          ? '\u2014'
+                                          : showValue(b, f),
+                                      style: TextStyle(
+                                        color: t.text,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('\u0417\u0430\u043a\u0440\u044b\u0442\u044c'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   Future<bool> _configureBuildAi(RealmTheme t) async {
@@ -2855,33 +11479,53 @@ class _ShellState extends State<Shell>{
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: t.surface,
-        title: Text('Groq для генерации билдов', style: TextStyle(color: t.text)),
+        title: Text(
+          'Groq для генерации билдов',
+          style: TextStyle(color: t.text),
+        ),
         content: SizedBox(
           width: 460,
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(configured ? 'Ключ уже сохранён. Введи новый, чтобы заменить его.' : 'Добавь свой API-ключ Groq. Он будет храниться в защищённом хранилище устройства.',
-              style: TextStyle(color: t.muted, fontSize: 12)),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              obscureText: true,
-              autofocus: true,
-              decoration: const InputDecoration(labelText: 'Groq API key', hintText: 'gsk_...'),
-            ),
-            const SizedBox(height: 10),
-            Text('Ключ хранится локально. Не отправляй через генератор личные данные. Для публичного релиза понадобится серверный прокси.',
-              style: TextStyle(color: t.muted, fontSize: 11)),
-          ]),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                configured
+                    ? 'Ключ уже сохранён. Введи новый, чтобы заменить его.'
+                    : 'Добавь свой API-ключ Groq. Он будет храниться в защищённом хранилище устройства.',
+                style: TextStyle(color: t.muted, fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                obscureText: true,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Groq API key',
+                  hintText: 'gsk_...',
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Ключ хранится локально. Не отправляй через генератор личные данные. Для публичного релиза понадобится серверный прокси.',
+                style: TextStyle(color: t.muted, fontSize: 11),
+              ),
+            ],
+          ),
         ),
         actions: [
-          if (configured) TextButton(
-            onPressed: () async {
-              await BuildAiService.clearApiKey();
-              if (dialogContext.mounted) Navigator.pop(dialogContext, true);
-            },
-            child: const Text('Удалить ключ'),
+          if (configured)
+            TextButton(
+              onPressed: () async {
+                await BuildAiService.clearApiKey();
+                if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+              },
+              child: const Text('Удалить ключ'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Отмена'),
           ),
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
           FilledButton(
             onPressed: () async {
               if (controller.text.trim().length < 20) return;
@@ -2902,6 +11546,8 @@ class _ShellState extends State<Shell>{
     required BuildSchema schema,
     required Map<String, TextEditingController> controllers,
     required Map<String, List<List<TextEditingController>>> statRows,
+    required Map<String, List<List<TextEditingController>>> progressionRows,
+    required Map<String, List<bool>> progressionCompleted,
     required void Function(void Function()) setDialogState,
     required RealmTheme theme,
   }) async {
@@ -2919,10 +11565,28 @@ class _ShellState extends State<Shell>{
       final currentValues = <String, String>{};
       for (final field in schema.fields) {
         if (field.type == BuildFieldType.statList) {
-          currentValues[field.key] = jsonEncode((statRows[field.key] ?? [])
-              .map((row) => {'name': row[0].text.trim(), 'value': row[1].text.trim()})
-              .where((row) => (row['name'] as String).isNotEmpty)
-              .toList());
+          currentValues[field.key] = jsonEncode(
+            (statRows[field.key] ?? [])
+                .map(
+                  (row) => {
+                    'name': row[0].text.trim(),
+                    'value': row[1].text.trim(),
+                  },
+                )
+                .where((row) => (row['name'] as String).isNotEmpty)
+                .toList(),
+          );
+        } else if (field.key == 'progression') {
+          currentValues[field.key] = jsonEncode(
+            (progressionRows[field.key] ?? [])
+                .map(
+                  (row) => {
+                    'title': row[0].text.trim(),
+                    'details': row[1].text.trim(),
+                  },
+                )
+                .toList(),
+          );
         } else {
           currentValues[field.key] = controllers[field.key]?.text.trim() ?? '';
         }
@@ -2947,63 +11611,183 @@ class _ShellState extends State<Shell>{
           } catch (_) {}
           final target = statRows[field.key]!;
           for (final row in target) {
-            for (final controller in row) { controller.dispose(); }
+            for (final controller in row) {
+              controller.dispose();
+            }
           }
           target
             ..clear()
-            ..addAll(rows.whereType<Map>().map((row) => <TextEditingController>[
-              TextEditingController(text: row['name']?.toString() ?? ''),
-              TextEditingController(text: row['value']?.toString() ?? ''),
-            ]));
-          if (target.isEmpty) target.add([TextEditingController(), TextEditingController()]);
+            ..addAll(
+              rows.whereType<Map>().map(
+                (row) => <TextEditingController>[
+                  TextEditingController(text: row['name']?.toString() ?? ''),
+                  TextEditingController(text: row['value']?.toString() ?? ''),
+                ],
+              ),
+            );
+          if (target.isEmpty)
+            target.add([TextEditingController(), TextEditingController()]);
+        } else if (field.key == 'progression') {
+          List<dynamic> phases = [];
+          try {
+            final decoded = jsonDecode(value);
+            if (decoded is List) phases = decoded;
+          } catch (_) {}
+          final target = progressionRows[field.key];
+          if (target != null) {
+            final completion = progressionCompleted[field.key]!;
+            final previous = <String, bool>{};
+            for (var i = 0; i < target.length; i++) {
+              previous[target[i][0].text.trim()] = completion[i];
+            }
+            for (final row in target) {
+              for (final c in row) {
+                c.dispose();
+              }
+            }
+            target
+              ..clear()
+              ..addAll(
+                phases.whereType<Map>().map(
+                  (phase) => <TextEditingController>[
+                    TextEditingController(
+                      text: phase['title']?.toString() ?? '',
+                    ),
+                    TextEditingController(
+                      text: phase['details']?.toString() ?? '',
+                    ),
+                  ],
+                ),
+              );
+            completion
+              ..clear()
+              ..addAll(
+                phases.whereType<Map>().map(
+                  (phase) =>
+                      phase['completed'] == true ||
+                      previous[phase['title']?.toString().trim() ?? ''] == true,
+                ),
+              );
+            if (target.isEmpty && value.trim().isNotEmpty) {
+              target.add([
+                TextEditingController(text: 'План от ИИ'),
+                TextEditingController(text: value),
+              ]);
+              completion.add(false);
+            }
+            if (target.isEmpty) {
+              target.add([TextEditingController(), TextEditingController()]);
+              completion.add(false);
+            }
+          }
+          controllers[field.key]?.text = value;
         } else {
           controllers[field.key]?.text = value;
         }
       }
       setDialogState(() {});
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Билд составлен. Проверь детали и сохрани его.')),
-      );
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Билд составлен. Проверь детали и сохрани его.'),
+          ),
+        );
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Не удалось составить билд: ${error.toString().replaceFirst('Exception: ', '')}')),
-      );
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Не удалось составить билд: ${error.toString().replaceFirst('Exception: ', '')}',
+            ),
+          ),
+        );
     } finally {
       setDialogState(() => _buildAiBusy = false);
     }
   }
 
   Future<void> _editBuild(Game game, RealmTheme t, GameBuild? existing) async {
-    final initialSchema = BuildEngine.byId(existing?.schemaId ?? BuildEngine.universal.id);
+    final initialSchema = BuildEngine.byId(
+      existing?.schemaId ?? BuildEngine.universal.id,
+    );
     final savedValues = existing == null
         ? <String, String>{}
         : BuildEngine.decode(existing.data);
     final controllers = <String, TextEditingController>{};
     final statRows = <String, List<List<TextEditingController>>>{};
+    final progressionRows = <String, List<List<TextEditingController>>>{};
+    final progressionCompleted = <String, List<bool>>{};
+    final rawProgression = savedValues['progression'] ?? '';
+    List<dynamic> savedPhases = [];
+    try {
+      final decoded = jsonDecode(rawProgression);
+      if (decoded is List) savedPhases = decoded;
+    } catch (_) {}
+    progressionRows['progression'] = savedPhases
+        .whereType<Map>()
+        .map(
+          (phase) => <TextEditingController>[
+            TextEditingController(text: phase['title']?.toString() ?? ''),
+            TextEditingController(text: phase['details']?.toString() ?? ''),
+          ],
+        )
+        .toList();
+    progressionCompleted['progression'] = savedPhases
+        .whereType<Map>()
+        .map((phase) => phase['completed'] == true)
+        .toList();
+    if (progressionRows['progression']!.isEmpty) {
+      progressionRows['progression']!.add([
+        TextEditingController(
+          text: rawProgression.isNotEmpty ? 'Текущий план' : 'Начальный этап',
+        ),
+        TextEditingController(text: rawProgression),
+      ]);
+      progressionCompleted['progression']!.add(false);
+    }
     for (final schema in BuildEngine.all) {
       for (final field in schema.fields) {
-        controllers.putIfAbsent(field.key, () => TextEditingController(
-          text: savedValues[field.key] ?? '',
-        ));
+        controllers.putIfAbsent(
+          field.key,
+          () => TextEditingController(text: savedValues[field.key] ?? ''),
+        );
       }
     }
     for (final schema in BuildEngine.all) {
       for (final field in schema.fields) {
-        if (field.type == BuildFieldType.statList && !statRows.containsKey(field.key)) {
+        if (field.type == BuildFieldType.statList &&
+            !statRows.containsKey(field.key)) {
           List<dynamic> decodedRows = [];
           try {
             final decoded = jsonDecode(savedValues[field.key] ?? '[]');
             if (decoded is List) decodedRows = decoded;
           } catch (_) {}
-          final rows = decodedRows.map((row) => <TextEditingController>[
-            TextEditingController(text: row is Map ? (row['name']?.toString() ?? '') : ''),
-            TextEditingController(text: row is Map ? (row['value']?.toString() ?? '') : ''),
-          ]).toList();
-          if (rows.isEmpty) rows.add([TextEditingController(), TextEditingController()]);
+          final rows = decodedRows
+              .map(
+                (row) => <TextEditingController>[
+                  TextEditingController(
+                    text: row is Map ? (row['name']?.toString() ?? '') : '',
+                  ),
+                  TextEditingController(
+                    text: row is Map ? (row['value']?.toString() ?? '') : '',
+                  ),
+                ],
+              )
+              .toList();
+          if (rows.isEmpty)
+            rows.add([TextEditingController(), TextEditingController()]);
           statRows[field.key] = rows;
         }
       }
     }
+    final gameCharacters = game.id == null
+        ? <RealmCharacter>[]
+        : (await GameStore.instance.characters())
+              .where((character) => character.gameId == game.id)
+              .toList();
+    final selectedCharacterIds = existing?.id == null
+        ? <int>{}
+        : await GameStore.instance.characterIdsForBuild(existing!.id!);
     var selectedSchema = initialSchema;
     final formKey = GlobalKey<FormState>();
     final saved = await showDialog<bool>(
@@ -3011,138 +11795,839 @@ class _ShellState extends State<Shell>{
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
           backgroundColor: t.surface,
-          title: Text(
-            existing == null ? 'Новый билд · ${game.title}' : 'Редактировать · ${game.title}',
-            style: TextStyle(color: t.text, fontSize: 18),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 28,
+            vertical: 22,
+          ),
+          titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 12),
+          contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+          title: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: t.accent.withValues(alpha: .13),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.auto_awesome_mosaic_outlined,
+                  color: t.accent,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      existing == null ? 'Новый билд' : 'Редактирование билда',
+                      style: TextStyle(
+                        color: t.text,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      game.title,
+                      style: TextStyle(color: t.muted, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
           content: SizedBox(
-            width: 540,
+            width: 760,
+            height: MediaQuery.of(dialogContext).size.height * .68,
             child: Form(
               key: formKey,
               child: SingleChildScrollView(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  DropdownButtonFormField<String>(
-                    initialValue: selectedSchema.id,
-                    decoration: const InputDecoration(labelText: 'Шаблон билда'),
-                    dropdownColor: t.surface,
-                    items: BuildEngine.all.map((schema) => DropdownMenuItem(
-                      value: schema.id,
-                      child: Text(schema.name),
-                    )).toList(),
-                    onChanged: (value) {
-                      if (value == null) return;
-                      setDialogState(() => selectedSchema = BuildEngine.byId(value));
-                    },
-                  ),
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(selectedSchema.description,
-                      style: TextStyle(color: t.muted, fontSize: 11)),
-                  ),
-                  Align(alignment: Alignment.centerLeft, child: FilledButton.icon(
-                    onPressed: _buildAiBusy ? null : () => _generateBuildWithAi(
-                      game: game, schema: selectedSchema, controllers: controllers,
-                      statRows: statRows, setDialogState: setDialogState, theme: t,
-                    ),
-                    icon: _buildAiBusy
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.auto_awesome, size: 17),
-                    label: Text(_buildAiBusy ? '\u0421\u043e\u0441\u0442\u0430\u0432\u043b\u044f\u0435\u043c \u043f\u043e\u043b\u043d\u044b\u0439 \u0431\u0438\u043b\u0434...' : '\u0421\u043e\u0441\u0442\u0430\u0432\u0438\u0442\u044c \u043f\u043e\u043b\u043d\u044b\u0439 \u0431\u0438\u043b\u0434 \u0441 \u0418\u0418'),
-                  )),
-                  const SizedBox(height: 12),
-                  const SizedBox(height: 14),
-                  ...selectedSchema.fields.map((field) {
-                    if (field.type == BuildFieldType.statList) {
-                      final rows = statRows[field.key]!;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(field.label, style: TextStyle(color: t.text, fontSize: 13, fontWeight: FontWeight.w600)),
-                          const SizedBox(height: 4),
-                          Text('Добавляй только те параметры, которые есть в этой игре.',
-                            style: TextStyle(color: t.muted, fontSize: 11)),
-                          const SizedBox(height: 9),
-                          ...rows.asMap().entries.map((entry) => Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Row(children: [
-                              Expanded(flex: 3, child: TextFormField(
-                                controller: entry.value[0],
-                                style: TextStyle(color: t.text, fontSize: 12),
-                                decoration: InputDecoration(
-                                  hintText: 'Название характеристики',
-                                  filled: true, fillColor: t.panel.withValues(alpha: .55),
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                                ),
-                              )),
-                              const SizedBox(width: 8),
-                              Expanded(flex: 2, child: TextFormField(
-                                controller: entry.value[1],
-                                style: TextStyle(color: t.text, fontSize: 12),
-                                decoration: InputDecoration(
-                                  hintText: 'Значение',
-                                  filled: true, fillColor: t.panel.withValues(alpha: .55),
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                                ),
-                              )),
-                              IconButton(
-                                tooltip: 'Удалить характеристику',
-                                onPressed: rows.length <= 1 ? null : () => setDialogState(() {
-                                  final removed = rows.removeAt(entry.key);
-                                  for (final controller in removed) { controller.dispose(); }
-                                }),
-                                icon: Icon(Icons.remove_circle_outline, color: t.muted, size: 19),
-                              ),
-                            ]),
-                          )),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton.icon(
-                              onPressed: () => setDialogState(() => rows.add([
-                                TextEditingController(), TextEditingController(),
-                              ])),
-                              icon: Icon(Icons.add, color: t.accent, size: 17),
-                              label: Text('Добавить характеристику', style: TextStyle(color: t.accent, fontSize: 12)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: t.panel,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: t.accent.withValues(alpha: .18),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'ОСНОВА СБОРКИ',
+                            style: TextStyle(
+                              color: t.accent,
+                              fontSize: 10,
+                              letterSpacing: 1.5,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                        ]),
-                      );
-                    }
-                    final multiline = field.type == BuildFieldType.multiline ||
-                        field.type == BuildFieldType.tags;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 13),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        TextFormField(
-                        controller: controllers[field.key],
-                        keyboardType: field.type == BuildFieldType.number
-                            ? TextInputType.number
-                            : TextInputType.text,
-                        maxLines: multiline ? 3 : 1,
-                        minLines: multiline ? 2 : 1,
-                        style: TextStyle(color: t.text, fontSize: 13),
-                        decoration: InputDecoration(
-                          labelText: field.label,
-                          hintText: field.hint,
-                          alignLabelWithHint: multiline,
-                          filled: true,
-                          fillColor: t.panel.withValues(alpha: .55),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(color: t.accent.withValues(alpha: .2)),
+                          const SizedBox(height: 10),
+                          DropdownButtonFormField<String>(
+                            initialValue: selectedSchema.id,
+                            decoration: const InputDecoration(
+                              labelText: 'Шаблон билда',
+                            ),
+                            dropdownColor: t.surface,
+                            items: BuildEngine.all
+                                .map(
+                                  (schema) => DropdownMenuItem(
+                                    value: schema.id,
+                                    child: Text(schema.name),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (value) {
+                              if (value == null) return;
+                              setDialogState(
+                                () => selectedSchema = BuildEngine.byId(value),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            selectedSchema.description,
+                            style: TextStyle(color: t.muted, fontSize: 11),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: t.panel.withValues(alpha: .55),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: t.accent.withValues(alpha: .14),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'УМНЫЙ ПОМОЩНИК',
+                            style: TextStyle(
+                              color: t.accent,
+                              fontSize: 10,
+                              letterSpacing: 1.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: FilledButton.icon(
+                              onPressed: _buildAiBusy
+                                  ? null
+                                  : () => _generateBuildWithAi(
+                                      game: game,
+                                      schema: selectedSchema,
+                                      controllers: controllers,
+                                      statRows: statRows,
+                                      progressionRows: progressionRows,
+                                      progressionCompleted:
+                                          progressionCompleted,
+                                      setDialogState: setDialogState,
+                                      theme: t,
+                                    ),
+                              icon: _buildAiBusy
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.auto_awesome, size: 17),
+                              label: Text(
+                                _buildAiBusy
+                                    ? '\u0421\u043e\u0441\u0442\u0430\u0432\u043b\u044f\u0435\u043c \u043f\u043e\u043b\u043d\u044b\u0439 \u0431\u0438\u043b\u0434...'
+                                    : '\u0421\u043e\u0441\u0442\u0430\u0432\u0438\u0442\u044c \u043f\u043e\u043b\u043d\u044b\u0439 \u0431\u0438\u043b\u0434 \u0441 \u0418\u0418',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: t.panel.withValues(alpha: .48),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: t.accent.withValues(alpha: .18),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.person_pin_circle_outlined,
+                                color: t.accent,
+                                size: 19,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                'ПЕРСОНАЖИ',
+                                style: TextStyle(
+                                  color: t.accent,
+                                  fontSize: 10,
+                                  letterSpacing: 1.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const Spacer(),
+                              Text(
+                                '${selectedCharacterIds.length} выбрано',
+                                style: TextStyle(color: t.muted, fontSize: 10),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            'Свяжи билд с персонажами этой игры. Один билд можно назначить нескольким персонажам.',
+                            style: TextStyle(color: t.muted, fontSize: 11),
+                          ),
+                          if (gameCharacters.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: Text(
+                                'Для этой игры пока нет персонажей.',
+                                style: TextStyle(color: t.muted, fontSize: 12),
+                              ),
+                            )
+                          else
+                            ...gameCharacters.map((character) {
+                              final characterId = character.id!;
+                              return CheckboxListTile(
+                                value: selectedCharacterIds.contains(
+                                  characterId,
+                                ),
+                                onChanged: (checked) => setDialogState(() {
+                                  if (checked == true) {
+                                    selectedCharacterIds.add(characterId);
+                                  } else {
+                                    selectedCharacterIds.remove(characterId);
+                                  }
+                                }),
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                controlAffinity:
+                                    ListTileControlAffinity.leading,
+                                activeColor: t.accent,
+                                title: Text(
+                                  character.name,
+                                  style: TextStyle(
+                                    color: t.text,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                subtitle: character.role.isEmpty
+                                    ? null
+                                    : Text(
+                                        character.role,
+                                        style: TextStyle(
+                                          color: t.muted,
+                                          fontSize: 10,
+                                        ),
+                                      ),
+                              );
+                            }),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'ПАРАМЕТРЫ БИЛДА',
+                      style: TextStyle(
+                        color: t.accent,
+                        fontSize: 10,
+                        letterSpacing: 1.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    ...selectedSchema.fields.map((field) {
+                      if (field.key == 'progression') {
+                        final phases = progressionRows[field.key]!;
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 16),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: t.panel.withValues(alpha: .48),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: t.accent.withValues(alpha: .18),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.route_rounded,
+                                    color: t.accent,
+                                    size: 19,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      field.label,
+                                      style: TextStyle(
+                                        color: t.text,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    '${phases.length} этапа',
+                                    style: TextStyle(
+                                      color: t.accent,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                'Разбей развитие билда на понятные шаги. Этапы можно переставлять и дополнять.',
+                                style: TextStyle(color: t.muted, fontSize: 11),
+                              ),
+                              const SizedBox(height: 12),
+                              ...phases.asMap().entries.map(
+                                (entry) => Container(
+                                  key: ValueKey('phase-${entry.key}'),
+                                  margin: const EdgeInsets.only(bottom: 10),
+                                  padding: const EdgeInsets.all(11),
+                                  decoration: BoxDecoration(
+                                    color: t.surface.withValues(alpha: .68),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: t.accent.withValues(alpha: .13),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Container(
+                                            width: 26,
+                                            height: 26,
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              color: t.accent.withValues(
+                                                alpha: .16,
+                                              ),
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: Text(
+                                              '${entry.key + 1}',
+                                              style: TextStyle(
+                                                color: t.accent,
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 11,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 9),
+                                          Expanded(
+                                            child: TextFormField(
+                                              controller: entry.value[0],
+                                              style: TextStyle(
+                                                color: t.text,
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                              decoration: InputDecoration(
+                                                hintText: 'Название этапа, например: Раннее развитие',
+                                                isDense: true,
+                                                filled: true,
+                                                fillColor: t.panel.withValues(
+                                                  alpha: .55,
+                                                ),
+                                                contentPadding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 10,
+                                                    ),
+                                                border: OutlineInputBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(9),
+                                                  borderSide: BorderSide.none,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          IconButton(
+                                            tooltip: 'Удалить этап',
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            onPressed: phases.length <= 1
+                                                ? null
+                                                : () => setDialogState(() {
+                                                    final removed = phases
+                                                        .removeAt(entry.key);
+                                                    progressionCompleted[field
+                                                            .key]!
+                                                        .removeAt(entry.key);
+                                                    for (final c in removed) {
+                                                      c.dispose();
+                                                    }
+                                                  }),
+                                            icon: Icon(
+                                              Icons.close_rounded,
+                                              color: t.muted,
+                                              size: 17,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      CheckboxListTile(
+                                        value:
+                                            progressionCompleted[field
+                                                .key]![entry.key],
+                                        onChanged: (value) => setDialogState(
+                                          () =>
+                                              progressionCompleted[field
+                                                      .key]![entry.key] =
+                                                  value ?? false,
+                                        ),
+                                        dense: true,
+                                        contentPadding: EdgeInsets.zero,
+                                        controlAffinity:
+                                            ListTileControlAffinity.leading,
+                                        activeColor: t.accent,
+                                        title: Text(
+                                          'Этап завершён',
+                                          style: TextStyle(
+                                            color: t.muted,
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      TextFormField(
+                                        controller: entry.value[1],
+                                        minLines: 2,
+                                        maxLines: 5,
+                                        style: TextStyle(
+                                          color: t.text,
+                                          fontSize: 12,
+                                        ),
+                                        decoration: InputDecoration(
+                                          hintText: 'Уровни, характеристики, навыки, предметы и цели этого этапа',
+                                          alignLabelWithHint: true,
+                                          filled: true,
+                                          fillColor: t.panel.withValues(
+                                            alpha: .45,
+                                          ),
+                                          contentPadding: const EdgeInsets.all(
+                                            11,
+                                          ),
+                                          border: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              9,
+                                            ),
+                                            borderSide: BorderSide.none,
+                                          ),
+                                        ),
+                                      ),
+                                      if (entry.key > 0)
+                                        Align(
+                                          alignment: Alignment.centerRight,
+                                          child: TextButton.icon(
+                                            onPressed: () => setDialogState(() {
+                                              final current = phases.removeAt(
+                                                entry.key,
+                                              );
+                                              phases.insert(
+                                                entry.key - 1,
+                                                current,
+                                              );
+                                              final completed =
+                                                  progressionCompleted[field
+                                                          .key]!
+                                                      .removeAt(entry.key);
+                                              progressionCompleted[field.key]!
+                                                  .insert(
+                                                    entry.key - 1,
+                                                    completed,
+                                                  );
+                                            }),
+                                            icon: Icon(
+                                              Icons.arrow_upward_rounded,
+                                              size: 14,
+                                              color: t.accent,
+                                            ),
+                                            label: Text(
+                                              'Выше',
+                                              style: TextStyle(
+                                                color: t.accent,
+                                                fontSize: 11,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () => setDialogState(() {
+                                  phases.add([
+                                    TextEditingController(text: 'Новый этап'),
+                                    TextEditingController(),
+                                  ]);
+                                  progressionCompleted[field.key]!.add(false);
+                                }),
+                                icon: Icon(
+                                  Icons.add_rounded,
+                                  color: t.accent,
+                                  size: 17,
+                                ),
+                                label: Text(
+                                  'Добавить этап',
+                                  style: TextStyle(
+                                    color: t.accent,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  side: BorderSide(
+                                    color: t.accent.withValues(alpha: .35),
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+                      if (field.type == BuildFieldType.statList) {
+                        final rows = statRows[field.key]!;
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 16),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: t.panel.withValues(alpha: .48),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: t.accent.withValues(alpha: .18),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.tune_rounded,
+                                    color: t.accent,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      field.label,
+                                      style: TextStyle(
+                                        color: t.text,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 9,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: t.accent.withValues(alpha: .13),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Text(
+                                      '${rows.length} шт.',
+                                      style: TextStyle(
+                                        color: t.accent,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                'Добавляй только те параметры, которые действительно есть в этой игре.',
+                                style: TextStyle(color: t.muted, fontSize: 11),
+                              ),
+                              const SizedBox(height: 12),
+                              ...rows.asMap().entries.map(
+                                (entry) => Container(
+                                  key: ValueKey('${field.key}-${entry.key}'),
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  padding: const EdgeInsets.fromLTRB(
+                                    9,
+                                    8,
+                                    4,
+                                    8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: t.surface.withValues(alpha: .65),
+                                    borderRadius: BorderRadius.circular(11),
+                                    border: Border.all(
+                                      color: t.accent.withValues(alpha: .10),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 25,
+                                        height: 25,
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: t.accent.withValues(
+                                            alpha: .14,
+                                          ),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Text(
+                                          '${entry.key + 1}',
+                                          style: TextStyle(
+                                            color: t.accent,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        flex: 3,
+                                        child: TextFormField(
+                                          controller: entry.value[0],
+                                          style: TextStyle(
+                                            color: t.text,
+                                            fontSize: 12,
+                                          ),
+                                          decoration: InputDecoration(
+                                            hintText: 'Характеристика',
+                                            isDense: true,
+                                            filled: true,
+                                            fillColor: t.panel.withValues(
+                                              alpha: .55,
+                                            ),
+                                            contentPadding:
+                                                const EdgeInsets.symmetric(
+                                                  horizontal: 10,
+                                                  vertical: 12,
+                                                ),
+                                            border: OutlineInputBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(9),
+                                              borderSide: BorderSide.none,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 7),
+                                      Expanded(
+                                        flex: 2,
+                                        child: TextFormField(
+                                          controller: entry.value[1],
+                                          style: TextStyle(
+                                            color: t.text,
+                                            fontSize: 12,
+                                          ),
+                                          decoration: InputDecoration(
+                                            hintText: 'Значение',
+                                            isDense: true,
+                                            filled: true,
+                                            fillColor: t.panel.withValues(
+                                              alpha: .55,
+                                            ),
+                                            contentPadding:
+                                                const EdgeInsets.symmetric(
+                                                  horizontal: 10,
+                                                  vertical: 12,
+                                                ),
+                                            border: OutlineInputBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(9),
+                                              borderSide: BorderSide.none,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Удалить характеристику',
+                                        visualDensity: VisualDensity.compact,
+                                        onPressed: rows.length <= 1
+                                            ? null
+                                            : () => setDialogState(() {
+                                                final removed = rows.removeAt(
+                                                  entry.key,
+                                                );
+                                                for (final controller
+                                                    in removed) {
+                                                  controller.dispose();
+                                                }
+                                              }),
+                                        icon: Icon(
+                                          Icons.close_rounded,
+                                          color: t.muted,
+                                          size: 17,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: OutlinedButton.icon(
+                                  onPressed: () => setDialogState(
+                                    () => rows.add([
+                                      TextEditingController(),
+                                      TextEditingController(),
+                                    ]),
+                                  ),
+                                  icon: Icon(
+                                    Icons.add_rounded,
+                                    color: t.accent,
+                                    size: 17,
+                                  ),
+                                  label: Text(
+                                    'Добавить параметр',
+                                    style: TextStyle(
+                                      color: t.accent,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    side: BorderSide(
+                                      color: t.accent.withValues(alpha: .35),
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+                      final multiline =
+                          field.type == BuildFieldType.multiline ||
+                          field.type == BuildFieldType.tags;
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: t.panel.withValues(alpha: .38),
+                          borderRadius: BorderRadius.circular(13),
+                          border: Border.all(
+                            color: t.accent.withValues(alpha: .12),
                           ),
                         ),
-                        validator: field.required
-                            ? (value) => (value == null || value.trim().isEmpty)
-                                ? 'Обязательное поле' : null
-                            : null,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    field.label,
+                                    style: TextStyle(
+                                      color: t.text,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                if (field.required)
+                                  Text(
+                                    'ОБЯЗАТЕЛЬНО',
+                                    style: TextStyle(
+                                      color: t.accent,
+                                      fontSize: 9,
+                                      letterSpacing: .8,
+                                    ),
+                                  ),
+                                if (field.type == BuildFieldType.tags)
+                                  Icon(
+                                    Icons.sell_outlined,
+                                    color: t.muted,
+                                    size: 15,
+                                  ),
+                                if (multiline)
+                                  Icon(
+                                    Icons.notes_rounded,
+                                    color: t.muted,
+                                    size: 15,
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            TextFormField(
+                              controller: controllers[field.key],
+                              keyboardType: field.type == BuildFieldType.number
+                                  ? TextInputType.number
+                                  : TextInputType.text,
+                              maxLines: multiline ? 4 : 1,
+                              minLines: multiline ? 2 : 1,
+                              style: TextStyle(color: t.text, fontSize: 13),
+                              decoration: InputDecoration(
+                                hintText: field.hint,
+                                alignLabelWithHint: multiline,
+                                filled: true,
+                                fillColor: t.surface.withValues(alpha: .58),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 12,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                  borderSide: BorderSide(
+                                    color: t.accent.withValues(alpha: .16),
+                                  ),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                  borderSide: BorderSide(
+                                    color: t.accent.withValues(alpha: .12),
+                                  ),
+                                ),
+                              ),
+                              validator: field.required
+                                  ? (value) =>
+                                        (value == null || value.trim().isEmpty)
+                                        ? 'Обязательное поле'
+                                        : null
+                                  : null,
+                            ),
+                          ],
                         ),
-                      ]),
-                    );
-                  }),
-                ]),
+                      );
+                    }),
+                  ],
+                ),
               ),
             ),
           ),
@@ -3157,7 +12642,9 @@ class _ShellState extends State<Shell>{
                   Navigator.pop(dialogContext, true);
                 }
               },
-              child: Text(existing == null ? 'Сохранить билд' : 'Сохранить изменения'),
+              child: Text(
+                existing == null ? 'Сохранить билд' : 'Сохранить изменения',
+              ),
             ),
           ],
         ),
@@ -3168,10 +12655,36 @@ class _ShellState extends State<Shell>{
       final values = BuildEngine.emptyValues(selectedSchema);
       for (final field in selectedSchema.fields) {
         if (field.type == BuildFieldType.statList) {
-          values[field.key] = jsonEncode(statRows[field.key]!
-            .where((row) => row[0].text.trim().isNotEmpty)
-            .map((row) => {'name': row[0].text.trim(), 'value': row[1].text.trim()})
-            .toList());
+          values[field.key] = jsonEncode(
+            statRows[field.key]!
+                .where((row) => row[0].text.trim().isNotEmpty)
+                .map(
+                  (row) => {
+                    'name': row[0].text.trim(),
+                    'value': row[1].text.trim(),
+                  },
+                )
+                .toList(),
+          );
+        } else if (field.key == 'progression') {
+          values[field.key] = jsonEncode(
+            (progressionRows[field.key] ?? [])
+                .asMap()
+                .entries
+                .where(
+                  (entry) =>
+                      entry.value[0].text.trim().isNotEmpty ||
+                      entry.value[1].text.trim().isNotEmpty,
+                )
+                .map(
+                  (entry) => {
+                    'title': entry.value[0].text.trim(),
+                    'details': entry.value[1].text.trim(),
+                    'completed': progressionCompleted[field.key]![entry.key],
+                  },
+                )
+                .toList(),
+          );
         } else {
           values[field.key] = controllers[field.key]!.text.trim();
         }
@@ -3184,18 +12697,46 @@ class _ShellState extends State<Shell>{
           schemaId: selectedSchema.id,
           data: BuildEngine.encode(values),
           updatedAt: DateTime.now(),
+          parentBuildId: existing?.parentBuildId,
         );
+        final int buildId;
         if (existing == null) {
-          await GameStore.instance.addBuild(build);
+          buildId = await GameStore.instance.addBuild(build);
         } else {
           await GameStore.instance.updateBuild(build);
+          buildId = existing.id!;
+        }
+        final previousCharacterIds = await GameStore.instance
+            .characterIdsForBuild(buildId);
+        for (final characterId in previousCharacterIds.difference(
+          selectedCharacterIds,
+        )) {
+          await GameStore.instance.detachBuild(characterId, buildId);
+        }
+        for (final characterId in selectedCharacterIds.difference(
+          previousCharacterIds,
+        )) {
+          await GameStore.instance.attachBuild(characterId, buildId);
         }
         if (mounted) setState(() => refresh++);
       }
     }
-    for (final controller in controllers.values) { controller.dispose(); }
+    for (final controller in controllers.values) {
+      controller.dispose();
+    }
     for (final rows in statRows.values) {
-      for (final row in rows) { for (final controller in row) { controller.dispose(); } }
+      for (final row in rows) {
+        for (final controller in row) {
+          controller.dispose();
+        }
+      }
+    }
+    for (final rows in progressionRows.values) {
+      for (final row in rows) {
+        for (final controller in row) {
+          controller.dispose();
+        }
+      }
     }
   }
 
@@ -3203,24 +12744,441 @@ class _ShellState extends State<Shell>{
     future: BuildAiService.readApiKey(),
     builder: (context, snapshot) {
       final configured = (snapshot.data ?? '').isNotEmpty;
-      return _card(t, Row(children: [
-        Icon(Icons.auto_awesome, color: t.accent, size: 24),
-        const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('\u0418\u0418-\u0433\u0435\u043d\u0435\u0440\u0430\u0442\u043e\u0440 \u0431\u0438\u043b\u0434\u043e\u0432', style: TextStyle(color: t.text, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 3),
-          Text(configured ? 'Groq \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0451\u043d \u00b7 ${BuildAiService.model}' : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438 Groq API \u0434\u043b\u044f \u0430\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u043e\u0439 \u0441\u0431\u043e\u0440\u043a\u0438 \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u0436\u0435\u0439', style: TextStyle(color: t.muted, fontSize: 11)),
-        ])),
-        TextButton(onPressed: () async { await _configureBuildAi(t); if (mounted) setState(() {}); }, child: Text(configured ? '\u041d\u0430\u0441\u0442\u0440\u043e\u0438\u0442\u044c' : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c')),
-      ]));
+      return _card(
+        t,
+        Row(
+          children: [
+            Icon(Icons.auto_awesome, color: t.accent, size: 24),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '\u0418\u0418-\u0433\u0435\u043d\u0435\u0440\u0430\u0442\u043e\u0440 \u0431\u0438\u043b\u0434\u043e\u0432',
+                    style: TextStyle(
+                      color: t.text,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    configured
+                        ? 'Groq \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0451\u043d \u00b7 ${BuildAiService.model}'
+                        : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438 Groq API \u0434\u043b\u044f \u0430\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u043e\u0439 \u0441\u0431\u043e\u0440\u043a\u0438 \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u0436\u0435\u0439',
+                    style: TextStyle(color: t.muted, fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: () async {
+                await _configureBuildAi(t);
+                if (mounted) setState(() {});
+              },
+              child: Text(
+                configured
+                    ? '\u041d\u0430\u0441\u0442\u0440\u043e\u0438\u0442\u044c'
+                    : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c',
+              ),
+            ),
+          ],
+        ),
+      );
     },
   );
 
-  Widget _settings(RealmTheme t)=>SingleChildScrollView(padding:const EdgeInsets.all(30),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Text('ПЕРСОНАЛИЗАЦИЯ',style:TextStyle(color:t.accent,fontSize:10,letterSpacing:2)),const SizedBox(height:8),Text('Темы оформления',style:TextStyle(color:t.text,fontSize:27)),const SizedBox(height:18),
-    Wrap(spacing:12,runSpacing:12,children:RealmTheme.all.map((x)=>InkWell(onTap:()=>widget.onTheme(x),child:Container(width:155,padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:x.surface,borderRadius:BorderRadius.circular(14),border:Border.all(color:x.id==t.id?x.accent:x.accent.withValues(alpha: .2),width:x.id==t.id?2:1)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Container(height:48,decoration:BoxDecoration(color:x.bg,borderRadius:BorderRadius.circular(9)),child:Center(child:ThemeIcon(theme:x,name:'wishes',size:24))),const SizedBox(height:8),Text(x.name,style:TextStyle(color:x.text,fontWeight:FontWeight.w600))])))).toList()),
-    const SizedBox(height:25),_buildAiSettingsCard(t),const SizedBox(height:12),_steamCard(t),const SizedBox(height:12),_card(t,Text('Данные игр сохраняются локально. Облачная синхронизация будет добавлена отдельно.',style:TextStyle(color:t.muted,fontSize:12)))
-  ]));
-  Widget _card(RealmTheme t,Widget child)=>Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:t.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:t.accent.withValues(alpha: .17))),child:child);
-}
+  Future<void> _createFullBackup() async {
+    try {
+      final support = await getApplicationSupportDirectory();
+      final database = GameStore.instance.db;
+      if (database == null) throw StateError('База данных не открыта');
+      await database.rawQuery('PRAGMA wal_checkpoint(FULL)');
+      final archive = Archive();
+      Future<void> addFile(File file, String name) async {
+        if (await file.exists()) {
+          final bytes = await file.readAsBytes();
+          archive.addFile(ArchiveFile(name, bytes.length, bytes));
+        }
+      }
 
+      await addFile(
+        File(p.join(support.path, 'lunora_realms.db')),
+        'database/lunora_realms.db',
+      );
+      for (final folderName in ['diary_attachments', 'character_images']) {
+        final folder = Directory(p.join(support.path, folderName));
+        if (await folder.exists()) {
+          await for (final entity in folder.list(
+            recursive: true,
+            followLinks: false,
+          )) {
+            if (entity is File) {
+              final relative = p
+                  .relative(entity.path, from: support.path)
+                  .replaceAll('\\\\', '/');
+              await addFile(entity, 'files/$relative');
+            }
+          }
+        }
+      }
+      await addFile(
+        File(p.join(support.path, 'shared_preferences.json')),
+        'settings/shared_preferences.json',
+      );
+      final manifest = {
+        'format': 'lunora-realms-full-backup',
+        'version': 1,
+        'createdAt': DateTime.now().toIso8601String(),
+        'databaseVersion': 15,
+        'includes': [
+          'database',
+          'diary_attachments',
+          'character_images',
+          'shared_preferences',
+        ],
+        'steamAuthentication': 'excluded',
+      };
+      final manifestBytes = utf8.encode(
+        const JsonEncoder.withIndent('  ').convert(manifest),
+      );
+      archive.addFile(
+        ArchiveFile('manifest.json', manifestBytes.length, manifestBytes),
+      );
+      final encoded = Uint8List.fromList(ZipEncoder().encode(archive));
+      final stamp = DateTime.now()
+          .toIso8601String()
+          .replaceAll(':', '-')
+          .replaceAll('.', '-');
+      final path = await FilePicker.saveFile(
+        dialogTitle: 'Сохранить резервную копию Lunora Realms',
+        fileName: 'Lunora_Realms_Backup_$stamp.zip',
+        bytes: encoded,
+      );
+      if (!mounted || path == null) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Резервная копия создана: $path')));
+    } catch (error) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Ошибка создания копии: $error')),
+        );
+    }
+  }
+
+  Future<void> _restoreFullBackup() async {
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['zip'],
+      dialogTitle: 'Выбрать резервную копию Lunora Realms',
+    );
+    if (picked.isEmpty || picked.first.path == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Восстановить Lunora Realms?'),
+        content: const Text(
+          'Текущие данные будут заменены содержимым копии. Перед восстановлением будет создана страховочная копия текущей базы. После восстановления приложение нужно перезапустить.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Восстановить'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      final bytes = await File(picked.first.path!).readAsBytes();
+      final decoded = ZipDecoder().decodeBytes(bytes);
+      final entries = <String, List<int>>{};
+      for (final item in decoded.files) {
+        if (!item.isFile) continue;
+        final name = item.name.replaceAll('\\\\', '/');
+        if (name.startsWith('/') || name.split('/').contains('..')) {
+          throw const FormatException('Архив содержит недопустимый путь');
+        }
+        entries[name] = item.content as List<int>;
+      }
+      final manifestBytes = entries['manifest.json'];
+      final dbBytes = entries['database/lunora_realms.db'];
+      if (manifestBytes == null || dbBytes == null) {
+        throw const FormatException(
+          'Это не полная резервная копия Lunora Realms',
+        );
+      }
+      final manifest = jsonDecode(utf8.decode(manifestBytes));
+      if (manifest is! Map ||
+          manifest['format'] != 'lunora-realms-full-backup' ||
+          manifest['version'] != 1) {
+        throw const FormatException('Версия резервной копии не поддерживается');
+      }
+      final support = await getApplicationSupportDirectory();
+      final temp = Directory(p.join(support.path, 'restore_staging'));
+      if (await temp.exists()) await temp.delete(recursive: true);
+      await temp.create(recursive: true);
+      final stagedDb = File(p.join(temp.path, 'lunora_realms.db'));
+      await stagedDb.writeAsBytes(dbBytes, flush: true);
+      final checkDb = await databaseFactory.openDatabase(stagedDb.path);
+      final integrity = await checkDb.rawQuery('PRAGMA integrity_check');
+      await checkDb.close();
+      if (integrity.isEmpty || integrity.first.values.first != 'ok') {
+        throw const FormatException(
+          'Резервная копия содержит повреждённую базу данных',
+        );
+      }
+      for (final entry in entries.entries) {
+        if (!entry.key.startsWith('files/')) continue;
+        final relative = entry.key.substring('files/'.length);
+        if (!relative.startsWith('diary_attachments/') &&
+            !relative.startsWith('character_images/'))
+          continue;
+        final target = File(p.join(temp.path, relative));
+        await target.parent.create(recursive: true);
+        await target.writeAsBytes(entry.value, flush: true);
+      }
+      final currentDb = GameStore.instance.db;
+      if (currentDb == null) throw StateError('База данных не открыта');
+      await currentDb.rawQuery('PRAGMA wal_checkpoint(FULL)');
+      final safetyDir = Directory(p.join(support.path, 'backups'));
+      await safetyDir.create(recursive: true);
+      final stamp = DateTime.now()
+          .toIso8601String()
+          .replaceAll(':', '-')
+          .replaceAll('.', '-');
+      await File(p.join(support.path, 'lunora_realms.db'))
+          .copy(p.join(safetyDir.path, 'before_restore_$stamp.db'));
+      await currentDb.close();
+      GameStore.instance.db = null;
+      await stagedDb.copy(p.join(support.path, 'lunora_realms.db'));
+      for (final folderName in ['diary_attachments', 'character_images']) {
+        final source = Directory(p.join(temp.path, folderName));
+        final target = Directory(p.join(support.path, folderName));
+        if (await target.exists()) await target.delete(recursive: true);
+        if (await source.exists()) {
+          await target.create(recursive: true);
+          await for (final entity in source.list(
+            recursive: true,
+            followLinks: false,
+          )) {
+            if (entity is File) {
+              final relative = p.relative(entity.path, from: source.path);
+              final destination = File(p.join(target.path, relative));
+              await destination.parent.create(recursive: true);
+              await entity.copy(destination.path);
+            }
+          }
+        }
+      }
+      final prefsBytes = entries['settings/shared_preferences.json'];
+      if (prefsBytes != null) {
+        await File(p.join(support.path, 'shared_preferences.json'))
+            .writeAsBytes(prefsBytes, flush: true);
+      }
+      await GameStore.instance.init();
+      if (await temp.exists()) await temp.delete(recursive: true);
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Данные восстановлены. Перезапустите Lunora Realms, чтобы обновить все разделы.',
+            ),
+          ),
+        );
+    } catch (error) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не удалось восстановить копию: $error')),
+        );
+    }
+  }
+
+  Widget _fullBackupCard(RealmTheme t) => _card(
+    t,
+    Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.shield_outlined, color: t.accent),
+            const SizedBox(width: 10),
+            Text(
+              'Резервные копии',
+              style: TextStyle(
+                color: t.text,
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Полная копия библиотеки, персонажей, билдов, дневника, достижений, вложений и настроек. Данные Steam для входа не включаются.',
+          style: TextStyle(color: t.muted, fontSize: 12),
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            FilledButton.icon(
+              onPressed: _createFullBackup,
+              icon: const Icon(Icons.archive_outlined),
+              label: const Text('Создать копию'),
+            ),
+            OutlinedButton.icon(
+              onPressed: _restoreFullBackup,
+              icon: const Icon(Icons.restore),
+              label: const Text('Восстановить'),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  Widget _settings(RealmTheme t) => SingleChildScrollView(
+    padding: const EdgeInsets.all(30),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'ПЕРСОНАЛИЗАЦИЯ',
+          style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 2),
+        ),
+        const SizedBox(height: 8),
+        Text('Темы оформления', style: TextStyle(color: t.text, fontSize: 27)),
+        const SizedBox(height: 18),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: RealmTheme.all
+              .map(
+                (x) => InkWell(
+                  onTap: () => widget.onTheme(x),
+                  child: Container(
+                    width: 155,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: x.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: x.id == t.id
+                            ? x.accent
+                            : x.accent.withValues(alpha: .2),
+                        width: x.id == t.id ? 2 : 1,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: x.bg,
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: Center(
+                            child: ThemeIcon(
+                              theme: x,
+                              name: 'wishes',
+                              size: 24,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          x.name,
+                          style: TextStyle(
+                            color: x.text,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+              .toList(),
+        ),
+        const SizedBox(height: 25),
+        _fullBackupCard(t),
+        const SizedBox(height: 12),
+        _buildAiSettingsCard(t),
+        const SizedBox(height: 12),
+        _steamCard(t),
+        const SizedBox(height: 12),
+        _card(
+          t,
+          Text(
+            'Данные игр сохраняются локально. Облачная синхронизация будет добавлена отдельно.',
+            style: TextStyle(color: t.muted, fontSize: 12),
+          ),
+        ),
+      ],
+    ),
+  );
+  Widget _card(RealmTheme t, Widget child) => _paperSurface(
+    t,
+    padding: const EdgeInsets.all(16),
+    radius: 16,
+    child: child,
+  );
+
+  Widget _paperSurface(
+    RealmTheme t, {
+    required Widget child,
+    EdgeInsetsGeometry? padding,
+    double radius = 18,
+  }) => ClipRRect(
+    borderRadius: BorderRadius.circular(radius),
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: t.surface,
+        border: Border.all(color: t.accent.withValues(alpha: .17)),
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: t.dark ? .035 : .075,
+                child: Image.asset(
+                  _themeTextureAsset(t),
+                  fit: BoxFit.cover,
+                  color: t.dark ? const Color(0xFF77717B) : null,
+                  colorBlendMode: t.dark ? BlendMode.softLight : null,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: t.dark ? .035 : .055,
+                child: SvgPicture.asset(
+                  _themeFrameAsset(t),
+                  fit: BoxFit.fill,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ),
+          if (padding == null)
+            child
+          else
+            Padding(padding: padding, child: child),
+        ],
+      ),
+    ),
+  );
+}

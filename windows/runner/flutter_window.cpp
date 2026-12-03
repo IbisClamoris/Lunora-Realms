@@ -42,6 +42,33 @@ bool FlutterWindow::OnCreate() {
       [this](const flutter::MethodCall<flutter::EncodableValue>& call,
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
                  result) {
+        HWND window = GetHandle();
+        if (window == nullptr) {
+          result->Error("window_unavailable", "The application window is unavailable.");
+          return;
+        }
+
+        if (call.method_name() == "minimize") {
+          ShowWindow(window, SW_MINIMIZE);
+          result->Success();
+          return;
+        }
+        if (call.method_name() == "toggleMaximize") {
+          ShowWindow(window, IsZoomed(window) ? SW_RESTORE : SW_MAXIMIZE);
+          result->Success();
+          return;
+        }
+        if (call.method_name() == "close") {
+          PostMessageW(window, WM_CLOSE, 0, 0);
+          result->Success();
+          return;
+        }
+        if (call.method_name() == "startDrag") {
+          ReleaseCapture();
+          SendMessageW(window, WM_NCLBUTTONDOWN, HTCAPTION, 0);
+          result->Success();
+          return;
+        }
         if (call.method_name() != "setWindowIcon") {
           result->NotImplemented();
           return;
@@ -70,13 +97,6 @@ bool FlutterWindow::OnCreate() {
             LR_LOADFROMFILE | LR_DEFAULTSIZE));
         if (new_icon == nullptr) {
           result->Error("icon_load_failed", "Windows could not load the theme icon.");
-          return;
-        }
-
-        HWND window = GetHandle();
-        if (window == nullptr) {
-          DestroyIcon(new_icon);
-          result->Error("window_unavailable", "The application window is unavailable.");
           return;
         }
 

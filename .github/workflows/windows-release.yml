@@ -135,3 +135,9 @@ jobs:
           make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Update bilingual release description
+        shell: bash
+        run: gh release edit "${{ github.ref_name }}" --notes-file .github/RELEASE_NOTES.md
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

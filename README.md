@@ -1,41 +1,120 @@
 # Lunora Realms
 
-A Windows-only game library and build tracker for the Lunora ecosystem.
+**Твоя игровая вселенная. В одном месте.**  
+*Your personal game universe. All in one place.*
 
-## Current prototype
+Lunora Realms — настольное приложение для Windows, которое помогает собрать игровую библиотеку, следить за прогрессом, хранить билды персонажей и сохранять собственную историю приключений. Это не просто список игр, а личное пространство для всего, что связано с твоими игровыми мирами.
 
-- Flutter desktop application targeting Windows only.
-- Six Lunora themes with individual palettes, decorative ornaments and matching interface icon families.
-- Theme-aware Windows window/taskbar icon.
-- Local SQLite game library and manual game creation.
-- Game detail pages and universal schema-driven build editor.
-- Steam backend foundation: Steam OpenID login, secure session storage, owned-game import, playtime and cover metadata.
-- Steam imports are idempotent by AppID and preserve user-managed game status, genre and builds.
+Lunora Realms is a Windows desktop app for bringing your game library, progress, character builds, and gaming memories together. More than a game list, it is a personal space for everything connected to your worlds.
 
-## Steam setup (Windows development)
+---
 
-1. Create a Steam Web API key at https://steamcommunity.com/dev/apikey.
-2. Open PowerShell in the backend folder and run `./setup.ps1`. Enter the key locally; it is written to the ignored backend/.env file and is never embedded in the app.
-3. Start the local service with `node server.mjs`.
-4. Check http://127.0.0.1:8787/health. The response should show `steamKeyConfigured: true`.
-5. Launch Lunora Realms and use the Steam card to connect, then import the library.
+## Возможности · Features
 
-The local backend binds to 127.0.0.1 and is intended to run on the same Windows PC as Lunora Realms. Do not expose the development server directly to the internet.
+### 🎮 Игровая библиотека · Game Library
+- Собственная библиотека игр с импортом из Steam.
+- Ручное добавление игр и подробные страницы каждой игры.
+- Обложки, жанры, статусы и игровое время.
+- Your own game library with Steam import.
+- Add games manually and explore dedicated game pages.
+- Covers, genres, statuses, and playtime in one place.
 
-## Platform direction
+### ⚔️ Персонажи и билды · Characters & Builds
+- Создание персонажей и сохранение нескольких билдов.
+- Гибкий редактор характеристик и навыков.
+- История изменений билдов с просмотром предыдущих значений.
+- Create characters and keep multiple builds for each game.
+- A flexible editor for stats and skills.
+- Build history with clear before-and-after changes.
 
-Lunora Realms is a Windows-only application. Android support and cross-device synchronization are not part of the project roadmap. Game data remains in the local SQLite database. Local backup and restore can be developed independently without cloud accounts or device synchronization.
+### 📖 Дневник и хроника · Journal & Timeline
+- Записи о прохождении, заметки и скриншоты.
+- Достижения и игровые события в общей хронологии.
+- История приключений, к которой можно вернуться.
+- Keep playthrough notes, journal entries, and screenshots.
+- Bring achievements and gaming activity into one timeline.
+- Your adventures, recorded and easy to revisit.
 
-## Tech stack
+### 📊 Статистика · Statistics
+- Игровое время, сессии и активные дни.
+- Динамика активности за разные периоды.
+- Разбивка библиотеки по жанрам и статусам.
+- Track playtime, sessions, and active days.
+- Explore activity trends across different periods.
+- See your library by genre and status.
 
-- Flutter / Dart
-- SQLite (sqflite_common_ffi on Windows)
-- SharedPreferences for theme and backend preferences
-- Windows secure storage for Steam session tokens
-- Node.js local/deployable Steam backend
+### 🌙 Темы Lunora · Lunora Themes
+Шесть самостоятельных тем с собственными палитрами, декоративными элементами и оформлением интерфейса: Botanical, Lavender, Midnight, Moonlight, Rose Garden и Vintage Library.
 
-## Run the Flutter app
+Six distinctive themes, each with its own palette, decorative details, and interface styling: Botanical, Lavender, Midnight, Moonlight, Rose Garden, and Vintage Library.
 
-Run `flutter pub get`, then `flutter run -d windows`.
+### 💾 Локальные данные · Local Data
+- Игровая библиотека хранится локально на компьютере.
+- Предусмотрено резервное копирование билдов.
+- Без обязательной облачной учётной записи и синхронизации между устройствами.
+- Your game library is stored locally on your PC.
+- Build backups are supported.
+- No cloud account or cross-device sync is required.
 
-The Steam backend can be started manually with `backend/start.ps1`; on this PC it is also configured to start automatically when the Windows user signs in. See `backend/README.md` for details.
+---
+
+## Steam
+
+Интеграция со Steam позволяет подключить аккаунт и импортировать принадлежащие пользователю игры, игровое время и доступные метаданные. Импорт сопоставляет игры по AppID и не должен перезаписывать пользовательские статусы, жанры и билды.
+
+Steam integration lets you connect your account and import owned games, playtime, and available metadata. Imports match games by AppID and preserve user-managed statuses, genres, and builds.
+
+Для локальной разработки Steam backend запускается отдельно. Инструкции по настройке находятся в [backend/README.md](backend/README.md). Не публикуйте локальный сервер разработки напрямую в интернете.
+
+For local development, the Steam backend runs separately. Setup instructions are available in [backend/README.md](backend/README.md). Do not expose the development server directly to the internet.
+
+---
+
+## Установка · Installation
+
+1. Откройте [Releases](https://github.com/IbisClamoris/Lunora-Realms/releases).
+2. Скачайте **Lunora-Realms-Setup** для Windows.
+3. Запустите установщик и следуйте инструкциям.
+
+1. Visit the [Releases](https://github.com/IbisClamoris/Lunora-Realms/releases) page.
+2. Download **Lunora-Realms-Setup** for Windows.
+3. Run the installer and follow the instructions.
+
+Контрольная сумма SHA-256 публикуется рядом с установщиком. Её можно использовать для проверки загруженного файла.
+
+A SHA-256 checksum is published alongside the installer and can be used to verify the downloaded file.
+
+---
+
+## Разработка · Development
+
+**Технологии · Built with**
+- Flutter & Dart
+- SQLite
+- SharedPreferences
+- Windows secure storage
+- Node.js Steam backend
+
+**Запуск приложения · Run the app**
+
+```powershell
+flutter pub get
+flutter run -d windows
+```
+
+**Тесты · Tests**
+
+```powershell
+flutter test
+```
+
+Lunora Realms развивается как Windows-only приложение. Android-версия и синхронизация между устройствами не входят в текущую дорожную карту.
+
+Lunora Realms is developed as a Windows-only application. Android support and cross-device synchronization are not part of the current roadmap.
+
+---
+
+<p align="center">
+  <strong>Lunora Realms</strong><br>
+  <em>Make every world feel like yours.</em>
+</p>

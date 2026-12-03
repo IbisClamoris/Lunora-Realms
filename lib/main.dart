@@ -1416,6 +1416,262 @@ class _WindowControl extends StatelessWidget {
   );
 }
 
+
+String _realmTr(String value, String language) {
+  if (language != 'en') return value;
+  const translations = <String, String>{
+    'Обзор': 'Overview',
+    'Библиотека': 'Library',
+    'Билды': 'Builds',
+    'Персонажи': 'Characters',
+    'Дневник': 'Journal',
+    'Достижения': 'Achievements',
+    'Статистика': 'Statistics',
+    'Настройки': 'Settings',
+    'ТВОЁ ИГРОВОЕ ПРОСТРАНСТВО': 'YOUR GAMING SPACE',
+    'Локальный режим': 'Local mode',
+    'Темы': 'Themes',
+    'Сборки персонажей и планы прокачки.': 'Character builds and progression plans.',
+    'Герои и их игровые истории.': 'Heroes and their stories.',
+    'Заметки и хроники прохождения.': 'Notes and playthrough chronicles.',
+    'Трофеи из твоих игр.': 'Achievements from your games.',
+    'Игровое время и статистика.': 'Playtime and statistics.',
+    'Все шаблоны': 'All templates',
+    'Добавлены недавно': 'Recently added',
+    'Все статусы': 'All statuses',
+    'Средний': 'Medium',
+    'Компактный': 'Compact',
+    'Крупный': 'Large',
+    'Все': 'All',
+    'Все платформы': 'All platforms',
+    'Все подборки': 'All collections',
+    'По названию': 'By name',
+    'Время в Steam': 'Steam playtime',
+    'По статусу': 'By status',
+    'По жанру': 'By genre',
+    'Нет игр': 'No games',
+    'Нет данных для сравнения': 'No data to compare',
+    'Новая активность': 'New activity',
+    'ТВОЯ ИГРОВАЯ ЛЕТОПИСЬ': 'YOUR GAMING CHRONICLE',
+    'Заполнить жанры Steam': 'Fill in Steam genres',
+    'Записать сессию': 'Log a session',
+    'Обзор библиотеки и твоего игрового времени': 'An overview of your library and playtime',
+    'ИГР В БИБЛИОТЕКЕ': 'GAMES IN LIBRARY',
+    'ЗАВЕРШЕНО': 'COMPLETED',
+    'ВРЕМЯ В STEAM': 'STEAM PLAYTIME',
+    'ЗАПИСАНО СЕССИЙ': 'SESSIONS LOGGED',
+    'Динамика игрового времени': 'Playtime trends',
+    '7 дней': '7 days',
+    '30 дней': '30 days',
+    'Всё время': 'All time',
+    'Сравнение с предыдущим периодом': 'Compared with the previous period',
+    'ТЕКУЩИЙ ПЕРИОД': 'CURRENT PERIOD',
+    'ПРЕДЫДУЩИЙ': 'PREVIOUS',
+    'Статусы': 'Statuses',
+    'Жанры': 'Genres',
+    'Загрузка жанров': 'Loading genres',
+    'Загрузить жанры Steam': 'Load Steam genres',
+    'Последние игровые сессии': 'Recent play sessions',
+    'Пока нет записей. Добавляй сессии вручную, чтобы отслеживать активность по дням.': 'No sessions yet. Add sessions manually to track your daily activity.',
+    'Удалить запись': 'Delete entry',
+    'Новая игровая сессия': 'New play session',
+    'Игра': 'Game',
+    'Длительность, минут': 'Duration (minutes)',
+    'Заметка (необязательно)': 'Note (optional)',
+    'Отмена': 'Cancel',
+    'Сохранить': 'Save',
+    'Не привязывать': 'None',
+    'Выбрать игру': 'Choose a game',
+    'Поиск по названию': 'Search by title',
+    'Ничего не найдено': 'Nothing found',
+    'Сначала добавь игры в библиотеку.': 'Add games to your library first.',
+    'КОЛЛЕКЦИЯ ТРОФЕЕВ': 'ACHIEVEMENT COLLECTION',
+    'Собирай игровые награды и отмечай собственные цели.': 'Collect in-game rewards and track your own goals.',
+    'ВЫБРАННАЯ ИГРА': 'SELECTED GAME',
+    'Синхронизация…': 'Syncing…',
+    'Синхронизировать Steam': 'Sync Steam',
+    'Своё достижение': 'Custom achievement',
+    'Подключи Steam в настройках, чтобы импортировать достижения.': 'Connect Steam in Settings to import achievements.',
+    'Пока нет достижений': 'No achievements yet',
+    'Добавь собственные достижения для этой игры.': 'Add custom achievements for this game.',
+    'Синхронизируй Steam или добавь собственные цели.': 'Sync Steam or add your own goals.',
+    'СОБСТВЕННЫЕ ДОСТИЖЕНИЯ': 'CUSTOM ACHIEVEMENTS',
+    'Получено': 'Unlocked',
+    'Не получено': 'Locked',
+    'Изменить': 'Edit',
+    'Удалить': 'Delete',
+    'Новое достижение': 'New achievement',
+    'Изменить достижение': 'Edit achievement',
+    'Название': 'Name',
+    'Укажи название': 'Enter a name',
+    'Описание': 'Description',
+    'Связанный персонаж': 'Linked character',
+    'Без персонажа': 'No character',
+    'Запись дневника': 'Journal entry',
+    'Без записи дневника': 'No journal entry',
+    'Уже получено': 'Already unlocked',
+    'ХРОНИКИ ПРИКЛЮЧЕНИЙ': 'ADVENTURE CHRONICLES',
+    'Дневник прохождения': 'Playthrough journal',
+    'События, заметки и воспоминания из игр.': 'Events, notes, and memories from your games.',
+    'Новая запись': 'New entry',
+    'История пока не началась': 'Your story has not begun yet',
+    'Добавляй игровые события, заметки и скриншоты.': 'Add game events, notes, and screenshots.',
+    'Редактировать запись': 'Edit entry',
+    'Заголовок': 'Title',
+    'Укажи заголовок': 'Enter a title',
+    'Выбрать персонажа': 'Choose a character',
+    'Поиск по имени или роли': 'Search by name or role',
+    'Без роли': 'No role',
+    'Персонажи не найдены': 'No characters found',
+    'Персонаж (необязательно)': 'Character (optional)',
+    'Тип записи': 'Entry type',
+    'Задание': 'Quest',
+    'Открытие': 'Discovery',
+    'Битва': 'Battle',
+    'Персонаж': 'Character',
+    'Скриншот': 'Screenshot',
+    'Заметка': 'Note',
+    'Дата события': 'Event date',
+    'Что произошло?': 'What happened?',
+    'ВЛОЖЕНИЯ': 'ATTACHMENTS',
+    'Скриншоты': 'Screenshots',
+    'Файлы': 'Files',
+    'Вложение': 'Attachment',
+    'Ссылка': 'Link',
+    'Добавить ссылку': 'Add link',
+    'ЗАПИСЬ': 'ENTRY',
+    'Изображение недоступно': 'Image unavailable',
+    'Файл': 'File',
+    'Файл прикреплён': 'File attached',
+    'Файл недоступен': 'File unavailable',
+    'В этой записи пока нет содержимого': 'This entry is empty',
+    'Редактировать': 'Edit',
+    'Удалить запись?': 'Delete entry?',
+    'Готово': 'Done',
+    'ТВОИ ГЕРОИ': 'YOUR CHARACTERS',
+    'Истории, характеристики и билды.': 'Stories, attributes, and builds.',
+    'Добавить': 'Add',
+    'Очистить поиск': 'Clear search',
+    'Здесь пока нет персонажей': 'No characters yet',
+    'Создай героя и привяжи его к игре.': 'Create a character and link it to a game.',
+    'Измени поисковый запрос.': 'Try a different search.',
+    'Игра не привязана': 'No game linked',
+    'Новый персонаж': 'New character',
+    'Редактировать персонажа': 'Edit character',
+    'Имя': 'Name',
+    'Укажи имя': 'Enter a name',
+    'Связанная игра': 'Linked game',
+    'Класс / роль / происхождение': 'Class / role / origin',
+    'ПОРТРЕТ ПЕРСОНАЖА': 'CHARACTER PORTRAIT',
+    'Изображение ещё не выбрано': 'No image selected',
+    'Выбрать изображение': 'Choose image',
+    'Убрать изображение': 'Remove image',
+    'ПРИВЯЗАННЫЕ БИЛДЫ': 'LINKED BUILDS',
+    'Внешность / описание образа': 'Appearance / description',
+    'Биография и история': 'Biography and backstory',
+    'Заметки': 'Notes',
+    'ОБРАЗ': 'APPEARANCE',
+    'БИОГРАФИЯ': 'BIOGRAPHY',
+    'СВЯЗАННЫЕ БИЛДЫ': 'LINKED BUILDS',
+    'ХАРАКТЕРИСТИКИ ИЗ БИЛДА': 'BUILD ATTRIBUTES',
+    'Пока нет привязанных билдов': 'No linked builds yet',
+    'Выбрать версию': 'Choose version',
+    'Отвязать билд': 'Unlink build',
+    'Привязать билд': 'Link build',
+    'ХРОНИКА ПЕРСОНАЖА': 'CHARACTER CHRONICLE',
+    'ЗАМЕТКИ': 'NOTES',
+    'Открыть игру': 'Open game',
+    'Привязать': 'Link',
+    'Твои миры': 'Your worlds',
+    'Всё, что ты играешь, создаёшь и исследуешь.': 'Everything you play, create, and explore.',
+    'Здесь начинается твоё приключение': 'Your adventure starts here',
+    'Добавь первую игру, чтобы собрать свою игровую коллекцию.': 'Add your first game to start building your collection.',
+    'Добавить игру': 'Add game',
+    'ТВОЙ САМЫЙ ИГРАЕМЫЙ МИР': 'YOUR MOST-PLAYED WORLD',
+    'Открыть мир': 'Open world',
+    'ИГР В КОЛЛЕКЦИИ': 'GAMES IN COLLECTION',
+    'ЧАСОВ В ИГРЕ': 'HOURS PLAYED',
+    'В ИЗБРАННОМ': 'FAVORITES',
+    'ЕЩЁ В ТВОЕЙ КОЛЛЕКЦИИ': 'MORE IN YOUR COLLECTION',
+    'Игровая библиотека, персонажи и истории прохождения.': 'Your game library, characters, and playthrough stories.',
+    'Твоя библиотека': 'Your library',
+    'Игры': 'Games',
+    'Подборки': 'Collections',
+    'Отменить выбор': 'Clear selection',
+    'Выбрать игры': 'Select games',
+    'Выбрать все': 'Select all',
+    'В библиотеку': 'To library',
+    'В архив': 'Archive',
+    'В избранное': 'Add to favorites',
+    'Убрать из избранного': 'Remove from favorites',
+    'Основная библиотека': 'Main library',
+    'Только избранное': 'Favorites only',
+    'Управление подборкой': 'Manage collection',
+    'Удалить подборку': 'Delete collection',
+    'Новая подборка': 'New collection',
+    'Скрыть фильтры': 'Hide filters',
+    'Фильтры': 'Filters',
+    'Сортировка': 'Sort by',
+    'По возрастанию': 'Ascending',
+    'По убыванию': 'Descending',
+    'Статус': 'Status',
+    'Не начато': 'Not started',
+    'Играю': 'Playing',
+    'Пройдена': 'Completed',
+    'На паузе': 'On hold',
+    'Заброшена': 'Abandoned',
+    'Размер карточек': 'Card size',
+    'Сбросить фильтры': 'Reset filters',
+    'Архив пока пуст': 'The archive is empty',
+    'Скрытые игры появятся здесь.': 'Hidden games will appear here.',
+    'Попробуй изменить поисковый запрос.': 'Try changing your search.',
+    'Твои подборки': 'Your collections',
+    'Создать': 'Create',
+    'Собирай игры по настроению, жанру или планам на прохождение.': 'Group games by mood, genre, or what you plan to play.',
+    'Пока нет подборок': 'No collections yet',
+    'Создай первую и добавляй в неё любимые игры.': 'Create your first collection and add your favorite games.',
+    'Создать подборку': 'Create collection',
+    'Синхронизировать': 'Sync',
+    'Твоя коллекция пока пуста': 'Your collection is empty',
+    'Добавь игру вручную или подключи Steam.': 'Add a game manually or connect Steam.',
+    'В избранном': 'Favorited',
+    'Редактировать игру': 'Edit game',
+    'Управление игрой': 'Manage game',
+    'Добавить в подборки': 'Add to collections',
+    'Убрать в архив': 'Move to archive',
+    'Вернуть в библиотеку': 'Restore to library',
+    'Удалить навсегда': 'Delete permanently',
+    'Настроить запуск игры': 'Configure game launch',
+    'Выбрать EXE-файл': 'Choose EXE file',
+    'Изменить EXE-файл': 'Change EXE file',
+    'Убрать EXE-файл': 'Remove EXE file',
+    'Запустить игру': 'Launch game',
+    'Другой PC': 'Other PC',
+    'Название игры': 'Game title',
+    'Жанр': 'Genre',
+    'Обложка не выбрана': 'No cover selected',
+    'Обложка Steam': 'Steam cover',
+    'Выбрать': 'Choose',
+    'Сбросить обложку': 'Reset cover',
+    'Магазин / платформа': 'Store / platform',
+    'КОНСТРУКТОР СБОРОК': 'BUILD EDITOR',
+    'Твои билды': 'Your builds',
+    'Универсальные сборки для разных жанров и игровых систем.': 'Flexible builds for different genres and game systems.',
+    'Поиск по билду или игре': 'Search builds or games',
+    'Тип сборки': 'Build type',
+    'Здесь пока нет билдов': 'No builds yet',
+    'Открой игру в библиотеке и создай первую сборку.': 'Open a game in your library and create your first build.',
+    'Перейти в библиотеку': 'Go to library',
+    'По этим условиям билды не найдены.': 'No builds match these filters.',
+    'Получено достижение': 'Achievement unlocked',
+    'Игровая активность': 'Gaming activity',
+    'Язык приложения': 'App language',
+    'Темы оформления': 'Appearance themes',
+    'ПЕРСОНАЛИЗАЦИЯ': 'PERSONALIZATION',
+  };
+  return translations[value] ?? value;
+}
+
 class RealmsApp extends StatefulWidget {
   const RealmsApp({super.key});
   @override
@@ -2264,14 +2520,14 @@ class _ShellState extends State<Shell> {
                           ? _syncMissingSteamGenres
                           : null,
                       icon: const Icon(Icons.category_outlined, size: 17),
-                      label: const Text('Заполнить жанры Steam'),
+                      label: const Text(_realmTr('Заполнить жанры Steam', widget.language)),
                     ),
                     FilledButton.icon(
                       onPressed: games.isEmpty
                           ? null
                           : () => _addPlaySession(t, games),
                       icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Записать сессию'),
+                      label: const Text(_realmTr('Записать сессию', widget.language)),
                     ),
                   ],
                 ),
@@ -3033,7 +3289,7 @@ class _ShellState extends State<Shell> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Отмена'),
+              child: const Text(_realmTr('Отмена', widget.language)),
             ),
             FilledButton(
               onPressed: () {
@@ -3041,7 +3297,7 @@ class _ShellState extends State<Shell> {
                 if (gameId != null && mins != null && mins > 0)
                   Navigator.pop(dialogContext, true);
               },
-              child: const Text('Сохранить'),
+              child: const Text(_realmTr('Сохранить', widget.language)),
             ),
           ],
         ),
@@ -3186,7 +3442,7 @@ class _ShellState extends State<Shell> {
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(dialogContext),
-                    child: const Text('Отмена'),
+                    child: const Text(_realmTr('Отмена', widget.language)),
                   ),
                 ],
               );
@@ -3388,7 +3644,7 @@ class _ShellState extends State<Shell> {
                               onPressed: () =>
                                   _editCustomAchievement(t, game, null),
                               icon: const Icon(Icons.add, size: 17),
-                              label: const Text('Своё достижение'),
+                              label: const Text(_realmTr('Своё достижение', widget.language)),
                             ),
                           ],
                         ),
@@ -3547,8 +3803,8 @@ class _ShellState extends State<Shell> {
                   }
                 },
                 itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'edit', child: Text('Изменить')),
-                  PopupMenuItem(value: 'delete', child: Text('Удалить')),
+                  PopupMenuItem(value: 'edit', child: Text(_realmTr('Изменить', widget.language))),
+                  PopupMenuItem(value: 'delete', child: Text(_realmTr('Удалить', widget.language))),
                 ],
               ),
           ],
@@ -3689,7 +3945,7 @@ class _ShellState extends State<Shell> {
                       items: [
                         const DropdownMenuItem<int?>(
                           value: null,
-                          child: Text('Без персонажа'),
+                          child: Text(_realmTr('Без персонажа', widget.language)),
                         ),
                         ...characters
                             .where((c) => c.gameId == gameId)
@@ -3712,7 +3968,7 @@ class _ShellState extends State<Shell> {
                       items: [
                         const DropdownMenuItem<int?>(
                           value: null,
-                          child: Text('Без записи дневника'),
+                          child: Text(_realmTr('Без записи дневника', widget.language)),
                         ),
                         ...diaryEntries
                             .where((e) => e.gameId == gameId)
@@ -3731,7 +3987,7 @@ class _ShellState extends State<Shell> {
                     CheckboxListTile(
                       value: achieved,
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Уже получено'),
+                      title: const Text(_realmTr('Уже получено', widget.language)),
                       onChanged: (v) => update(() => achieved = v ?? false),
                     ),
                   ],
@@ -3742,13 +3998,13 @@ class _ShellState extends State<Shell> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Отмена'),
+              child: const Text(_realmTr('Отмена', widget.language)),
             ),
             FilledButton(
               onPressed: () {
                 if (form.currentState!.validate()) Navigator.pop(ctx, true);
               },
-              child: const Text('Сохранить'),
+              child: const Text(_realmTr('Сохранить', widget.language)),
             ),
           ],
         ),
@@ -3819,7 +4075,7 @@ class _ShellState extends State<Shell> {
                 FilledButton.icon(
                   onPressed: () => _editDiaryEntry(t, null),
                   icon: const Icon(Icons.add),
-                  label: const Text('Новая запись'),
+                  label: const Text(_realmTr('Новая запись', widget.language)),
                 ),
               ],
             ),
@@ -4212,7 +4468,7 @@ class _ShellState extends State<Shell> {
                                   TextButton(
                                     onPressed: () =>
                                         Navigator.pop(pickerContext),
-                                    child: const Text('Отмена'),
+                                    child: const Text(_realmTr('Отмена', widget.language)),
                                   ),
                                 ],
                               );
@@ -4337,12 +4593,12 @@ class _ShellState extends State<Shell> {
                         TextButton.icon(
                           onPressed: () => addFiles(update, imagesOnly: true),
                           icon: const Icon(Icons.image_outlined),
-                          label: const Text('Скриншоты'),
+                          label: const Text(_realmTr('Скриншоты', widget.language)),
                         ),
                         TextButton.icon(
                           onPressed: () => addFiles(update, imagesOnly: false),
                           icon: const Icon(Icons.attach_file),
-                          label: const Text('Файлы'),
+                          label: const Text(_realmTr('Файлы', widget.language)),
                         ),
                       ],
                     ),
@@ -4425,13 +4681,13 @@ class _ShellState extends State<Shell> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Отмена'),
+              child: const Text(_realmTr('Отмена', widget.language)),
             ),
             FilledButton(
               onPressed: () {
                 if (form.currentState!.validate()) Navigator.pop(ctx, true);
               },
-              child: const Text('Сохранить'),
+              child: const Text(_realmTr('Сохранить', widget.language)),
             ),
           ],
         ),
@@ -4807,7 +5063,7 @@ class _ShellState extends State<Shell> {
                         await _editDiaryEntry(t, entry);
                       },
                       icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Редактировать'),
+                      label: const Text(_realmTr('Редактировать', widget.language)),
                       style: TextButton.styleFrom(foregroundColor: t.accent),
                     ),
                     const Spacer(),
@@ -4829,12 +5085,12 @@ class _ShellState extends State<Shell> {
                               TextButton(
                                 onPressed: () =>
                                     Navigator.pop(confirmContext, false),
-                                child: const Text('Отмена'),
+                                child: const Text(_realmTr('Отмена', widget.language)),
                               ),
                               TextButton(
                                 onPressed: () =>
                                     Navigator.pop(confirmContext, true),
-                                child: const Text('Удалить'),
+                                child: const Text(_realmTr('Удалить', widget.language)),
                               ),
                             ],
                           ),
@@ -4844,7 +5100,7 @@ class _ShellState extends State<Shell> {
                         if (mounted) setState(() => refresh++);
                         if (ctx.mounted) Navigator.pop(ctx);
                       },
-                      child: const Text('Удалить'),
+                      child: const Text(_realmTr('Удалить', widget.language)),
                       style: TextButton.styleFrom(
                         foregroundColor: Colors.redAccent,
                       ),
@@ -4856,7 +5112,7 @@ class _ShellState extends State<Shell> {
                         backgroundColor: t.accent,
                         foregroundColor: t.dark ? Colors.black : Colors.white,
                       ),
-                      child: const Text('Готово'),
+                      child: const Text(_realmTr('Готово', widget.language)),
                     ),
                   ],
                 ),
@@ -4922,7 +5178,7 @@ class _ShellState extends State<Shell> {
                 FilledButton.icon(
                   onPressed: () => _editCharacter(t, null),
                   icon: const Icon(Icons.add),
-                  label: const Text('Добавить'),
+                  label: const Text(_realmTr('Добавить', widget.language)),
                 ),
               ],
             ),
@@ -5314,7 +5570,7 @@ class _ShellState extends State<Shell> {
                         TextButton.icon(
                           onPressed: () => chooseImage(update),
                           icon: const Icon(Icons.upload_file, size: 17),
-                          label: const Text('Выбрать изображение'),
+                          label: const Text(_realmTr('Выбрать изображение', widget.language)),
                         ),
                         if (imagePath.isNotEmpty)
                           IconButton(
@@ -5400,13 +5656,13 @@ class _ShellState extends State<Shell> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Отмена'),
+              child: const Text(_realmTr('Отмена', widget.language)),
             ),
             FilledButton(
               onPressed: () {
                 if (form.currentState!.validate()) Navigator.pop(ctx, true);
               },
-              child: const Text('Сохранить'),
+              child: const Text(_realmTr('Сохранить', widget.language)),
             ),
           ],
         ),
@@ -5801,7 +6057,7 @@ class _ShellState extends State<Shell> {
                               update(() => refresh++);
                             },
                             icon: const Icon(Icons.add_link),
-                            label: const Text('Привязать билд'),
+                            label: const Text(_realmTr('Привязать билд', widget.language)),
                           ),
                         ],
                       );
@@ -5975,7 +6231,7 @@ class _ShellState extends State<Shell> {
                 Navigator.pop(ctx);
                 await _editCharacter(t, c);
               },
-              child: const Text('Редактировать'),
+              child: const Text(_realmTr('Редактировать', widget.language)),
             ),
             if (c.gameId != null)
               OutlinedButton.icon(
@@ -5984,7 +6240,7 @@ class _ShellState extends State<Shell> {
                   if (game != null && ctx.mounted) _openGame(game, t);
                 },
                 icon: const Icon(Icons.videogame_asset_outlined),
-                label: const Text('Открыть игру'),
+                label: const Text(_realmTr('Открыть игру', widget.language)),
               ),
             TextButton(
               onPressed: () async {
@@ -6003,14 +6259,14 @@ class _ShellState extends State<Shell> {
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.pop(confirmContext, false),
-                        child: const Text('Отмена'),
+                        child: const Text(_realmTr('Отмена', widget.language)),
                       ),
                       FilledButton(
                         style: FilledButton.styleFrom(
                           backgroundColor: Colors.red.shade700,
                         ),
                         onPressed: () => Navigator.pop(confirmContext, true),
-                        child: const Text('Удалить'),
+                        child: const Text(_realmTr('Удалить', widget.language)),
                       ),
                     ],
                   ),
@@ -6020,7 +6276,7 @@ class _ShellState extends State<Shell> {
                 if (mounted) setState(() => refresh++);
                 if (ctx.mounted) Navigator.pop(ctx);
               },
-              child: const Text('Удалить'),
+              child: const Text(_realmTr('Удалить', widget.language)),
             ),
             TextButton(
               onPressed: () => Navigator.pop(ctx),
@@ -6047,7 +6303,7 @@ class _ShellState extends State<Shell> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, update) => AlertDialog(
           backgroundColor: t.surface,
-          title: const Text('Привязать билд'),
+          title: const Text(_realmTr('Привязать билд', widget.language)),
           content: DropdownButtonFormField<int>(
             initialValue: selected,
             items: builds
@@ -6058,11 +6314,11 @@ class _ShellState extends State<Shell> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Отмена'),
+              child: const Text(_realmTr('Отмена', widget.language)),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, selected),
-              child: const Text('Привязать'),
+              child: const Text(_realmTr('Привязать', widget.language)),
             ),
           ],
         ),
@@ -6289,7 +6545,7 @@ class _ShellState extends State<Shell> {
                     FilledButton.icon(
                       onPressed: () => _addGame(t),
                       icon: ThemeIcon(theme: t, name: 'add', size: 17),
-                      label: const Text('Добавить игру'),
+                      label: const Text(_realmTr('Добавить игру', widget.language)),
                       style: FilledButton.styleFrom(
                         backgroundColor: t.accent,
                         foregroundColor: t.bg,
@@ -6384,7 +6640,7 @@ class _ShellState extends State<Shell> {
                                   name: 'games',
                                   size: 17,
                                 ),
-                                label: const Text('Открыть мир'),
+                                label: const Text(_realmTr('Открыть мир', widget.language)),
                                 style: FilledButton.styleFrom(
                                   backgroundColor: t.accent,
                                   foregroundColor: t.bg,
@@ -6643,12 +6899,12 @@ class _ShellState extends State<Shell> {
                 segments: const [
                   ButtonSegment(
                     value: false,
-                    label: Text('Игры'),
+                    label: Text(_realmTr('Игры', widget.language)),
                     icon: Icon(Icons.grid_view_rounded),
                   ),
                   ButtonSegment(
                     value: true,
-                    label: Text('Подборки'),
+                    label: Text(_realmTr('Подборки', widget.language)),
                     icon: Icon(Icons.collections_bookmark_outlined),
                   ),
                 ],
@@ -6688,7 +6944,7 @@ class _ShellState extends State<Shell> {
                                   .map((g) => g.id!),
                             );
                         }),
-                        child: const Text('Выбрать все'),
+                        child: const Text(_realmTr('Выбрать все', widget.language)),
                       ),
                     ],
                   ],
@@ -6731,19 +6987,19 @@ class _ShellState extends State<Shell> {
                             onPressed: () =>
                                 _applyBulkGameAction(games, 'favorite', t),
                             icon: const Icon(Icons.star_outline, size: 16),
-                            label: const Text('В избранное'),
+                            label: const Text(_realmTr('В избранное', widget.language)),
                           ),
                           OutlinedButton.icon(
                             onPressed: () =>
                                 _applyBulkGameAction(games, 'unfavorite', t),
                             icon: const Icon(Icons.star_border, size: 16),
-                            label: const Text('Убрать из избранного'),
+                            label: const Text(_realmTr('Убрать из избранного', widget.language)),
                           ),
                           TextButton.icon(
                             onPressed: () =>
                                 _applyBulkGameAction(games, 'delete', t),
                             icon: const Icon(Icons.delete_outline, size: 16),
-                            label: const Text('Удалить'),
+                            label: const Text(_realmTr('Удалить', widget.language)),
                           ),
                         ],
                       ),
@@ -6778,7 +7034,7 @@ class _ShellState extends State<Shell> {
                           _favoritesOnly ? Icons.star : Icons.star_border,
                           size: 17,
                         ),
-                        label: const Text('Только избранное'),
+                        label: const Text(_realmTr('Только избранное', widget.language)),
                         onSelected: (value) =>
                             setState(() => _favoritesOnly = value),
                       ),
@@ -6792,7 +7048,7 @@ class _ShellState extends State<Shell> {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       FilterChip(
-                        label: const Text('Все подборки'),
+                        label: const Text(_realmTr('Все подборки', widget.language)),
                         selected: _libraryCollectionId == null,
                         onSelected: (_) =>
                             setState(() => _libraryCollectionId = null),
@@ -6822,7 +7078,7 @@ class _ShellState extends State<Shell> {
                               itemBuilder: (_) => const [
                                 PopupMenuItem(
                                   value: 'delete',
-                                  child: Text('Удалить подборку'),
+                                  child: Text(_realmTr('Удалить подборку', widget.language)),
                                 ),
                               ],
                               icon: const Icon(Icons.more_vert, size: 16),
@@ -6831,7 +7087,7 @@ class _ShellState extends State<Shell> {
                         ),
                       ActionChip(
                         avatar: const Icon(Icons.add, size: 16),
-                        label: const Text('Новая подборка'),
+                        label: const Text(_realmTr('Новая подборка', widget.language)),
                         onPressed: () => _createGameCollection(t),
                       ),
                     ],
@@ -7011,7 +7267,7 @@ class _ShellState extends State<Shell> {
                             _favoritesOnly = false;
                           }),
                           icon: const Icon(Icons.filter_alt_off, size: 16),
-                          label: const Text('Сбросить фильтры'),
+                          label: const Text(_realmTr('Сбросить фильтры', widget.language)),
                         ),
                       Text(
                         '${filteredGames.length} из ${games.where((g) => g.isHidden == _showArchivedGames).length}',
@@ -7095,7 +7351,7 @@ class _ShellState extends State<Shell> {
                   FilledButton.icon(
                     onPressed: () => _createGameCollection(t),
                     icon: const Icon(Icons.add, size: 17),
-                    label: const Text('Создать'),
+                    label: const Text(_realmTr('Создать', widget.language)),
                   ),
                 ],
               ),
@@ -7135,7 +7391,7 @@ class _ShellState extends State<Shell> {
                           FilledButton.icon(
                             onPressed: () => _createGameCollection(t),
                             icon: const Icon(Icons.add),
-                            label: const Text('Создать подборку'),
+                            label: const Text(_realmTr('Создать подборку', widget.language)),
                           ),
                         ],
                       ),
@@ -7195,7 +7451,7 @@ class _ShellState extends State<Shell> {
                                         itemBuilder: (_) => const [
                                           PopupMenuItem(
                                             value: 'delete',
-                                            child: Text('Удалить'),
+                                            child: Text(_realmTr('Удалить', widget.language)),
                                           ),
                                         ],
                                       ),
@@ -7307,7 +7563,7 @@ class _ShellState extends State<Shell> {
               FilledButton.icon(
                 onPressed: _steamBusy ? null : () => _syncSteamLibrary(t),
                 icon: const Icon(Icons.sync, size: 16),
-                label: const Text('Синхронизировать'),
+                label: const Text(_realmTr('Синхронизировать', widget.language)),
               ),
               IconButton(
                 tooltip: '\u041e\u0442\u043a\u043b\u044e\u0447\u0438\u0442\u044c Steam',
@@ -7370,7 +7626,7 @@ class _ShellState extends State<Shell> {
             FilledButton.icon(
               onPressed: () => _addGame(t),
               icon: ThemeIcon(theme: t, name: 'add', size: 24),
-              label: const Text('Добавить игру'),
+              label: const Text(_realmTr('Добавить игру', widget.language)),
             ),
           ],
         ),
@@ -7609,21 +7865,21 @@ class _ShellState extends State<Shell> {
                           itemBuilder: (_) => [
                             const PopupMenuItem(
                               value: 'collections',
-                              child: Text('Добавить в подборки'),
+                              child: Text(_realmTr('Добавить в подборки', widget.language)),
                             ),
                             if (!g.isHidden)
                               const PopupMenuItem(
                                 value: 'archive',
-                                child: Text('Убрать в архив'),
+                                child: Text(_realmTr('Убрать в архив', widget.language)),
                               ),
                             if (g.isHidden)
                               const PopupMenuItem(
                                 value: 'restore',
-                                child: Text('Вернуть в библиотеку'),
+                                child: Text(_realmTr('Вернуть в библиотеку', widget.language)),
                               ),
                             const PopupMenuItem(
                               value: 'delete',
-                              child: Text('Удалить навсегда'),
+                              child: Text(_realmTr('Удалить навсегда', widget.language)),
                             ),
                           ],
                           icon: Icon(Icons.more_vert, color: t.muted, size: 19),
@@ -7685,7 +7941,7 @@ class _ShellState extends State<Shell> {
                             if (g.executablePath != null)
                               const PopupMenuItem(
                                 value: 'remove',
-                                child: Text('Убрать EXE-файл'),
+                                child: Text(_realmTr('Убрать EXE-файл', widget.language)),
                               ),
                           ],
                           icon: Icon(Icons.settings, color: t.muted, size: 18),
@@ -8056,11 +8312,11 @@ class _ShellState extends State<Shell> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Отмена'),
+              child: const Text(_realmTr('Отмена', widget.language)),
             ),
             FilledButton.tonal(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Удалить'),
+              child: const Text(_realmTr('Удалить', widget.language)),
             ),
           ],
         ),
@@ -8121,12 +8377,12 @@ class _ShellState extends State<Shell> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Отмена'),
+            child: const Text(_realmTr('Отмена', widget.language)),
           ),
           FilledButton(
             onPressed: () =>
                 Navigator.pop(dialogContext, controller.text.trim()),
-            child: const Text('Создать'),
+            child: const Text(_realmTr('Создать', widget.language)),
           ),
         ],
       ),
@@ -8165,11 +8421,11 @@ class _ShellState extends State<Shell> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Отмена'),
+            child: const Text(_realmTr('Отмена', widget.language)),
           ),
           FilledButton.tonal(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Удалить'),
+            child: const Text(_realmTr('Удалить', widget.language)),
           ),
         ],
       ),
@@ -8247,7 +8503,7 @@ class _ShellState extends State<Shell> {
                 await _loadCollections();
                 if (mounted) setState(() => refresh++);
               },
-              child: const Text('Сохранить'),
+              child: const Text(_realmTr('Сохранить', widget.language)),
             ),
           ],
         ),
@@ -8269,11 +8525,11 @@ class _ShellState extends State<Shell> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Отмена'),
+            child: const Text(_realmTr('Отмена', widget.language)),
           ),
           FilledButton.tonal(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Удалить навсегда'),
+            child: const Text(_realmTr('Удалить навсегда', widget.language)),
           ),
         ],
       ),
@@ -8387,7 +8643,7 @@ class _ShellState extends State<Shell> {
                           Icons.photo_library_outlined,
                           size: 16,
                         ),
-                        label: const Text('Выбрать'),
+                        label: const Text(_realmTr('Выбрать', widget.language)),
                       ),
                       if (coverPath != null)
                         IconButton(
@@ -8429,11 +8685,11 @@ class _ShellState extends State<Shell> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Отмена'),
+              child: const Text(_realmTr('Отмена', widget.language)),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Сохранить'),
+              child: const Text(_realmTr('Сохранить', widget.language)),
             ),
           ],
         ),
@@ -8519,7 +8775,7 @@ class _ShellState extends State<Shell> {
                           setD(() => coverPath = picked.first.path);
                       },
                       icon: const Icon(Icons.photo_library_outlined, size: 16),
-                      label: const Text('Выбрать'),
+                      label: const Text(_realmTr('Выбрать', widget.language)),
                     ),
                     if (coverPath != null)
                       IconButton(
@@ -8572,11 +8828,11 @@ class _ShellState extends State<Shell> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Отмена'),
+              child: const Text(_realmTr('Отмена', widget.language)),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Сохранить'),
+              child: const Text(_realmTr('Сохранить', widget.language)),
             ),
           ],
         ),
@@ -8729,7 +8985,7 @@ class _ShellState extends State<Shell> {
                           const SizedBox(height: 15),
                           OutlinedButton(
                             onPressed: () => setState(() => page = 1),
-                            child: const Text('Перейти в библиотеку'),
+                            child: const Text(_realmTr('Перейти в библиотеку', widget.language)),
                           ),
                         ],
                       ),
@@ -9784,7 +10040,7 @@ class _ShellState extends State<Shell> {
                     Icons.add_photo_alternate_outlined,
                     size: 17,
                   ),
-                  label: const Text('Добавить'),
+                  label: const Text(_realmTr('Добавить', widget.language)),
                 ),
               ],
             ),
@@ -10371,11 +10627,11 @@ class _ShellState extends State<Shell> {
                                     itemBuilder: (_) => const [
                                       PopupMenuItem(
                                         value: 'edit',
-                                        child: Text('Изменить'),
+                                        child: Text(_realmTr('Изменить', widget.language)),
                                       ),
                                       PopupMenuItem(
                                         value: 'delete',
-                                        child: Text('Удалить'),
+                                        child: Text(_realmTr('Удалить', widget.language)),
                                       ),
                                     ],
                                   ),
@@ -11141,7 +11397,7 @@ class _ShellState extends State<Shell> {
               Navigator.pop(dialogContext);
               if (game != null) _editBuild(game, t, build);
             },
-            child: const Text('Изменить'),
+            child: const Text(_realmTr('Изменить', widget.language)),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext),
@@ -11171,12 +11427,12 @@ class _ShellState extends State<Shell> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Отмена'),
+            child: const Text(_realmTr('Отмена', widget.language)),
           ),
           FilledButton(
             onPressed: () =>
                 Navigator.pop(dialogContext, controller.text.trim()),
-            child: const Text('Создать'),
+            child: const Text(_realmTr('Создать', widget.language)),
           ),
         ],
       ),
@@ -11547,7 +11803,7 @@ class _ShellState extends State<Shell> {
             ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Отмена'),
+            child: const Text(_realmTr('Отмена', widget.language)),
           ),
           FilledButton(
             onPressed: () async {
@@ -11555,7 +11811,7 @@ class _ShellState extends State<Shell> {
               await BuildAiService.saveApiKey(controller.text);
               if (dialogContext.mounted) Navigator.pop(dialogContext, true);
             },
-            child: const Text('Сохранить'),
+            child: const Text(_realmTr('Сохранить', widget.language)),
           ),
         ],
       ),
@@ -12657,7 +12913,7 @@ class _ShellState extends State<Shell> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Отмена'),
+              child: const Text(_realmTr('Отмена', widget.language)),
             ),
             FilledButton(
               onPressed: () {
@@ -12907,7 +13163,7 @@ class _ShellState extends State<Shell> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Отмена'),
+            child: const Text(_realmTr('Отмена', widget.language)),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),

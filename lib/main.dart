@@ -1741,6 +1741,31 @@ String _realmTr(String value, String language) {
     'Резервная копия содержит повреждённую базу данных': 'The backup contains a corrupted database',
     'Резервные копии': 'Backups',
     'Создать копию': 'Create backup',
+    'За выбранный период пока нет записанных сессий.': 'No sessions have been logged for the selected period yet.',
+    'Общее время в Steam': 'Total Steam playtime',
+    'Steam пока не передал данные о времени.': 'Steam has not provided playtime data yet.',
+    'Открыть запись  ›': 'Open entry  ›',
+    'Сначала добавь игру в библиотеку.': 'Add a game to your library first.',
+    'Запись и её вложения будут удалены из дневника.': 'The entry and its attachments will be deleted from the journal.',
+    'Для выбранной игры пока нет билдов.': 'There are no builds for the selected game yet.',
+    'От первой сохранённой версии до последней': 'From the first saved version to the latest',
+    'В этой версии нет сохранённых характеристик.': 'This version has no saved attributes.',
+    'Записей, связанных с этим персонажем, пока нет. ': 'There are no entries linked to this character yet.',
+    'Удалить персонажа?': 'Delete character?',
+    'Удалить выбранные игры?': 'Delete selected games?',
+    'Подборка с таким названием уже существует.': 'A collection with this name already exists.',
+    'Подборки игры': 'Game collections',
+    'Подборок пока нет. Создай первую, чтобы распределять игры по своим спискам.': 'There are no collections yet. Create one to organize your games into lists.',
+    'Удалить игру навсегда?': 'Delete game permanently?',
+    'Groq для генерации билдов': 'Groq build generation',
+    'Ключ хранится локально. Не отправляй через генератор личные данные. Для публичного релиза понадобится серверный прокси.': 'The key is stored locally. Do not send personal data through the generator. A server proxy will be required for a public release.',
+    'ПЕРСОНАЖИ': 'CHARACTERS',
+    'Свяжи билд с персонажами этой игры. Один билд можно назначить нескольким персонажам.': 'Link this build to characters in the game. One build can be assigned to multiple characters.',
+    'Для этой игры пока нет персонажей.': 'There are no characters for this game yet.',
+    'Разбей развитие билда на понятные шаги. Этапы можно переставлять и дополнять.': 'Break build progression into clear steps. You can reorder and expand stages.',
+    'Добавляй только те параметры, которые действительно есть в этой игре.': 'Only add attributes that actually exist in this game.',
+    'Данные восстановлены. Перезапустите Lunora Realms, чтобы обновить все разделы.': 'Data restored. Restart Lunora Realms to refresh all sections.',
+    'Полная копия библиотеки, персонажей, билдов, дневника, достижений, вложений и настроек. Данные Steam для входа не включаются.': 'A full backup of your library, characters, builds, journal, achievements, attachments, and settings. Steam sign-in data is not included.',
   };
   return translations[value] ?? value;
 }
@@ -4312,7 +4337,7 @@ class _ShellState extends State<Shell> {
     if (games.isEmpty) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Сначала добавь игру в библиотеку.')),
+          SnackBar(content: Text(_realmTr('Сначала добавь игру в библиотеку.', widget.language))),
         );
       return;
     }
@@ -8476,7 +8501,7 @@ class _ShellState extends State<Shell> {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Подборка с таким названием уже существует.'),
+            content: Text(_realmTr('Подборка с таким названием уже существует.', widget.language)),
           ),
         );
     }

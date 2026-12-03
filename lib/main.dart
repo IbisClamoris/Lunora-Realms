@@ -1310,7 +1310,8 @@ class GameStore {
 
 class _RealmsTitleBar extends StatelessWidget {
   final RealmTheme theme;
-  const _RealmsTitleBar({required this.theme});
+  final String language;
+  const _RealmsTitleBar({required this.theme, required this.language});
 
   static const MethodChannel _channel = MethodChannel(
     'lunora_realms/window_icon',
@@ -1361,19 +1362,19 @@ class _RealmsTitleBar extends StatelessWidget {
           ),
           _WindowControl(
             icon: Icons.remove_rounded,
-            tooltip: _realmTr('Свернуть', widget.language),
+            tooltip: _realmTr('Свернуть', language),
             color: theme.muted,
             onPressed: () => _command('minimize'),
           ),
           _WindowControl(
             icon: Icons.crop_square_rounded,
-            tooltip: _realmTr('Развернуть или восстановить', widget.language),
+            tooltip: _realmTr('Развернуть или восстановить', language),
             color: theme.muted,
             onPressed: () => _command('toggleMaximize'),
           ),
           _WindowControl(
             icon: Icons.close_rounded,
-            tooltip: _realmTr('Закрыть', widget.language),
+            tooltip: _realmTr('Закрыть', language),
             color: theme.muted,
             hoverColor: const Color(0xFFE45B62),
             onPressed: () => _command('close'),
@@ -1840,7 +1841,7 @@ class _RealmsAppState extends State<RealmsApp> {
     ),
     home: Column(
       children: [
-        _RealmsTitleBar(theme: theme),
+        _RealmsTitleBar(theme: theme, language: widget.language),
         Expanded(
           child: Shell(theme: theme, onTheme: _change, language: language, onLanguage: _changeLanguage),
         ),
@@ -2008,7 +2009,7 @@ class _ShellState extends State<Shell> {
     if (missing.isEmpty) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text(_realmTr('Все доступные жанры уже заполнены.', widget.language))),
+          SnackBar(content: Text(_realmTr('Все доступные жанры уже заполнены.', widget.language))),
         );
       return;
     }
@@ -3301,7 +3302,7 @@ class _ShellState extends State<Shell> {
                 DropdownButtonFormField<int>(
                   initialValue: gameId,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Игра'),
+                  decoration: InputDecoration(labelText: 'Игра'),
                   items: games
                       .map(
                         (g) => DropdownMenuItem(

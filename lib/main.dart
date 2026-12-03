@@ -3602,8 +3602,8 @@ class _ShellState extends State<Shell> {
                                     : const Icon(Icons.sync, size: 17),
                                 label: Text(
                                   _achievementSyncing
-                                      ? 'Синхронизация…'
-                                      : 'Синхронизировать Steam',
+                                      ? (widget.language == 'en' ? 'Syncing…' : 'Синхронизация…')
+                                      : (widget.language == 'en' ? 'Sync Steam' : 'Синхронизировать Steam'),
                                 ),
                               ),
                             OutlinedButton.icon(
@@ -10432,10 +10432,10 @@ class _ShellState extends State<Shell> {
                             : const Icon(Icons.sync, size: 16),
                         label: Text(
                           _steamProfile == null
-                              ? 'Подключи Steam'
+                              ? (widget.language == 'en' ? 'Connect Steam' : 'Подключи Steam')
                               : (_achievementSyncing
-                                    ? 'Синхронизация…'
-                                    : 'Синхронизировать'),
+                                    ? (widget.language == 'en' ? 'Syncing…' : 'Синхронизация…')
+                                    : (widget.language == 'en' ? 'Sync' : 'Синхронизировать')), 
                         ),
                       ),
                   ],
@@ -12938,7 +12938,7 @@ class _ShellState extends State<Shell> {
         final build = GameBuild(
           id: existing?.id,
           gameId: game.id!,
-          title: values['name']!.isEmpty ? 'Без названия' : values['name']!,
+          title: values['name']!.isEmpty ? (widget.language == 'en' ? 'Untitled' : 'Без названия') : values['name']!,
           schemaId: selectedSchema.id,
           data: BuildEngine.encode(values),
           updatedAt: DateTime.now(),
@@ -13391,7 +13391,9 @@ class _ShellState extends State<Shell> {
         _card(
           t,
           Text(
-            'Данные игр сохраняются локально. Облачная синхронизация будет добавлена отдельно.',
+            widget.language == 'en'
+                ? 'Game data is stored locally on this PC. Cloud sync is not available.'
+                : 'Данные игр хранятся локально на этом ПК. Облачной синхронизации нет.',
             style: TextStyle(color: t.muted, fontSize: 12),
           ),
         ),

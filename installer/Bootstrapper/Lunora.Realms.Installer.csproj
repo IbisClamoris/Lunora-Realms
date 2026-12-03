@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><TargetFramework>net8.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms><EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><RootNamespace>LunoraRealms.Installer</RootNamespace><AssemblyName>Lunora-Realms-Setup</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest><ApplicationIcon>..\..\windows\runner\resources\app_icon.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\build\installer\Lunora-Realms-Payload.exe" LogicalName="LunoraRealms.Installer.Lunora-Realms-Payload.exe" />
+    <EmbeddedResource Include="..\..\windows\runner\resources\app_icon.ico" LogicalName="LunoraRealms.Installer.AppIcon.ico" />
+  </ItemGroup>
+</Project>

@@ -1621,11 +1621,8 @@ String _realmTr(String value, String language) {
   const remainingTranslations = <String, String>{
     'Темы': 'Themes',
     'Удалить запись': 'Delete entry',
-    'Подборка «$trimmed» создана.': 'Collection “$trimmed” created.',
     'Новая': 'New',
-    'Дневник · ${entry.category}': 'Journal · ${entry.category}',
     'Получено достижение': 'Achievement unlocked',
-    'Игровая сессия · ${session.durationMinutes} мин': 'Play session · ${session.durationMinutes} min',
     'Игровая активность': 'Gameplay activity',
     'Сохранена версия билда': 'Build version saved',
     'Скриншот': 'Screenshot',
@@ -1635,9 +1632,6 @@ String _realmTr(String value, String language) {
     'Удалить характеристику': 'Delete attribute',
     'Без названия': 'Untitled',
     'Сохранить резервную копию Lunora Realms': 'Save Lunora Realms backup',
-    'Резервная копия создана: $path': 'Backup created: $path',
-    'Ошибка создания копии: $error': 'Backup creation failed: $error',
-    'Не удалось восстановить копию: $error': 'Failed to restore backup: $error',
     'Данные восстановлены. Перезапустите Lunora Realms, чтобы обновить все разделы.': 'Data restored. Restart Lunora Realms to refresh all sections.',
     'Русский': 'Russian',
   };
@@ -8370,7 +8364,7 @@ class _ShellState extends State<Shell> {
       if (mounted)
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(_realmTr('Подборка «$trimmed» создана.', widget.language))));
+        ).showSnackBar(SnackBar(content: Text(widget.language == 'en' ? 'Collection “$trimmed” created.' : 'Подборка «$trimmed» создана.')));
     } catch (_) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
@@ -9101,7 +9095,7 @@ class _ShellState extends State<Shell> {
       events.add((
         date: entry.createdAt,
         title: entry.title,
-        subtitle: _realmTr('Дневник · ${entry.category}', widget.language),
+        subtitle: widget.language == 'en' ? 'Journal · ${entry.category}' : 'Дневник · ${entry.category}',
         icon: Icons.menu_book_outlined,
         onTap: () => _showDiaryEntry(t, entry),
       ));
@@ -9122,7 +9116,7 @@ class _ShellState extends State<Shell> {
     for (final session in sessions) {
       events.add((
         date: session.playedAt,
-        title: _realmTr('Игровая сессия · ${session.durationMinutes} мин', widget.language),
+        title: widget.language == 'en' ? 'Play session · ${session.durationMinutes} min' : 'Игровая сессия · ${session.durationMinutes} мин',
         subtitle: session.note.isEmpty ? _realmTr('Игровая активность', widget.language) : session.note,
         icon: Icons.sports_esports_outlined,
         onTap: null,
@@ -13109,11 +13103,11 @@ class _ShellState extends State<Shell> {
       if (!mounted || path == null) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(_realmTr('Резервная копия создана: $path', widget.language))));
+      ).showSnackBar(SnackBar(content: Text(widget.language == 'en' ? 'Backup created: $path' : 'Резервная копия создана: $path')));
     } catch (error) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${_realmTr('Ошибка создания копии: $error', widget.language)}')),
+          SnackBar(content: Text(widget.language == 'en' ? 'Backup creation failed: $error' : 'Ошибка создания копии: $error')),
         );
     }
   }
@@ -13245,7 +13239,7 @@ class _ShellState extends State<Shell> {
     } catch (error) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_realmTr('Не удалось восстановить копию: $error', widget.language))),
+          SnackBar(content: Text(widget.language == 'en' ? 'Failed to restore backup: $error' : 'Не удалось восстановить копию: $error')),
         );
     }
   }
@@ -13316,7 +13310,7 @@ class _ShellState extends State<Shell> {
                 value: widget.language,
                 dropdownColor: t.surface,
                 underline: const SizedBox.shrink(),
-                items: const [
+                items: [
                   DropdownMenuItem(value: 'ru', child: Text(_realmTr('Русский', widget.language))),
                   DropdownMenuItem(value: 'en', child: Text('English')),
                 ],

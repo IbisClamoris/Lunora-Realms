@@ -99,7 +99,7 @@ jobs:
           retention-days: 14
 
       - name: Upload release bundle
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'Publish current release notes'))
         uses: actions/upload-artifact@v4
         with:
           name: lunora-realms-release-bundle

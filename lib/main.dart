@@ -1361,19 +1361,19 @@ class _RealmsTitleBar extends StatelessWidget {
           ),
           _WindowControl(
             icon: Icons.remove_rounded,
-            tooltip: 'Свернуть',
+            tooltip: _realmTr('Свернуть', widget.language),
             color: theme.muted,
             onPressed: () => _command('minimize'),
           ),
           _WindowControl(
             icon: Icons.crop_square_rounded,
-            tooltip: 'Развернуть или восстановить',
+            tooltip: _realmTr('Развернуть или восстановить', widget.language),
             color: theme.muted,
             onPressed: () => _command('toggleMaximize'),
           ),
           _WindowControl(
             icon: Icons.close_rounded,
-            tooltip: 'Закрыть',
+            tooltip: _realmTr('Закрыть', widget.language),
             color: theme.muted,
             hoverColor: const Color(0xFFE45B62),
             onPressed: () => _command('close'),
@@ -1668,6 +1668,78 @@ String _realmTr(String value, String language) {
     'Язык приложения': 'App language',
     'Темы оформления': 'Appearance themes',
     'ПЕРСОНАЛИЗАЦИЯ': 'PERSONALIZATION',
+    'Свернуть': 'Minimize',
+    'Развернуть или восстановить': 'Maximize or restore',
+    'Закрыть': 'Close',
+    'Все доступные жанры уже заполнены.': 'All available genres are already filled in.',
+    'Событие': 'Event',
+    'Хронология игры': 'Game timeline',
+    'Дневник, достижения, игровые сессии и версии билдов': 'Journal, achievements, play sessions, and build versions',
+    'Здесь появятся важные события прохождения.': 'Important playthrough events will appear here.',
+    'Steam не подтвердил запуск игры.': 'Steam did not confirm that the game launched.',
+    'Играть': 'Play',
+    'Страница Steam': 'Steam page',
+    'Время игры не синхронизировано': 'Playtime not synced',
+    'Записей пока нет.': 'No entries yet.',
+    'Игровые сессии пока не записаны.': 'No play sessions have been logged yet.',
+    'Сборки игры': 'Game builds',
+    'Новый билд': 'New build',
+    'Пока нет сборок для этой игры': 'No builds for this game yet',
+    'Создай первую и сохрани характеристики, экипировку и тактику.': 'Create your first build and save attributes, equipment, and tactics.',
+    'Редактировать билд': 'Edit build',
+    'Галерея': 'Gallery',
+    'Здесь будут скриншоты и памятные моменты из этой игры.': 'Screenshots and memorable moments from this game will appear here.',
+    'Добавить персонажа': 'Add character',
+    'В этой игре пока нет персонажей. Создай первого героя, чтобы вести его историю.': 'There are no characters for this game yet. Create your first hero to follow their story.',
+    'Добавить своё достижение': 'Add custom achievement',
+    'Подключи Steam': 'Connect Steam',
+    'Найти достижение…': 'Find an achievement…',
+    'Скрытое достижение': 'Hidden achievement',
+    'Секретное достижение': 'Secret achievement',
+    'Собственное': 'Custom',
+    'Описание скрыто до получения достижения.': 'Description hidden until unlocked.',
+    'Описание отсутствует.': 'No description.',
+    'Ещё не получено': 'Not yet unlocked',
+    'Источник: Steam': 'Source: Steam',
+    'Собственное достижение': 'Custom achievement',
+    'Полное описание': 'Full description',
+    'Пока не заполнено': 'Not filled in yet',
+    'Прогресс прокачки': 'Progression progress',
+    'ПРОФИЛЬ СБОРКИ': 'BUILD PROFILE',
+    'Версии': 'Versions',
+    'Создать версию': 'Create version',
+    'Экспорт': 'Export',
+    'Новая версия билда': 'New build version',
+    'Название версии': 'Version name',
+    'Версии билда': 'Build versions',
+    'Удалить ключ': 'Delete key',
+    'План от ИИ': 'AI-generated plan',
+    'Билд составлен. Проверь детали и сохрани его.': 'Build created. Review the details and save it.',
+    'Текущий план': 'Current plan',
+    'Начальный этап': 'Starting stage',
+    'Редактирование билда': 'Edit build',
+    'ОСНОВА СБОРКИ': 'BUILD BASICS',
+    'Шаблон билда': 'Build template',
+    'УМНЫЙ ПОМОЩНИК': 'SMART ASSISTANT',
+    'ПАРАМЕТРЫ БИЛДА': 'BUILD PARAMETERS',
+    'Этап завершён': 'Stage completed',
+    'Выше': 'Move up',
+    'Добавить этап': 'Add stage',
+    'Характеристика': 'Attribute',
+    'Значение': 'Value',
+    'Добавить параметр': 'Add attribute',
+    'ОБЯЗАТЕЛЬНО': 'REQUIRED',
+    'Обязательное поле': 'Required field',
+    'Сохранить билд': 'Save build',
+    'Сохранить изменения': 'Save changes',
+    'Без названия': 'Untitled',
+    'Восстановить Lunora Realms?': 'Restore Lunora Realms?',
+    'Восстановить': 'Restore',
+    'Это не полная резервная копия Lunora Realms': 'This is not a full Lunora Realms backup',
+    'Версия резервной копии не поддерживается': 'Backup version is not supported',
+    'Резервная копия содержит повреждённую базу данных': 'The backup contains a corrupted database',
+    'Резервные копии': 'Backups',
+    'Создать копию': 'Create backup',
   };
   return translations[value] ?? value;
 }
@@ -1936,7 +2008,7 @@ class _ShellState extends State<Shell> {
     if (missing.isEmpty) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Все доступные жанры уже заполнены.')),
+          const SnackBar(content: Text(_realmTr('Все доступные жанры уже заполнены.', widget.language))),
         );
       return;
     }
@@ -3910,7 +3982,7 @@ class _ShellState extends State<Shell> {
                     TextFormField(
                       controller: description,
                       maxLines: 3,
-                      decoration: const InputDecoration(labelText: 'Описание'),
+                      decoration: const InputDecoration(labelText: _realmTr('Описание', widget.language)),
                     ),
                     if (game == null)
                       DropdownButtonFormField<int>(
@@ -3940,7 +4012,7 @@ class _ShellState extends State<Shell> {
                       value: characterId,
                       isExpanded: true,
                       decoration: const InputDecoration(
-                        labelText: 'Связанный персонаж',
+                        labelText: _realmTr('Связанный персонаж', widget.language),
                       ),
                       items: [
                         DropdownMenuItem<int?>(
@@ -4369,7 +4441,7 @@ class _ShellState extends State<Shell> {
                                         onChanged: (_) => refreshPicker(() {}),
                                         decoration: const InputDecoration(
                                           prefixIcon: Icon(Icons.search),
-                                          hintText: 'Поиск по имени или роли',
+                                          hintText: _realmTr('Поиск по имени или роли', widget.language),
                                         ),
                                       ),
                                       const SizedBox(height: 8),
@@ -4483,7 +4555,7 @@ class _ShellState extends State<Shell> {
                       },
                       child: InputDecorator(
                         decoration: InputDecoration(
-                          labelText: 'Персонаж (необязательно)',
+                          labelText: _realmTr('Персонаж (необязательно)', widget.language),
                           suffixIcon: Icon(Icons.expand_more, color: t.accent),
                         ),
                         child: Row(
@@ -4511,7 +4583,7 @@ class _ShellState extends State<Shell> {
                     DropdownButtonFormField<String>(
                       initialValue: category,
                       decoration: const InputDecoration(
-                        labelText: 'Тип записи',
+                        labelText: _realmTr('Тип записи', widget.language),
                       ),
                       items:
                           const [
@@ -4544,7 +4616,7 @@ class _ShellState extends State<Shell> {
                             initialDate: createdAt,
                             firstDate: DateTime(2000),
                             lastDate: DateTime(2100),
-                            helpText: 'Дата события',
+                            helpText: _realmTr('Дата события', widget.language),
                           );
                           if (picked != null) {
                             update(() {
@@ -4572,7 +4644,7 @@ class _ShellState extends State<Shell> {
                       controller: content,
                       maxLines: 6,
                       decoration: const InputDecoration(
-                        labelText: 'Что произошло?',
+                        labelText: _realmTr('Что произошло?', widget.language),
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -4629,12 +4701,12 @@ class _ShellState extends State<Shell> {
                           child: TextField(
                             controller: link,
                             decoration: const InputDecoration(
-                              labelText: 'Ссылка',
+                              labelText: _realmTr('Ссылка', widget.language),
                             ),
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Добавить ссылку',
+                          tooltip: _realmTr('Добавить ссылку', widget.language),
                           icon: const Icon(Icons.add_link),
                           onPressed: () {
                             final value = link.text.trim();
@@ -4829,7 +4901,7 @@ class _ShellState extends State<Shell> {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Закрыть',
+                      tooltip: _realmTr('Закрыть', widget.language),
                       onPressed: () => Navigator.pop(ctx),
                       icon: Icon(Icons.close, color: t.muted),
                     ),
@@ -5514,7 +5586,7 @@ class _ShellState extends State<Shell> {
                     TextFormField(
                       controller: role,
                       decoration: const InputDecoration(
-                        labelText: 'Класс / роль / происхождение',
+                        labelText: _realmTr('Класс / роль / происхождение', widget.language),
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -5574,7 +5646,7 @@ class _ShellState extends State<Shell> {
                         ),
                         if (imagePath.isNotEmpty)
                           IconButton(
-                            tooltip: 'Убрать изображение',
+                            tooltip: _realmTr('Убрать изображение', widget.language),
                             onPressed: () => update(() => imagePath = ''),
                             icon: const Icon(Icons.delete_outline),
                           ),
@@ -6007,7 +6079,7 @@ class _ShellState extends State<Shell> {
                                         children: [
                                           if (versionCount > 1)
                                             IconButton(
-                                              tooltip: 'Выбрать версию',
+                                              tooltip: _realmTr('Выбрать версию', widget.language),
                                               icon: Icon(
                                                 Icons.history_rounded,
                                                 color: t.accent,
@@ -6016,7 +6088,7 @@ class _ShellState extends State<Shell> {
                                                   _showBuildVersions(b, t),
                                             ),
                                           IconButton(
-                                            tooltip: 'Отвязать билд',
+                                            tooltip: _realmTr('Отвязать билд', widget.language),
                                             icon: Icon(
                                               Icons.link_off,
                                               color: t.muted,
@@ -6280,7 +6352,7 @@ class _ShellState extends State<Shell> {
             ),
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Закрыть'),
+              child: Text(_realmTr('Закрыть', widget.language)),
             ),
           ],
         ),
@@ -7831,7 +7903,7 @@ class _ShellState extends State<Shell> {
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Редактировать игру',
+                          tooltip: _realmTr('Редактировать игру', widget.language),
                           visualDensity: VisualDensity.compact,
                           onPressed: () => _editGame(g, t),
                           icon: Icon(
@@ -7841,7 +7913,7 @@ class _ShellState extends State<Shell> {
                           ),
                         ),
                         PopupMenuButton<String>(
-                          tooltip: 'Управление игрой',
+                          tooltip: _realmTr('Управление игрой', widget.language),
                           onSelected: (value) async {
                             if (g.id == null) return;
                             if (value == 'collections') {
@@ -7905,7 +7977,7 @@ class _ShellState extends State<Shell> {
                           ),
                         ),
                         PopupMenuButton<String>(
-                          tooltip: 'Настроить запуск игры',
+                          tooltip: _realmTr('Настроить запуск игры', widget.language),
                           onSelected: (value) async {
                             if (g.id == null) return;
                             if (value == 'set') {
@@ -7948,7 +8020,7 @@ class _ShellState extends State<Shell> {
                         ),
                         if (g.executablePath != null || g.steamAppId != null)
                           IconButton(
-                            tooltip: 'Запустить игру',
+                            tooltip: _realmTr('Запустить игру', widget.language),
                             visualDensity: VisualDensity.compact,
                             onPressed: () async {
                               try {
@@ -8478,7 +8550,7 @@ class _ShellState extends State<Shell> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Закрыть'),
+              child: Text(_realmTr('Закрыть', widget.language)),
             ),
             TextButton.icon(
               onPressed: () async {
@@ -8581,7 +8653,7 @@ class _ShellState extends State<Shell> {
                   TextField(
                     controller: title,
                     decoration: const InputDecoration(
-                      labelText: 'Название игры',
+                      labelText: _realmTr('Название игры', widget.language),
                     ),
                   ),
                   TextField(
@@ -8647,7 +8719,7 @@ class _ShellState extends State<Shell> {
                       ),
                       if (coverPath != null)
                         IconButton(
-                          tooltip: 'Сбросить обложку',
+                          tooltip: _realmTr('Сбросить обложку', widget.language),
                           onPressed: () =>
                               setDialogState(() => coverPath = null),
                           icon: const Icon(Icons.close, size: 16),
@@ -8658,7 +8730,7 @@ class _ShellState extends State<Shell> {
                   DropdownButtonFormField<String>(
                     initialValue: platform,
                     decoration: const InputDecoration(
-                      labelText: 'Магазин / платформа',
+                      labelText: _realmTr('Магазин / платформа', widget.language),
                     ),
                     items: platforms
                         .map((v) => DropdownMenuItem(value: v, child: Text(v)))
@@ -8734,7 +8806,7 @@ class _ShellState extends State<Shell> {
               children: [
                 TextField(
                   controller: title,
-                  decoration: const InputDecoration(labelText: 'Название игры'),
+                  decoration: const InputDecoration(labelText: _realmTr('Название игры', widget.language)),
                 ),
                 TextField(
                   controller: genre,
@@ -8788,7 +8860,7 @@ class _ShellState extends State<Shell> {
                 DropdownButtonFormField(
                   initialValue: platform,
                   decoration: const InputDecoration(
-                    labelText: 'Магазин / платформа',
+                    labelText: _realmTr('Магазин / платформа', widget.language),
                   ),
                   items:
                       [
@@ -8917,7 +8989,7 @@ class _ShellState extends State<Shell> {
                               setState(() => _buildQuery = value),
                           decoration: InputDecoration(
                             prefixIcon: const Icon(Icons.search),
-                            hintText: 'Поиск по билду или игре',
+                            hintText: _realmTr('Поиск по билду или игре', widget.language),
                             suffixIcon: _buildQuery.isEmpty
                                 ? null
                                 : IconButton(
@@ -8934,7 +9006,7 @@ class _ShellState extends State<Shell> {
                               ? _buildSchemaFilter
                               : 'Все шаблоны',
                           decoration: const InputDecoration(
-                            labelText: 'Тип сборки',
+                            labelText: _realmTr('Тип сборки', widget.language),
                           ),
                           items: schemaFilters
                               .map(
@@ -9499,7 +9571,7 @@ class _ShellState extends State<Shell> {
                                         icon: const Icon(
                                           Icons.play_arrow_rounded,
                                         ),
-                                        label: const Text('Играть'),
+                                        label: Text(_realmTr('Играть', widget.language)),
                                       ),
                                     OutlinedButton.icon(
                                       onPressed: game.id == null
@@ -9556,7 +9628,7 @@ class _ShellState extends State<Shell> {
                                           Icons.open_in_new,
                                           size: 17,
                                         ),
-                                        label: const Text('Страница Steam'),
+                                        label: Text(_realmTr('Страница Steam', widget.language)),
                                       ),
                                   ],
                                 ),
@@ -9767,7 +9839,7 @@ class _ShellState extends State<Shell> {
                                   name: 'add',
                                   size: 17,
                                 ),
-                                label: const Text('Новый билд'),
+                                label: Text(_realmTr('Новый билд', widget.language)),
                               ),
                             ],
                           ),
@@ -9826,7 +9898,7 @@ class _ShellState extends State<Shell> {
                                           ),
                                         ),
                                         IconButton(
-                                          tooltip: 'Редактировать билд',
+                                          tooltip: _realmTr('Редактировать билд', widget.language),
                                           onPressed: () async {
                                             await _editBuild(game, t, build);
                                             if (context.mounted) {
@@ -10096,7 +10168,7 @@ class _ShellState extends State<Shell> {
                                   TextButton(
                                     onPressed: () =>
                                         Navigator.pop(dialogContext),
-                                    child: const Text('Закрыть'),
+                                    child: Text(_realmTr('Закрыть', widget.language)),
                                   ),
                                 ],
                               ),
@@ -10214,7 +10286,7 @@ class _ShellState extends State<Shell> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Добавить персонажа',
+                  tooltip: _realmTr('Добавить персонажа', widget.language),
                   onPressed: () async {
                     await _editCharacter(t, null);
                   },
@@ -10443,7 +10515,7 @@ class _ShellState extends State<Shell> {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Добавить своё достижение',
+                      tooltip: _realmTr('Добавить своё достижение', widget.language),
                       onPressed: () => _editCustomAchievement(t, game, null),
                       icon: Icon(Icons.add_circle_outline, color: t.accent),
                     ),
@@ -10492,7 +10564,7 @@ class _ShellState extends State<Shell> {
                   }),
                   style: TextStyle(color: t.text, fontSize: 12),
                   decoration: InputDecoration(
-                    hintText: 'Найти достижение…',
+                    hintText: _realmTr('Найти достижение…', widget.language),
                     prefixIcon: Icon(Icons.search, color: t.muted, size: 19),
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(
@@ -10763,7 +10835,7 @@ class _ShellState extends State<Shell> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Закрыть'),
+            child: Text(_realmTr('Закрыть', widget.language)),
           ),
         ],
       ),
@@ -11375,7 +11447,7 @@ class _ShellState extends State<Shell> {
               _showBuildVersions(build, t);
             },
             icon: const Icon(Icons.history_rounded, size: 16),
-            label: const Text('Версии'),
+            label: Text(_realmTr('Версии', widget.language)),
           ),
           TextButton.icon(
             onPressed: () {
@@ -11383,14 +11455,14 @@ class _ShellState extends State<Shell> {
               _createBuildVersion(build, t);
             },
             icon: const Icon(Icons.copy_rounded, size: 16),
-            label: const Text('Создать версию'),
+            label: Text(_realmTr('Создать версию', widget.language)),
           ),
           TextButton(
             onPressed: () {
               Navigator.pop(dialogContext);
               _exportBuild(build);
             },
-            child: const Text('Экспорт'),
+            child: Text(_realmTr('Экспорт', widget.language)),
           ),
           TextButton(
             onPressed: () {
@@ -11401,7 +11473,7 @@ class _ShellState extends State<Shell> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Закрыть'),
+            child: Text(_realmTr('Закрыть', widget.language)),
           ),
         ],
       ),
@@ -11422,7 +11494,7 @@ class _ShellState extends State<Shell> {
           controller: controller,
           autofocus: true,
           style: TextStyle(color: t.text),
-          decoration: const InputDecoration(labelText: 'Название версии'),
+          decoration: const InputDecoration(labelText: _realmTr('Название версии', widget.language)),
         ),
         actions: [
           TextButton(
@@ -11501,7 +11573,7 @@ class _ShellState extends State<Shell> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Закрыть'),
+            child: Text(_realmTr('Закрыть', widget.language)),
           ),
         ],
       ),
@@ -11799,7 +11871,7 @@ class _ShellState extends State<Shell> {
                 await BuildAiService.clearApiKey();
                 if (dialogContext.mounted) Navigator.pop(dialogContext, true);
               },
-              child: const Text('Удалить ключ'),
+              child: Text(_realmTr('Удалить ключ', widget.language)),
             ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -11968,7 +12040,7 @@ class _ShellState extends State<Shell> {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Билд составлен. Проверь детали и сохрани его.'),
+            content: Text(_realmTr('Билд составлен. Проверь детали и сохрани его.', widget.language)),
           ),
         );
     } catch (error) {
@@ -12150,7 +12222,7 @@ class _ShellState extends State<Shell> {
                           DropdownButtonFormField<String>(
                             initialValue: selectedSchema.id,
                             decoration: const InputDecoration(
-                              labelText: 'Шаблон билда',
+                              labelText: _realmTr('Шаблон билда', widget.language),
                             ),
                             dropdownColor: t.surface,
                             items: BuildEngine.all
@@ -12705,7 +12777,7 @@ class _ShellState extends State<Shell> {
                                             fontSize: 12,
                                           ),
                                           decoration: InputDecoration(
-                                            hintText: 'Характеристика',
+                                            hintText: _realmTr('Характеристика', widget.language),
                                             isDense: true,
                                             filled: true,
                                             fillColor: t.panel.withValues(
@@ -12734,7 +12806,7 @@ class _ShellState extends State<Shell> {
                                             fontSize: 12,
                                           ),
                                           decoration: InputDecoration(
-                                            hintText: 'Значение',
+                                            hintText: _realmTr('Значение', widget.language),
                                             isDense: true,
                                             filled: true,
                                             fillColor: t.panel.withValues(
@@ -13156,7 +13228,7 @@ class _ShellState extends State<Shell> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Восстановить Lunora Realms?'),
+        title: Text(_realmTr('Восстановить Lunora Realms?', widget.language)),
         content: const Text(
           'Текущие данные будут заменены содержимым копии. Перед восстановлением будет создана страховочная копия текущей базы. После восстановления приложение нужно перезапустить.',
         ),
@@ -13167,7 +13239,7 @@ class _ShellState extends State<Shell> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Восстановить'),
+            child: Text(_realmTr('Восстановить', widget.language)),
           ),
         ],
       ),
@@ -13310,12 +13382,12 @@ class _ShellState extends State<Shell> {
             FilledButton.icon(
               onPressed: _createFullBackup,
               icon: const Icon(Icons.archive_outlined),
-              label: const Text('Создать копию'),
+              label: Text(_realmTr('Создать копию', widget.language)),
             ),
             OutlinedButton.icon(
               onPressed: _restoreFullBackup,
               icon: const Icon(Icons.restore),
-              label: const Text('Восстановить'),
+              label: Text(_realmTr('Восстановить', widget.language)),
             ),
           ],
         ),

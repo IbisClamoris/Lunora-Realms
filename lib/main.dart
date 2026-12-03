@@ -389,6 +389,33 @@ class GameStore {
     });
   }
 
+  Future<({int added, int updated, int total})> syncSteamLibrary(List<SteamGame> imported) async {
+    return db!.transaction((txn) async {
+      var added = 0;
+      var updated = 0;
+      for (final item in imported) {
+        final existing = await txn.query('games', where: 'steam_app_id = ?',
+          whereArgs: [item.appId], limit: 1);
+        if (existing.isEmpty) {
+          await txn.insert('games', {
+            'title': item.name, 'platform': 'Steam', 'status': '\u041d\u0435 \u043d\u0430\u0447\u0430\u0442\u043e',
+            'genre': '', 'steam_app_id': item.appId,
+            'playtime_minutes': item.playtimeMinutes,
+            'icon_url': item.iconUrl, 'header_url': item.headerUrl,
+          });
+          added++;
+        } else {
+          await txn.update('games', {
+            'playtime_minutes': item.playtimeMinutes,
+            'icon_url': item.iconUrl, 'header_url': item.headerUrl,
+          }, where: 'steam_app_id = ?', whereArgs: [item.appId]);
+          updated++;
+        }
+      }
+      return (added: added, updated: updated, total: imported.length);
+    });
+  }
+
   Future<List<PlaySession>> playSessions() async =>
       (await db!.query('play_sessions', orderBy: 'played_at DESC')).map(PlaySession.fromMap).toList();
 
@@ -734,28 +761,27 @@ class _ShellState extends State<Shell>{
       'Жанры добавлены: $updated. Без жанров в Steam: $unavailable. Ошибок после повтора: $errors.')));
   }
 
-  Future<void> _syncSteamPlaytime(RealmTheme t) async {
-    setState(() { _steamBusy = true; _steamError = null; });
-    try {
-      final steamGames = await SteamService.instance.games();
-      final updated = await GameStore.instance.syncSteamPlaytime(steamGames);
-      if (mounted) {
-        setState(() { refresh++; _steamImported = null; });
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('\u0412\u0440\u0435\u043c\u044f \u0432 Steam \u043e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u043e \u0434\u043b\u044f $updated \u0438\u0433\u0440.')));
-      }
-    } catch (error) {
-      if (mounted) setState(() => _steamError = error.toString().replaceFirst('Exception: ', ''));
-    } finally {
-      if (mounted) setState(() => _steamBusy = false);
-    }
-  }
-
-  Future<void> _importSteam(RealmTheme t) async {
+  Future<void> _syncSteamLibrary(RealmTheme t) async {
+    if (_steamBusy) return;
     setState(() { _steamBusy = true; _steamError = null; });
     try {
       final imported = await SteamService.instance.games();
-      final added = await GameStore.instance.importSteamGames(imported);
-      if (mounted) setState(() { refresh++; _steamImported = added; });
+      if (imported.isEmpty) {
+        throw Exception('Steam вернул пустую библиотеку. Проверь настройки приватности раздела «Сведения об играх» и повтори синхронизацию.');
+      }
+      final result = await GameStore.instance.syncSteamLibrary(imported);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('steam_last_sync', DateTime.now().toIso8601String());
+      if (mounted) {
+        final added = result.added;
+        final updated = result.updated;
+        final total = result.total;
+        setState(() { refresh++; _steamImported = added; });
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          duration: const Duration(seconds: 6),
+          content: Text('Steam синхронизирован: новых игр $added, обновлено $updated, всего получено $total.'),
+        ));
+      }
     } catch (error) {
       if (mounted) setState(() => _steamError = error.toString().replaceFirst('Exception: ', ''));
     } finally {
@@ -1844,8 +1870,11 @@ class _ShellState extends State<Shell>{
       OutlinedButton(onPressed: _steamBackendUnavailable ? _restoreSteam : () => _connectSteam(t), child: Text(_steamBackendUnavailable ? '\u041f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0443' : (_steamNeedsReconnect ? '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c \u0437\u0430\u043d\u043e\u0432\u043e' : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c Steam'), style: TextStyle(color:t.accent,fontSize:11)))
     else
       Wrap(spacing:6,children:[
-        OutlinedButton(onPressed:()=>_importSteam(t),child:Text('\u0418\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0438\u0433\u0440\u044b',style:TextStyle(color:t.accent,fontSize:11))),
-        OutlinedButton(onPressed:()=>_syncSteamPlaytime(t),child:Text('\u0421\u0438\u043d\u0445\u0440\u043e\u043d\u0438\u0437\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0447\u0430\u0441\u044b',style:TextStyle(color:t.accent,fontSize:11))),
+        FilledButton.icon(
+          onPressed: _steamBusy ? null : () => _syncSteamLibrary(t),
+          icon: const Icon(Icons.sync, size: 16),
+          label: const Text('Синхронизировать'),
+        ),
         IconButton(tooltip:'\u041e\u0442\u043a\u043b\u044e\u0447\u0438\u0442\u044c Steam',onPressed:() async {
           await SteamService.instance.disconnect();
           if(mounted) setState((){_steamProfile=null;_steamImported=null;_steamError=null;});

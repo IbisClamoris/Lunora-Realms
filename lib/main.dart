@@ -133,19 +133,23 @@ class Game {
   final int? id;
   final String title, platform, status, genre;
   final int? steamAppId, playtimeMinutes;
-  final String? iconUrl, headerUrl;
+  final String? iconUrl, headerUrl, executablePath;
+  final bool isFavorite;
   Game({this.id,required this.title,required this.platform,required this.status,required this.genre,
-    this.steamAppId,this.playtimeMinutes,this.iconUrl,this.headerUrl});
+    this.steamAppId,this.playtimeMinutes,this.iconUrl,this.headerUrl,this.executablePath,this.isFavorite=false});
   Map<String,Object?> toMap()=>{
     'title':title,'platform':platform,'status':status,'genre':genre,
     'steam_app_id':steamAppId,'playtime_minutes':playtimeMinutes,
     'icon_url':iconUrl,'header_url':headerUrl,
+    'executable_path':executablePath,'is_favorite':isFavorite ? 1 : 0,
   };
   factory Game.fromMap(Map<String,Object?> m)=>Game(
     id:m['id'] as int,title:m['title'] as String,platform:m['platform'] as String,
     status:m['status'] as String,genre:m['genre'] as String,
     steamAppId:m['steam_app_id'] as int?,playtimeMinutes:m['playtime_minutes'] as int?,
     iconUrl:m['icon_url'] as String?,headerUrl:m['header_url'] as String?,
+    executablePath:m['executable_path'] as String?,
+    isFavorite:(m['is_favorite'] as int? ?? 0) == 1,
   );
 }
 
@@ -255,9 +259,9 @@ class GameStore {
     await Directory(dir.path).create(recursive:true);
     db=await openDatabase(
       p.join(dir.path,'lunora_realms.db'),
-      version: 9,
+      version: 10,
       onCreate: (d,v) async {
-        await d.execute('CREATE TABLE games(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,platform TEXT NOT NULL,status TEXT NOT NULL,genre TEXT NOT NULL,steam_app_id INTEGER,playtime_minutes INTEGER,icon_url TEXT,header_url TEXT)');
+        await d.execute('CREATE TABLE games(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,platform TEXT NOT NULL,status TEXT NOT NULL,genre TEXT NOT NULL,steam_app_id INTEGER,playtime_minutes INTEGER,icon_url TEXT,header_url TEXT,executable_path TEXT,is_favorite INTEGER NOT NULL DEFAULT 0)');
         await d.execute('CREATE TABLE builds(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,title TEXT NOT NULL,schema_id TEXT NOT NULL,data TEXT NOT NULL,updated_at TEXT NOT NULL,FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)');
         await d.execute('CREATE INDEX idx_builds_game_id ON builds(game_id)');
         await d.execute("CREATE TABLE characters(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER,name TEXT NOT NULL,role TEXT NOT NULL DEFAULT '',appearance TEXT NOT NULL DEFAULT '',image_path TEXT NOT NULL DEFAULT '',biography TEXT NOT NULL DEFAULT '',notes TEXT NOT NULL DEFAULT '',attributes TEXT NOT NULL DEFAULT '[]',FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE SET NULL)");
@@ -272,6 +276,10 @@ class GameStore {
         await d.execute('CREATE INDEX idx_play_sessions_date ON play_sessions(played_at DESC)');
       },
       onUpgrade: (d, oldVersion, newVersion) async {
+        if (oldVersion < 10) {
+          await d.execute('ALTER TABLE games ADD COLUMN executable_path TEXT');
+          await d.execute('ALTER TABLE games ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0');
+        }
         if (oldVersion < 9) { await d.execute("ALTER TABLE achievements ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0"); }
         if (oldVersion < 8) {
           await d.execute("CREATE TABLE play_sessions(id INTEGER PRIMARY KEY AUTOINCREMENT,game_id INTEGER NOT NULL,duration_minutes INTEGER NOT NULL,played_at TEXT NOT NULL,note TEXT NOT NULL DEFAULT '',FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE)");
@@ -348,6 +356,14 @@ class GameStore {
 
   Future<void> updateStatus(int id, String status) async {
     await db!.update('games', {'status': status}, where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> updateFavorite(int id, bool favorite) async {
+    await db!.update('games', {'is_favorite': favorite ? 1 : 0}, where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> updateExecutable(int id, String? path) async {
+    await db!.update('games', {'executable_path': path}, where: 'id = ?', whereArgs: [id]);
   }
 
 
@@ -652,6 +668,7 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell>{
   int page=0,refresh=0;
   String _gameQuery = '';
+  bool _favoritesOnly = false;
   String _librarySort = 'Добавлены недавно';
   bool _libraryAscending = false;
   String _libraryStatus = 'Все статусы';
@@ -1799,7 +1816,9 @@ class _ShellState extends State<Shell>{
       final query = _gameQuery.trim().toLowerCase();
       final filteredGames = games.where((g) {
         final matchesQuery = query.isEmpty || g.title.toLowerCase().contains(query) || g.genre.toLowerCase().contains(query) || g.platform.toLowerCase().contains(query) || g.status.toLowerCase().contains(query);
-        return matchesQuery && (_libraryStatus == 'Все статусы' || g.status == _libraryStatus);
+        return matchesQuery &&
+          (_libraryStatus == 'Все статусы' || g.status == _libraryStatus) &&
+          (!_favoritesOnly || g.isFavorite);
       }).toList();
       filteredGames.sort((a,b) {
         int result;
@@ -1838,6 +1857,12 @@ class _ShellState extends State<Shell>{
             ),
           ),
           const SizedBox(height:12),
+          FilterChip(
+            selected: _favoritesOnly,
+            avatar: Icon(_favoritesOnly ? Icons.star : Icons.star_border, size: 17),
+            label: const Text('Только избранное'),
+            onSelected: (value) => setState(() => _favoritesOnly = value),
+          ),
           Wrap(spacing:10,runSpacing:10,crossAxisAlignment:WrapCrossAlignment.center,children:[
             SizedBox(width:220,child:DropdownButtonFormField<String>(initialValue:_librarySort,isExpanded:true,decoration:const InputDecoration(labelText:'Сортировка',prefixIcon:Icon(Icons.sort)),items:['Добавлены недавно','По названию','Время в Steam','По статусу','По жанру'].map((v)=>DropdownMenuItem(value:v,child:Text(v,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setState(()=>_librarySort=v??_librarySort))),
             IconButton(tooltip:_libraryAscending?'По возрастанию':'По убыванию',onPressed:()=>setState(()=>_libraryAscending=!_libraryAscending),icon:Icon(_libraryAscending?Icons.arrow_upward:Icons.arrow_downward,color:t.accent)),
@@ -1918,7 +1943,59 @@ class _ShellState extends State<Shell>{
               Text(g.platform, style: TextStyle(color: t.muted, fontSize: 10)),
               if (g.playtimeMinutes != null) Text('Playtime: ${g.playtimeMinutes} min', style: TextStyle(color: t.muted, fontSize: 10)),
               const SizedBox(height: 8),
-              const SizedBox(height: 5),
+              Row(children: [
+                Expanded(child: Text(
+                  g.isFavorite ? 'В избранном' : ' ',
+                  style: TextStyle(color: t.accent, fontSize: 10),
+                )),
+                IconButton(
+                  tooltip: g.isFavorite ? 'Убрать из избранного' : 'В избранное',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: g.id == null ? null : () async {
+                    await GameStore.instance.updateFavorite(g.id!, !g.isFavorite);
+                    if (mounted) setState(() => refresh++);
+                  },
+                  icon: Icon(g.isFavorite ? Icons.star : Icons.star_border,
+                    color: g.isFavorite ? t.accent : t.muted, size: 19),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'Настроить запуск игры',
+                  onSelected: (value) async {
+                    if (g.id == null) return;
+                    if (value == 'set') {
+                      final picked = await FilePicker.pickFiles(
+                        type: FileType.custom, allowedExtensions: ['exe'],
+                      );
+                      final path = picked.isEmpty ? null : picked.first.path;
+                      if (path != null) await GameStore.instance.updateExecutable(g.id!, path);
+                    } else if (value == 'remove') {
+                      await GameStore.instance.updateExecutable(g.id!, null);
+                    }
+                    if (mounted) setState(() => refresh++);
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'set', child: Text(g.executablePath == null ? 'Выбрать EXE-файл' : 'Изменить EXE-файл')),
+                    if (g.executablePath != null)
+                      const PopupMenuItem(value: 'remove', child: Text('Убрать EXE-файл')),
+                  ],
+                  icon: Icon(Icons.settings, color: t.muted, size: 18),
+                ),
+                if (g.executablePath != null)
+                  IconButton(
+                    tooltip: 'Запустить игру',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () async {
+                      try {
+                        await Process.start(g.executablePath!, [], mode: ProcessStartMode.detached);
+                      } catch (error) {
+                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Не удалось запустить игру: $error')),
+                        );
+                      }
+                    },
+                    icon: Icon(Icons.play_arrow_rounded, color: t.accent, size: 21),
+                  ),
+              ]),
               PopupMenuButton<String>(
                 tooltip: '\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c \u0441\u0442\u0430\u0442\u0443\u0441 \u0438\u0433\u0440\u044b',
                 onSelected: (value) async {

@@ -1,0 +1,136 @@
+name: Lunora Realms Windows Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test and build Windows installer
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Validate version
+        id: app-version
+        shell: pwsh
+        run: |
+          $pubspec = Get-Content pubspec.yaml -Raw
+          if ($pubspec -notmatch '(?m)^version:\s*([0-9]+\.[0-9]+\.[0-9]+)(?:\+([0-9]+))?\s*$') {
+            throw "Could not read a valid version from pubspec.yaml"
+          }
+          $version = $Matches[1]
+          "version=$version" >> $env:GITHUB_OUTPUT
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $expectedTag = "v$version"
+            if ("${{ github.ref_name }}" -ne $expectedTag) {
+              throw "Tag ${{ github.ref_name }} does not match pubspec.yaml version $expectedTag"
+            }
+          }
+          Write-Host "Building Lunora Realms $version"
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run tests
+        run: flutter test --no-pub
+
+      - name: Build Windows release
+        run: flutter build windows --release --no-pub --dart-define=APP_VERSION=${{ steps.app-version.outputs.version }}
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build embedded installer payload
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
+          & $iscc "installer/LunoraRealms.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish branded installer
+        shell: pwsh
+        run: |
+          dotnet publish installer/Bootstrapper/Lunora.Realms.Installer.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist/bootstrapper
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $version = "${{ steps.app-version.outputs.version }}"
+          $installer = "dist/Lunora-Realms-Setup-$version.exe"
+          Copy-Item "dist/bootstrapper/Lunora-Realms-Setup.exe" $installer -Force
+          if (-not (Test-Path $installer)) { throw "Branded installer not found: $installer" }
+
+      - name: Generate SHA-256 checksum
+        shell: pwsh
+        run: |
+          $version = "${{ steps.app-version.outputs.version }}"
+          $installer = "dist/Lunora-Realms-Setup-$version.exe"
+          $hash = (Get-FileHash -Algorithm SHA256 $installer).Hash.ToLowerInvariant()
+          "$hash  Lunora-Realms-Setup-$version.exe" | Set-Content -Encoding ascii "$installer.sha256"
+          Write-Host "SHA-256: $hash"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lunora-Realms-Windows-${{ github.sha }}
+          path: |
+            dist/Lunora-Realms-Setup-*.exe
+            dist/Lunora-Realms-Setup-*.exe.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload release bundle
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
+        with:
+          name: lunora-realms-release-bundle
+          path: |
+            dist/Lunora-Realms-Setup-*.exe
+            dist/Lunora-Realms-Setup-*.exe.sha256
+          if-no-files-found: error
+          retention-days: 1
+
+  publish-release:
+    name: Publish GitHub Release assets
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download installer and checksum
+        uses: actions/download-artifact@v4
+        with:
+          name: lunora-realms-release-bundle
+          path: dist
+
+      - name: Attach installer and checksum to release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          files: |
+            dist/*.exe
+            dist/*.sha256
+          fail_on_unmatched_files: true
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

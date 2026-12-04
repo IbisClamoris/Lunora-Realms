@@ -1956,9 +1956,37 @@ String _realmTr(String value, String language) {
   if (value.startsWith('Поиск игровых источников вернул HTTP ')) {
     return "Game source search returned HTTP ${value.substring('Поиск игровых источников вернул HTTP '.length)}";
   }
-  return translations[value] ?? extraTranslations[value] ?? remainingTranslations[value] ?? value;
+  return translations[value] ?? extraTranslations[value] ?? remainingTranslations[value] ?? _realmDynamicTr(value) ?? value;
 }
 
+String? _realmDynamicTr(String value) {
+  final time = RegExp(r'^(\\d+) ч (\\d+) мин$').firstMatch(value);
+  if (time != null) return '${time[1]} h ${time[2]} min';
+  final mins = RegExp(r'^(\\d+) мин$').firstMatch(value);
+  if (mins != null) return '${mins[1]} min';
+  final games = RegExp(r'^(\\d+) игр$').firstMatch(value);
+  if (games != null) return '${games[1]} games';
+  final stages = RegExp(r'^(\\d+) этапа$').firstMatch(value);
+  if (stages != null) return '${stages[1]} stages';
+  final unlocked = RegExp(r'^(\\d+) из (\\d+) получено$').firstMatch(value);
+  if (unlocked != null) return '${unlocked[1]} of ${unlocked[2]} unlocked';
+  final percent = RegExp(r'^(\\d+)% завершено$').firstMatch(value);
+  if (percent != null) return '${percent[1]}% completed';
+  if (value.startsWith('Редкость ')) return 'Rarity ${value.substring('Редкость '.length)}';
+  if (value.startsWith('Редкость: ')) return 'Rarity: ${value.substring('Редкость: '.length)}';
+  if (value.startsWith('Дата события: ')) return 'Event date: ${value.substring('Дата события: '.length)}';
+  if (value.startsWith('Дата получения: ')) return 'Unlocked: ${value.substring('Дата получения: '.length)}';
+  if (value.startsWith('Персонаж: ')) return 'Character: ${value.substring('Персонаж: '.length)}';
+  if (value.startsWith('Дневник: ')) return 'Journal: ${value.substring('Дневник: '.length)}';
+  if (value.startsWith('Обновлено: ')) return 'Updated: ${value.substring('Обновлено: '.length)}';
+  if (value.startsWith('Изменён: ')) return 'Modified: ${value.substring('Изменён: '.length)}';
+  if (value.startsWith('Сохранено ')) return 'Saved ${value.substring('Сохранено '.length)}';
+  if (value.startsWith('Показано: ')) return 'Showing: ${value.substring('Показано: '.length)}';
+  if (value.startsWith('Показаны последние ')) return 'Showing the latest ${value.substring('Показаны последние '.length)}';
+  if (value.startsWith('Найдено: ')) return 'Found: ${value.substring('Найдено: '.length)}';
+  if (value.startsWith('Выбрано: ')) return 'Selected: ${value.substring('Выбрано: '.length)}';
+  return null;
+}
 class RealmsApp extends StatefulWidget {
   const RealmsApp({super.key});
   @override

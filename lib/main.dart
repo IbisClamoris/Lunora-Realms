@@ -1926,6 +1926,36 @@ String _realmTr(String value, String language) {
 }
 
 String? _realmDynamicTr(String value) {
+  final genreSync = RegExp(r'^Жанры добавлены: (\d+)\. Без жанров в Steam: (\d+)\. Ошибок после повтора: (\d+)\.$').firstMatch(value);
+  if (genreSync != null) return 'Genres added: ${genreSync[1]}. Missing from Steam: ${genreSync[2]}. Errors after retry: ${genreSync[3]}.';
+  final loggedPeriod = RegExp(r'^(\d+) ч (\d+) мин записано за выбранный период$').firstMatch(value);
+  if (loggedPeriod != null) return '${loggedPeriod[1]} h ${loggedPeriod[2]} min logged in the selected period';
+  if (value.startsWith('Игры по записанным сессиям · ')) return 'Games by logged sessions · ${value.substring('Игры по записанным сессиям · '.length)}';
+  final achievementSync = RegExp(r'^Синхронизировано достижений: (\d+)$').firstMatch(value);
+  if (achievementSync != null) return 'Achievements synced: ${achievementSync[1]}';
+  final attachmentHeading = RegExp(r'^(СКРИНШОТЫ И ИЗОБРАЖЕНИЯ|ССЫЛКИ|ФАЙЛЫ) · (\d+)$').firstMatch(value);
+  if (attachmentHeading != null) {
+    const labels = {'СКРИНШОТЫ И ИЗОБРАЖЕНИЯ': 'SCREENSHOTS & IMAGES', 'ССЫЛКИ': 'LINKS', 'ФАЙЛЫ': 'FILES'};
+    return '${labels[attachmentHeading[1]]} · ${attachmentHeading[2]}';
+  }
+  final foundRange = RegExp(r'^Найдено: (\d+) из (\d+)$').firstMatch(value);
+  if (foundRange != null) return 'Found: ${foundRange[1]} of ${foundRange[2]}';
+  final progressHistory = RegExp(r'^История развития · (\d+) версий$').firstMatch(value);
+  if (progressHistory != null) return 'Progress history · ${progressHistory[1]} versions';
+  final moreChanges = RegExp(r'^И ещё (\d+) изменений$').firstMatch(value);
+  if (moreChanges != null) return 'And ${moreChanges[1]} more changes';
+  final recentHistory = RegExp(r'^Показаны последние (\d+) из (\d+)$').firstMatch(value);
+  if (recentHistory != null) return 'Showing the latest ${recentHistory[1]} of ${recentHistory[2]}';
+  final platformHours = RegExp(r'^(.+)  ·  (\d+) ч$').firstMatch(value);
+  if (platformHours != null) return '${platformHours[1]}  ·  ${platformHours[2]} h';
+  final moreGames = RegExp(r'^Показать ещё \((\d+)\)$').firstMatch(value);
+  if (moreGames != null) return 'Show more (${moreGames[1]})';
+  final itemCount = RegExp(r'^(\d+) шт\.$').firstMatch(value);
+  if (itemCount != null) return '${itemCount[1]} items';
+  final selectedCount = RegExp(r'^(\d+) выбрано$').firstMatch(value);
+  if (selectedCount != null) return '${selectedCount[1]} selected';
+  final completedRange = RegExp(r'^(\d+) из (\d+)$').firstMatch(value);
+  if (completedRange != null) return '${completedRange[1]} of ${completedRange[2]}';
   final time = RegExp(r'^(\d+) ч (\d+) мин$').firstMatch(value);
   if (time != null) return '${time[1]} h ${time[2]} min';
   final mins = RegExp(r'^(\d+) мин$').firstMatch(value);

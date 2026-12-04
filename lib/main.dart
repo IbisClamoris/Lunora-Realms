@@ -8600,7 +8600,7 @@ class _ShellState extends State<Shell> {
                                       else
                                         const SizedBox(width: 16),
                                       const SizedBox(width: 7),
-                                      Text(value),
+                                      Text(_realmTr(value, widget.language)),
                                     ],
                                   ),
                                 ),

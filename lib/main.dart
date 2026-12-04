@@ -7373,8 +7373,8 @@ class _ShellState extends State<Shell> {
           children: [
             Text(
               showAll
-              ? (widget.language == 'en' ? 'COLLECTION' : 'КОЛЛЕКЦИЯ')
-              : (widget.language == 'en' ? 'YOUR WORLDS, YOUR RULES' : 'ТВОИ МИРЫ, ТВОИ ПРАВИЛА')
+              ? (widget.language == 'en' ? 'COLLECTION' : 'КОЛЛЕКЦИЯ'),
+              : (widget.language == 'en' ? 'YOUR WORLDS, YOUR RULES' : 'ТВОИ МИРЫ, ТВОИ ПРАВИЛА'),
               style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 2),
             ),
             const SizedBox(height: 8),
@@ -7383,8 +7383,8 @@ class _ShellState extends State<Shell> {
                 Expanded(
                   child: Text(
                     showAll
-                    ? (widget.language == 'en' ? 'My library' : 'Моя библиотека')
-                    : (widget.language == 'en' ? 'Welcome to Realms' : 'Добро пожаловать в Realms')
+                    ? (widget.language == 'en' ? 'My library' : 'Моя библиотека'),
+                    : (widget.language == 'en' ? 'Welcome to Realms' : 'Добро пожаловать в Realms'),
                     style: TextStyle(
                       color: t.text,
                       fontSize: compact ? 24 : 31,
@@ -7398,10 +7398,15 @@ class _ShellState extends State<Shell> {
                       OutlinedButton.icon(
                         onPressed: () => _searchSteamCatalog(t),
                         icon: ThemeIcon(theme: t, name: 'search', size: 16),
-                        label: Text(_realmTr('Добавить', widget.language)), 
-                        ),
+                        label: Text(_realmTr('Найти в Steam', widget.language)),
+                      ),
+                      FilledButton.icon(
+                        onPressed: () => _addGame(t),
+                        icon: ThemeIcon(theme: t, name: 'add', size: 17),
+                        label: Text(_realmTr('Добавить', widget.language)),
                       ),
                     ],
+                  ),
                   ),
               ],
             ),
@@ -8140,7 +8145,7 @@ _realmTr(_steamError!, widget.language),
                   ? _realmTr('Повторить проверку', widget.language)
                   : (_steamNeedsReconnect
                         ? _realmTr('Подключить заново', widget.language)
-                        : _realmTr('Подключить Steam', widget.language),
+                        : _realmTr('Подключить Steam', widget.language)),
               style: TextStyle(color: t.accent, fontSize: 11),
             ),
           )

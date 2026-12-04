@@ -1421,6 +1421,17 @@ class _WindowControl extends StatelessWidget {
 String _realmTr(String value, String language) {
   if (language != 'en') return value;
   const translations = <String, String>{
+    'за всё время': 'All time',
+    'за $_statisticsPeriodDays дней': 'for $_statisticsPeriodDays days',
+    'Текущая история против такого же отрезка до первой записи': 'Current history compared with the same period before the first entry',
+    'Текущие $_statisticsPeriodDays дней против предыдущих $_statisticsPeriodDays дней': 'Current $_statisticsPeriodDays days vs. the previous $_statisticsPeriodDays days',
+    'Ничего не найдено': 'Nothing found',
+    'Создай героя и привяжи его к игре.': 'Create a character and link them to a game.',
+    'Groq подключён · ${BuildAiService.model}': 'Groq connected · ${BuildAiService.model}',
+    'Подключи Groq API для автоматической сборки персонажей': 'Connect the Groq API to generate character builds automatically',
+    'Настроить': 'Configure',
+    'Подключить': 'Connect',
+
     'Обзор': 'Overview',
     'Библиотека': 'Library',
     'Билды': 'Builds',
@@ -2715,11 +2726,11 @@ class _ShellState extends State<Shell> {
     if (page == 7) return _settings(t);
     final title = nav[page].title;
     final subtitle = switch (page) {
-      2 => 'Сборки персонажей и планы прокачки.',
-      3 => 'Герои и их игровые истории.',
-      4 => 'Заметки и хроники прохождения.',
-      5 => 'Трофеи из твоих игр.',
-      _ => 'Игровое время и статистика.',
+      2 => _realmTr('Сборки персонажей и планы прокачки.', widget.language),
+      3 => _realmTr('Герои и их игровые истории.', widget.language),
+      4 => _realmTr('Заметки и хроники прохождения.', widget.language),
+      5 => _realmTr('Трофеи из твоих игр.', widget.language),
+      _ => _realmTr('Игровое время и статистика.', widget.language),
     };
     return Center(
       child: Column(
@@ -2791,8 +2802,8 @@ class _ShellState extends State<Shell> {
               .where((s) => !s.playedAt.isBefore(periodStart))
               .toList();
           final periodLabel = _statisticsPeriodDays == 0
-              ? 'за всё время'
-              : 'за $_statisticsPeriodDays дней';
+              ? _realmTr('за всё время', widget.language)
+              : _realmTr('за $_statisticsPeriodDays дней', widget.language);
           final firstRecordedDay = sessions.isEmpty
               ? today
               : sessions
@@ -2901,8 +2912,8 @@ class _ShellState extends State<Shell> {
                     .round();
           final comparisonText = previousMinutes == 0
               ? (monthMinutes == 0
-                    ? 'Нет данных для сравнения'
-                    : 'Новая активность')
+                    ? _realmTr('Нет данных для сравнения', widget.language)
+                    : _realmTr('Новая активность', widget.language))
               : '${comparisonPercent! >= 0 ? '+' : ''}$comparisonPercent%';
           final averageSession = monthSessions.isEmpty
               ? 0
@@ -3135,8 +3146,8 @@ class _ShellState extends State<Shell> {
                         const SizedBox(height: 5),
                         Text(
                           _statisticsPeriodDays == 0
-                              ? 'Текущая история против такого же отрезка до первой записи'
-                              : 'Текущие $_statisticsPeriodDays дней против предыдущих $_statisticsPeriodDays дней',
+                              ? _realmTr('Текущая история против такого же отрезка до первой записи', widget.language)
+                              : _realmTr('Текущие $_statisticsPeriodDays дней против предыдущих $_statisticsPeriodDays дней', widget.language),
                           style: TextStyle(color: t.muted, fontSize: 11),
                         ),
                         const SizedBox(height: 14),
@@ -3482,8 +3493,8 @@ class _ShellState extends State<Shell> {
                                   ),
                                   IconButton(
                                     tooltip: _genreSyncBusy
-                                        ? 'Загрузка жанров'
-                                        : 'Загрузить жанры Steam',
+                                        ? _realmTr('Загрузка жанров', widget.language)
+                                        : _realmTr('Загрузить жанры Steam', widget.language),
                                     visualDensity: VisualDensity.compact,
                                     constraints: const BoxConstraints.tightFor(
                                       width: 30,
@@ -4128,8 +4139,8 @@ class _ShellState extends State<Shell> {
                             ),
                             Text(
                               game.steamAppId == null
-                                  ? 'Добавь собственные достижения для этой игры.'
-                                  : 'Синхронизируй Steam или добавь собственные цели.',
+                                  ? _realmTr('Добавь собственные достижения для этой игры.', widget.language)
+                                  : _realmTr('Синхронизируй Steam или добавь собственные цели.', widget.language),
                               textAlign: TextAlign.center,
                               style: TextStyle(color: t.muted, fontSize: 12),
                             ),
@@ -5671,15 +5682,15 @@ class _ShellState extends State<Shell> {
                         const SizedBox(height: 12),
                         Text(
                           allItems.isEmpty
-                              ? 'Здесь пока нет персонажей'
-                              : 'Ничего не найдено',
+                              ? _realmTr('Здесь пока нет персонажей', widget.language)
+                              : _realmTr('Ничего не найдено', widget.language),
                           style: TextStyle(color: t.text, fontSize: 17),
                         ),
                         const SizedBox(height: 6),
                         Text(
                           allItems.isEmpty
-                              ? 'Создай героя и привяжи его к игре.'
-                              : 'Измени поисковый запрос.',
+                              ? _realmTr('Создай героя и привяжи его к игре.', widget.language)
+                              : _realmTr('Измени поисковый запрос.', widget.language),
                           style: TextStyle(color: t.muted, fontSize: 12),
                         ),
                       ],
@@ -7744,15 +7755,15 @@ class _ShellState extends State<Shell> {
                             const SizedBox(height: 10),
                             Text(
                               _showArchivedGames
-                                  ? 'Архив пока пуст'
+                                  ? _realmTr('Архив пока пуст', widget.language)
                                   : 'Ничего не найдено',
                               style: TextStyle(color: t.text, fontSize: 16),
                             ),
                             const SizedBox(height: 5),
                             Text(
                               _showArchivedGames
-                                  ? 'Скрытые игры появятся здесь.'
-                                  : 'Попробуй изменить поисковый запрос.',
+                                  ? _realmTr('Скрытые игры появятся здесь.', widget.language)
+                                  : _realmTr('Попробуй изменить поисковый запрос.', widget.language),
                               style: TextStyle(color: t.muted, fontSize: 12),
                             ),
                           ],
@@ -13490,8 +13501,8 @@ class _ShellState extends State<Shell> {
                   const SizedBox(height: 3),
                   Text(
                     configured
-                        ? 'Groq \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0451\u043d \u00b7 ${BuildAiService.model}'
-                        : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438 Groq API \u0434\u043b\u044f \u0430\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u043e\u0439 \u0441\u0431\u043e\u0440\u043a\u0438 \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u0436\u0435\u0439',
+                        ? _realmTr('Groq подключён · ${BuildAiService.model}', widget.language)
+                        : _realmTr('Подключи Groq API для автоматической сборки персонажей', widget.language),
                     style: TextStyle(color: t.muted, fontSize: 11),
                   ),
                 ],
@@ -13504,8 +13515,8 @@ class _ShellState extends State<Shell> {
               },
               child: Text(
                 configured
-                    ? '\u041d\u0430\u0441\u0442\u0440\u043e\u0438\u0442\u044c'
-                    : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c',
+                    ? _realmTr('Настроить', widget.language)
+                    : _realmTr('Подключить', widget.language),
               ),
             ),
           ],

@@ -2783,7 +2783,7 @@ class _ShellState extends State<Shell> {
                               (0, 'Всё время'),
                             ])
                               ChoiceChip(
-                                label: Text(option.$2),
+                                label: Text(_realmTr(option.$2, _realmCurrentLanguage)),
                                 selected: _statisticsPeriodDays == option.$1,
                                 onSelected: (_) => setState(
                                   () => _statisticsPeriodDays = option.$1,
@@ -3991,7 +3991,8 @@ class _ShellState extends State<Shell> {
   String _achievementDate(int timestamp) {
     final date = DateTime.fromMillisecondsSinceEpoch(timestamp * 1000)
         .toLocal();
-    return 'Получено ${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}';
+    final formatted = '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}';
+    return _realmCurrentLanguage == 'en' ? 'Unlocked $formatted' : 'Получено $formatted';
   }
 
   Future<bool> _syncAchievements(Game game) async {
@@ -4680,7 +4681,7 @@ class _ShellState extends State<Shell> {
                               .map(
                                 (value) => DropdownMenuItem(
                                   value: value,
-                                  child: Text(value),
+                                  child: Text(_realmTr(value, _realmCurrentLanguage)),
                                 ),
                               )
                               .toList(),
@@ -6485,7 +6486,7 @@ class _ShellState extends State<Shell> {
                 ),
               ),
               Text(
-                label,
+                _realmTr(label, _realmCurrentLanguage),
                 style: TextStyle(
                   color: t.muted,
                   fontSize: 9,
@@ -7701,7 +7702,7 @@ class _ShellState extends State<Shell> {
               const SizedBox(height: 12),
               Text(value, style: TextStyle(color: t.text, fontSize: 22)),
               Text(
-                label,
+                _realmTr(label, _realmCurrentLanguage),
                 style: TextStyle(color: t.muted, fontSize: 9, letterSpacing: 1),
               ),
             ],
@@ -11050,7 +11051,7 @@ class _ShellState extends State<Shell> {
       children: [
         SizedBox(
           width: 115,
-          child: Text(label, style: TextStyle(color: t.muted, fontSize: 11)),
+          child: Text(_realmTr(label, _realmCurrentLanguage), style: TextStyle(color: t.muted, fontSize: 11)),
         ),
         Expanded(
           child: Text(value, style: TextStyle(color: t.text, fontSize: 11)),
@@ -11064,7 +11065,7 @@ class _ShellState extends State<Shell> {
       color: t.accent.withValues(alpha: .12),
       borderRadius: BorderRadius.circular(20),
     ),
-    child: Text(label, style: TextStyle(color: t.accent, fontSize: 11)),
+    child: Text(_realmTr(label, _realmCurrentLanguage), style: TextStyle(color: t.accent, fontSize: 11)),
   );
 
   Future<void> _createBuild(Game game, RealmTheme t) =>

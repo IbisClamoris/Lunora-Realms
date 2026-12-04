@@ -7367,8 +7367,8 @@ class _ShellState extends State<Shell> {
           children: [
             Text(
               showAll
-                  ? '\u041a\u041e\u041b\u041b\u0415\u041a\u0426\u0418\u042f'
-                  : '\u0422\u0412\u041e\u0418 \u041c\u0418\u0420\u042b, \u0422\u0412\u041e\u0418 \u041f\u0420\u0410\u0412\u0418\u041b\u0410',
+              ? (widget.language == 'en' ? 'COLLECTION' : 'КОЛЛЕКЦИЯ')
+              : (widget.language == 'en' ? 'YOUR WORLDS, YOUR RULES' : 'ТВОИ МИРЫ, ТВОИ ПРАВИЛА')
               style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 2),
             ),
             const SizedBox(height: 8),
@@ -7377,8 +7377,8 @@ class _ShellState extends State<Shell> {
                 Expanded(
                   child: Text(
                     showAll
-                        ? '\u041c\u043e\u044f \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0430'
-                        : '\u0414\u043e\u0431\u0440\u043e \u043f\u043e\u0436\u0430\u043b\u043e\u0432\u0430\u0442\u044c \u0432 Realms',
+                    ? (widget.language == 'en' ? 'My library' : 'Моя библиотека')
+                    : (widget.language == 'en' ? 'Welcome to Realms' : 'Добро пожаловать в Realms')
                     style: TextStyle(
                       color: t.text,
                       fontSize: compact ? 24 : 31,
@@ -7392,15 +7392,7 @@ class _ShellState extends State<Shell> {
                       OutlinedButton.icon(
                         onPressed: () => _searchSteamCatalog(t),
                         icon: ThemeIcon(theme: t, name: 'search', size: 16),
-                        label: const Text(
-                          '\u041d\u0430\u0439\u0442\u0438 \u0432 Steam',
-                        ),
-                      ),
-                      FilledButton.icon(
-                        onPressed: () => _addGame(t),
-                        icon: ThemeIcon(theme: t, name: 'add', size: 17),
-                        label: const Text(
-                          '\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c',
+                        label: Text(_realmTr('Добавить', widget.language)), 
                         ),
                       ),
                     ],
@@ -8098,8 +8090,8 @@ class _ShellState extends State<Shell> {
               const SizedBox(height: 3),
               Text(
                 _steamProfile == null
-                    ? '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438 \u0430\u043a\u043a\u0430\u0443\u043d\u0442 Steam, \u0447\u0442\u043e\u0431\u044b \u0438\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0443 \u0438 \u0438\u0433\u0440\u043e\u0432\u043e\u0435 \u0432\u0440\u0435\u043c\u044f.'
-                    : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0451\u043d \u0430\u043a\u043a\u0430\u0443\u043d\u0442 ${_steamProfile!.personaName}',
+                ? _realmTr('Подключи аккаунт Steam, чтобы импортировать библиотеку и игровое время.', widget.language)
+                : (widget.language == 'en' ? 'Connected account ${_steamProfile!.personaName}' : 'Подключён аккаунт ${_steamProfile!.personaName}'),
                 style: TextStyle(color: t.muted, fontSize: 11),
               ),
               if (_steamError != null)
@@ -8142,7 +8134,7 @@ class _ShellState extends State<Shell> {
                   ? _realmTr('Повторить проверку', widget.language)
                   : (_steamNeedsReconnect
                         ? '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c \u0437\u0430\u043d\u043e\u0432\u043e'
-                        : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c Steam'),
+                        : _realmTr('Подключить Steam', widget.language),
               style: TextStyle(color: t.accent, fontSize: 11),
             ),
           )
@@ -8156,7 +8148,7 @@ class _ShellState extends State<Shell> {
                 label: Text(_realmTr('Синхронизировать', widget.language)),
               ),
               IconButton(
-                tooltip: '\u041e\u0442\u043a\u043b\u044e\u0447\u0438\u0442\u044c Steam',
+                tooltip: _realmTr('Отключить Steam', widget.language),
                 onPressed: () async {
                   await SteamService.instance.disconnect();
                   if (mounted)
@@ -8665,7 +8657,7 @@ class _ShellState extends State<Shell> {
             final term = controller.text.trim();
             if (term.length < 2) {
               setDialogState(() {
-                error = '\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u0445\u043e\u0442\u044f \u0431\u044b \u0434\u0432\u0430 \u0441\u0438\u043c\u0432\u043e\u043b\u0430.';
+                error = _realmTr('Введите хотя бы два символа.', widget.language);
                 results = [];
                 searched = false;
               });
@@ -8732,7 +8724,7 @@ class _ShellState extends State<Shell> {
                       const SizedBox(width: 8),
                       FilledButton(
                         onPressed: loading ? null : search,
-                        child: const Text('\u041d\u0430\u0439\u0442\u0438'),
+Text(_realmTr('Найти', widget.language))
                       ),
                     ],
                   ),
@@ -8752,8 +8744,8 @@ class _ShellState extends State<Shell> {
                         ? Center(
                             child: Text(
                               searched
-                                  ? '\u041d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d\u043e'
-                                  : '\u0412\u0432\u0435\u0434\u0438 \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0438\u0433\u0440\u044b \u0434\u043b\u044f \u043f\u043e\u0438\u0441\u043a\u0430 \u0432 \u043a\u0430\u0442\u0430\u043b\u043e\u0433\u0435 Steam.',
+                                  ? _realmTr('Ничего не найдено', widget.language)
+                                  : _realmTr('Введи название игры для поиска в каталоге Steam.', widget.language),
                               style: TextStyle(color: t.muted),
                               textAlign: TextAlign.center,
                             ),
@@ -8860,7 +8852,7 @@ class _ShellState extends State<Shell> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('\u0417\u0430\u043a\u0440\u044b\u0442\u044c'),
+Text(_realmTr('Закрыть', widget.language))
               ),
             ],
           );
@@ -9672,7 +9664,7 @@ class _ShellState extends State<Shell> {
                                 TextButton(
                                   onPressed: () => _viewBuild(build, game, t),
                                   child: const Text(
-                                    '\u041e\u0442\u043a\u0440\u044b\u0442\u044c',
+_realmTr('Открыть', widget.language),
                                   ),
                                 ),
                                 TextButton(
@@ -9680,7 +9672,7 @@ class _ShellState extends State<Shell> {
                                       ? null
                                       : () => _editBuild(game, t, build),
                                   child: const Text(
-                                    '\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c',
+_realmTr('Изменить', widget.language),
                                   ),
                                 ),
                               ],
@@ -10326,7 +10318,7 @@ class _ShellState extends State<Shell> {
                               ),
                               if (builds.length >= 2)
                                 IconButton(
-                                  tooltip: '\u0421\u0440\u0430\u0432\u043d\u0438\u0442\u044c \u0431\u0438\u043b\u0434\u044b',
+                                  tooltip: _realmTr('Сравнить билды', widget.language),
                                   onPressed: () => _compareBuilds(t, builds),
                                   icon: Icon(
                                     Icons.compare_arrows,
@@ -10334,7 +10326,7 @@ class _ShellState extends State<Shell> {
                                   ),
                                 ),
                               IconButton(
-                                tooltip: '\u0418\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0431\u0438\u043b\u0434',
+                                tooltip: _realmTr('Импортировать билд', widget.language),
                                 onPressed: () async {
                                   await _importBuild(game);
                                   if (mounted) setState(() => refresh++);

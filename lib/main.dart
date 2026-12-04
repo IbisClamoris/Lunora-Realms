@@ -2164,6 +2164,8 @@ String? _realmDynamicTr(String value) {
     final title = value.substring('Билд "'.length, value.length - '" будет удалён без возможности восстановления.'.length);
     return 'Build "$title" will be permanently deleted.';
   }
+  if (value.startsWith('Ошибка создания копии: ')) return 'Backup creation failed: ${value.substring('Ошибка создания копии: '.length)}';
+  if (value.startsWith('Не удалось восстановить копию: ')) return 'Failed to restore backup: ${value.substring('Не удалось восстановить копию: '.length)}';
   final hoursOnly = RegExp(r'^(\d+) ч$').firstMatch(value);
   if (hoursOnly != null) return '${hoursOnly[1]} h';
   final abbreviatedTime = RegExp(r'^(\d+) ч (\d+) м$').firstMatch(value);
@@ -8530,7 +8532,7 @@ _realmTr(_steamError!, widget.language),
                                   );
                                   if (!launched) {
                                     throw Exception(
-                                      _realmTr('Steam не подтвердил запуск игры.', widget.language),
+                                      _realmTr(_realmTr('Steam не подтвердил запуск игры.', widget.language), widget.language),
                                     );
                                   }
                                 } else if (g.executablePath != null) {
@@ -13707,7 +13709,7 @@ _realmTr('В этой категории пока ничего нет.', widget.
     } catch (error) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(widget.language == 'en' ? 'Backup creation failed: $error' : 'Ошибка создания копии: $error')),
+          SnackBar(content: Text(_realmTr('Ошибка создания копии: ${_realmTr(error.toString().replaceFirst(RegExp(r'^(FormatException|StateError|Exception): '), ''), widget.language)}', widget.language))),
         );
     }
   }
@@ -13839,7 +13841,7 @@ _realmTr('В этой категории пока ничего нет.', widget.
     } catch (error) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(widget.language == 'en' ? 'Failed to restore backup: $error' : 'Не удалось восстановить копию: $error')),
+          SnackBar(content: Text(_realmTr('Не удалось восстановить копию: ${_realmTr(error.toString().replaceFirst(RegExp(r'^(FormatException|StateError|Exception): '), ''), widget.language)}', widget.language))),
         );
     }
   }

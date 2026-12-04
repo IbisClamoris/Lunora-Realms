@@ -2067,6 +2067,8 @@ String _realmTr(String value, String language) {
     'ЗАПИСАНО': 'LOGGED',
     'Steam не подтвердил запуск игры.': 'Steam did not confirm that the game launched.',
     'Подключить аккаунт Steam, чтобы импортировать библиотеку и игровое время.': 'Connect your Steam account to import your library and playtime.',
+    'В этой категории пока ничего нет.': 'Nothing in this category yet.',
+    'Архив содержит недопустимый путь': 'The archive contains an invalid path.',
     'Платформа': 'Platform',
     'Другой PC': 'Other PC',
     'Не привязывать': 'Do not link',
@@ -2168,6 +2170,8 @@ String _realmTr(String value, String language) {
 }
 
 String? _realmDynamicTr(String value) {
+  if (value.startsWith('Ошибка создания копии: ')) return 'Backup creation failed: ${value.substring('Ошибка создания копии: '.length)}';
+  if (value.startsWith('Не удалось восстановить копию: ')) return 'Failed to restore backup: ${value.substring('Не удалось восстановить копию: '.length)}';
   if (value.startsWith('Подключён аккаунт ')) return 'Connected account ${value.substring('Подключён аккаунт '.length)}';
   if (value.startsWith('Новых игр добавлено: ')) return 'New games added: ${value.substring('Новых игр добавлено: '.length)}';
   if (value.startsWith('Билд экспортирован: ')) return 'Build exported: ${value.substring('Билд экспортирован: '.length)}';
@@ -8099,7 +8103,7 @@ class _ShellState extends State<Shell> {
                 Padding(
                   padding: const EdgeInsets.only(top: 5),
                   child: Text(
-                    _steamError!,
+_realmTr(_steamError!, widget.language),
                     style: TextStyle(
                       color: t.dark
                           ? const Color(0xFFFFB4AB)
@@ -10054,7 +10058,7 @@ _realmTr('Изменить', widget.language),
                                               );
                                               if (!launched)
                                                 throw Exception(
-                                                  'Steam не подтвердил запуск игры.',
+_realmTr('Steam не подтвердил запуск игры.', widget.language),
                                                 );
                                             } else if (game.executablePath !=
                                                 null) {
@@ -10489,8 +10493,8 @@ _realmTr('Изменить', widget.language),
                                                         SnackBar(
                                                           content: Text(
                                                             deleted > 0
-                                                                ? '\u0411\u0438\u043b\u0434 \u0443\u0434\u0430\u043b\u0451\u043d'
-                                                                : '\u0411\u0438\u043b\u0434 \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d',
+                                                                ? _realmTr('Билд удалён', widget.language)
+                                                                : _realmTr('Билд не найден', widget.language),
                                                           ),
                                                         ),
                                                       );
@@ -10506,19 +10510,19 @@ _realmTr('Изменить', widget.language),
                                             PopupMenuItem(
                                               value: 'copy',
                                               child: Text(
-                                                '\u0421\u043e\u0437\u0434\u0430\u0442\u044c \u043a\u043e\u043f\u0438\u044e',
+                                                _realmTr('Создать копию', widget.language),
                                               ),
                                             ),
                                             PopupMenuItem(
                                               value: 'export',
                                               child: Text(
-                                                '\u042d\u043a\u0441\u043f\u043e\u0440\u0442 JSON',
+                                                _realmTr('Экспорт JSON', widget.language),
                                               ),
                                             ),
                                             PopupMenuItem(
                                               value: 'delete',
                                               child: Text(
-                                                '\u0423\u0434\u0430\u043b\u0438\u0442\u044c',
+                                                _realmTr('Удалить', widget.language),
                                               ),
                                             ),
                                           ],
@@ -10896,7 +10900,7 @@ _realmTr('Изменить', widget.language),
                                   children: [
                                     _detailChip(
                                       t,
-                                      '${history.length} записей дневника',
+_realmTr('${history.length} записей дневника', widget.language),
                                     ),
                                   ],
                                 ),
@@ -11113,7 +11117,7 @@ _realmTr('Изменить', widget.language),
                 const SizedBox(height: 8),
                 if (filtered.isEmpty)
                   Text(
-                    '\u0412 \u044d\u0442\u043e\u0439 \u043a\u0430\u0442\u0435\u0433\u043e\u0440\u0438\u0438 \u043f\u043e\u043a\u0430 \u043d\u0438\u0447\u0435\u0433\u043e \u043d\u0435\u0442.',
+_realmTr('В этой категории пока ничего нет.', widget.language),
                     style: TextStyle(color: t.muted, fontSize: 12),
                   ),
                 if (filtered.isNotEmpty)

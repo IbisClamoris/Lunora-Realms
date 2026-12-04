@@ -1569,7 +1569,6 @@ String _realmTr(String value, String language) {
     'Скрытое достижение': 'Hidden achievement',
     'Секретное достижение': 'Secret achievement',
     'Собственное': 'Custom',
-    'Описание отсутствует.': 'No description.',
     'Ещё не получено': 'Not yet unlocked',
     'Источник: Steam': 'Source: Steam',
     'Собственное достижение': 'Custom achievement',

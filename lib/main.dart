@@ -1432,6 +1432,26 @@ String _realmTr(String value, String language) {
     return value.replaceFirst('Steam синхронизирован:', 'Steam synced:').replaceFirst('новых игр', 'new games').replaceFirst('обновлено', 'updated').replaceFirst('всего получено', 'total received');
   }
   if (value.startsWith('Редкость')) return value.replaceFirst('Редкость', 'Rarity');
+  if (value.contains(' ч ') && value.contains(' мин')) {
+    return value.replaceAll(' ч ', ' h ').replaceAll(' мин', ' min').replaceAll(' записано за выбранный период', ' logged during the selected period');
+  }
+  if (value.endsWith(' мин')) return value.replaceFirst(' мин', ' min');
+  if (value.endsWith(' ч')) return value.replaceFirst(' ч', ' h');
+  if (value.startsWith('Найдено:')) return value.replaceFirst('Найдено:', 'Found:');
+  if (value.startsWith('Показано:')) return value.replaceFirst('Показано:', 'Showing:');
+  if (value.startsWith('Выбрано:')) return value.replaceFirst('Выбрано:', 'Selected:');
+  if (value.startsWith('Показаны последние')) return value.replaceFirst('Показаны последние', 'Showing the latest').replaceFirst(' из ', ' of ');
+  if (value.startsWith('История развития ·')) return value.replaceFirst('История развития ·', 'Progress history ·').replaceFirst(' версий', ' versions');
+  if (value.startsWith('И ещё ')) return value.replaceFirst('И ещё ', 'And ').replaceFirst(' изменений', ' more changes');
+  if (value.startsWith('Показать ещё (')) return value.replaceFirst('Показать ещё', 'Show more');
+  if (value.endsWith(' выбрано')) return value.replaceFirst(' выбрано', ' selected');
+  if (value.endsWith(' этапа')) return value.replaceFirst(' этапа', ' stages');
+  if (value.endsWith(' шт.')) return value.replaceFirst(' шт.', ' items');
+  if (value.endsWith(' игр')) return value.replaceFirst(' игр', ' games');
+  if (value.startsWith('Изменён:')) return value.replaceFirst('Изменён:', 'Modified:');
+  if (value.startsWith('Обновлено:')) return value.replaceFirst('Обновлено:', 'Updated:');
+  if (value.startsWith('Сохранено ')) return value.replaceFirst('Сохранено ', 'Saved ');
+  if (value.startsWith('Последнее:')) return value.replaceFirst('Последнее:', 'Latest:');
   if (value.startsWith('Синхронизировано достижений:')) return value.replaceFirst('Синхронизировано достижений:', 'Achievements synced:');
   if (value.startsWith('Дата события:')) return value.replaceFirst('Дата события:', 'Event date:');
   if (value.startsWith('Дата получения:')) return value.replaceFirst('Дата получения:', 'Unlock date:');

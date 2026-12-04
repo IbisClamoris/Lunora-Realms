@@ -1491,6 +1491,14 @@ String _realmTr(String value, String language) {
   if (value.startsWith('Билд "') && value.contains(' будет удалён без возможности восстановления.')) {
     return value.replaceFirst('Билд "', 'Build “').replaceFirst('" будет удалён без возможности восстановления.', '” will be permanently deleted.');
   }
+  if (value.startsWith('Удалено игр:')) return value.replaceFirst('Удалено игр:', 'Games deleted:');
+  if (value.startsWith('Добавлено в избранное:')) return value.replaceFirst('Добавлено в избранное:', 'Added to favorites:');
+  if (value.startsWith('Убрано из избранного:')) return value.replaceFirst('Убрано из избранного:', 'Removed from favorites:');
+  if (value.startsWith('Перемещено в архив:')) return value.replaceFirst('Перемещено в архив:', 'Moved to archive:');
+  if (value.startsWith('Возвращено в библиотеку:')) return value.replaceFirst('Возвращено в библиотеку:', 'Restored to library:');
+  if (value.startsWith('Подборка «') && value.endsWith('» создана.')) {
+    return value.replaceFirst('Подборка «', 'Collection “').replaceFirst('» создана.', '” created.');
+  }
   if (value.startsWith('Будет удалено игр:')) {
     return value.replaceFirst('Будет удалено игр:', 'Games to be deleted:').replaceFirst('Вместе с ними удалятся билды, записи дневника, достижения и игровые сессии.', 'Their builds, journal entries, achievements, and play sessions will also be deleted.').replaceFirst('Персонажи сохранятся, но отвяжутся от игр.', 'Characters will remain but be unlinked from the games.').replaceFirst('Это действие нельзя отменить.', 'This action cannot be undone.');
   }

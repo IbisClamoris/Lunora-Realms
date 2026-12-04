@@ -2924,8 +2924,8 @@ class _ShellState extends State<Shell> {
                                         mainAxisAlignment:
                                             MainAxisAlignment.end,
                                         children: [
-                                          Text(
-                                            value == 0 ? '' : '${value}м',
+                                          Text(_realmTr(
+                                            value == 0 ? '' : '${value}м', _realmCurrentLanguage),
                                             style: TextStyle(
                                               color: t.muted,
                                               fontSize: 8,
@@ -2979,10 +2979,10 @@ class _ShellState extends State<Shell> {
                           ),
                         ),
                         const SizedBox(height: 5),
-                        Text(
+                        Text(_realmTr(
                           _statisticsPeriodDays == 0
                               ? 'Текущая история против такого же отрезка до первой записи'
-                              : 'Текущие $_statisticsPeriodDays дней против предыдущих $_statisticsPeriodDays дней',
+                              : 'Текущие $_statisticsPeriodDays дней против предыдущих $_statisticsPeriodDays дней', _realmCurrentLanguage),
                           style: TextStyle(color: t.muted, fontSize: 11),
                         ),
                         const SizedBox(height: 14),
@@ -3122,8 +3122,8 @@ class _ShellState extends State<Shell> {
                                   Row(
                                     children: [
                                       Expanded(
-                                        child: Text(
-                                          game?.title ?? 'Удалённая игра',
+                                        child: Text(_realmTr(
+                                          game?.title ?? 'Удалённая игра', _realmCurrentLanguage),
                                           style: TextStyle(
                                             color: t.text,
                                             fontSize: 12,
@@ -3431,8 +3431,8 @@ class _ShellState extends State<Shell> {
                               dense: true,
                               contentPadding: EdgeInsets.zero,
                               onTap: () => _addPlaySession(t, games, s),
-                              title: Text(
-                                game?.title ?? 'Удалённая игра',
+                              title: Text(_realmTr(
+                                game?.title ?? 'Удалённая игра', _realmCurrentLanguage),
                                 style: TextStyle(color: t.text, fontSize: 12),
                               ),
                               subtitle: Text(
@@ -3750,8 +3750,8 @@ class _ShellState extends State<Shell> {
               _gamePickerFallback(theme, size: 34),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                selected?.title ?? (allowNone ? noneLabel : 'Выбрать игру'),
+              child: Text(_realmTr(
+                selected?.title ?? (allowNone ? noneLabel : 'Выбрать игру'), _realmCurrentLanguage),
                 style: TextStyle(
                   color: selected == null ? theme.muted : theme.text,
                 ),
@@ -3945,10 +3945,10 @@ class _ShellState extends State<Shell> {
                             Text(_realmTr('Пока нет достижений', _realmCurrentLanguage),
                               style: TextStyle(color: t.text, fontSize: 16),
                             ),
-                            Text(
+                            Text(_realmTr(
                               game.steamAppId == null
                                   ? 'Добавь собственные достижения для этой игры.'
-                                  : 'Синхронизируй Steam или добавь собственные цели.',
+                                  : 'Синхронизируй Steam или добавь собственные цели.', _realmCurrentLanguage),
                               textAlign: TextAlign.center,
                               style: TextStyle(color: t.muted, fontSize: 12),
                             ),
@@ -4035,8 +4035,8 @@ class _ShellState extends State<Shell> {
                     spacing: 10,
                     runSpacing: 4,
                     children: [
-                      Text(
-                        item.achieved ? 'Получено' : 'Не получено',
+                      Text(_realmTr(
+                        item.achieved ? 'Получено' : 'Не получено', _realmCurrentLanguage),
                         style: TextStyle(
                           color: item.achieved ? t.accent : t.muted,
                           fontSize: 10,
@@ -4153,8 +4153,8 @@ class _ShellState extends State<Shell> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, update) => AlertDialog(
           backgroundColor: t.surface,
-          title: Text(
-            existing == null ? 'Новое достижение' : 'Изменить достижение',
+          title: Text(_realmTr(
+            existing == null ? 'Новое достижение' : 'Изменить достижение', _realmCurrentLanguage),
             style: TextStyle(color: t.text),
           ),
           content: SizedBox(
@@ -4410,8 +4410,8 @@ class _ShellState extends State<Shell> {
                             const SizedBox(height: 6),
                             FutureBuilder<Game?>(
                               future: GameStore.instance.game(entry.gameId),
-                              builder: (context, s) => Text(
-                                s.data?.title ?? 'Загрузка игры…',
+                              builder: (context, s) => Text(_realmTr(
+                                s.data?.title ?? 'Загрузка игры…', _realmCurrentLanguage),
                                 style: TextStyle(color: t.accent, fontSize: 11),
                               ),
                             ),
@@ -4556,8 +4556,8 @@ class _ShellState extends State<Shell> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, update) => AlertDialog(
           backgroundColor: t.surface,
-          title: Text(
-            entry == null ? 'Новая запись' : 'Редактировать запись',
+          title: Text(_realmTr(
+            entry == null ? 'Новая запись' : 'Редактировать запись', _realmCurrentLanguage),
             style: TextStyle(color: t.text),
           ),
           content: SizedBox(
@@ -4681,10 +4681,10 @@ class _ShellState extends State<Shell> {
                                                     color: t.text,
                                                   ),
                                                 ),
-                                                subtitle: Text(
+                                                subtitle: Text(_realmTr(
                                                   c.role.isEmpty
                                                       ? 'Без роли'
-                                                      : c.role,
+                                                      : c.role, _realmCurrentLanguage),
                                                   style: TextStyle(
                                                     color: t.muted,
                                                     fontSize: 11,
@@ -4747,12 +4747,12 @@ class _ShellState extends State<Shell> {
                             Icon(Icons.person_outline, color: t.accent),
                             const SizedBox(width: 10),
                             Expanded(
-                              child: Text(
+                              child: Text(_realmTr(
                                 characters
                                         .where((c) => c.id == characterId)
                                         .firstOrNull
                                         ?.name ??
-                                    'Без персонажа',
+                                    'Без персонажа', _realmCurrentLanguage),
                                 style: TextStyle(
                                   color: characterId == null ? t.muted : t.text,
                                 ),
@@ -4866,8 +4866,8 @@ class _ShellState extends State<Shell> {
                               : Icons.insert_drive_file,
                           color: t.accent,
                         ),
-                        title: Text(
-                          e.value['name'] ?? 'Вложение',
+                        title: Text(_realmTr(
+                          e.value['name'] ?? 'Вложение', _realmCurrentLanguage),
                           style: TextStyle(color: t.text, fontSize: 12),
                         ),
                         trailing: IconButton(
@@ -5272,12 +5272,12 @@ class _ShellState extends State<Shell> {
                                     : Icons.warning_amber_rounded,
                                 color: t.accent,
                               ),
-                              title: Text(
-                                a['name'] as String? ?? 'Файл',
+                              title: Text(_realmTr(
+                                a['name'] as String? ?? 'Файл', _realmCurrentLanguage),
                                 style: TextStyle(color: t.text),
                               ),
-                              subtitle: Text(
-                                exists ? 'Файл прикреплён' : 'Файл недоступен',
+                              subtitle: Text(_realmTr(
+                                exists ? 'Файл прикреплён' : 'Файл недоступен', _realmCurrentLanguage),
                                 style: TextStyle(color: t.muted, fontSize: 11),
                               ),
                             ),
@@ -5463,17 +5463,17 @@ class _ShellState extends State<Shell> {
                       children: [
                         ThemeIcon(theme: t, name: 'diary', size: 38),
                         const SizedBox(height: 12),
-                        Text(
+                        Text(_realmTr(
                           allItems.isEmpty
                               ? 'Здесь пока нет персонажей'
-                              : 'Ничего не найдено',
+                              : 'Ничего не найдено', _realmCurrentLanguage),
                           style: TextStyle(color: t.text, fontSize: 17),
                         ),
                         const SizedBox(height: 6),
-                        Text(
+                        Text(_realmTr(
                           allItems.isEmpty
                               ? 'Создай героя и привяжи его к игре.'
-                              : 'Измени поисковый запрос.',
+                              : 'Измени поисковый запрос.', _realmCurrentLanguage),
                           style: TextStyle(color: t.muted, fontSize: 12),
                         ),
                       ],
@@ -5542,8 +5542,8 @@ class _ShellState extends State<Shell> {
                                             fontWeight: FontWeight.w600,
                                           ),
                                         ),
-                                        Text(
-                                          c.role.isEmpty ? 'Без роли' : c.role,
+                                        Text(_realmTr(
+                                          c.role.isEmpty ? 'Без роли' : c.role, _realmCurrentLanguage),
                                           style: TextStyle(
                                             color: t.muted,
                                             fontSize: 11,
@@ -5559,8 +5559,8 @@ class _ShellState extends State<Shell> {
                                 future: c.gameId == null
                                     ? Future.value(null)
                                     : GameStore.instance.game(c.gameId!),
-                                builder: (context, s) => Text(
-                                  s.data?.title ?? 'Игра не привязана',
+                                builder: (context, s) => Text(_realmTr(
+                                  s.data?.title ?? 'Игра не привязана', _realmCurrentLanguage),
                                   style: TextStyle(
                                     color: t.accent,
                                     fontSize: 11,
@@ -5725,8 +5725,8 @@ class _ShellState extends State<Shell> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, update) => AlertDialog(
           backgroundColor: t.surface,
-          title: Text(
-            character == null ? 'Новый персонаж' : 'Редактировать персонажа',
+          title: Text(_realmTr(
+            character == null ? 'Новый персонаж' : 'Редактировать персонажа', _realmCurrentLanguage),
             style: TextStyle(color: t.text),
           ),
           content: SizedBox(
@@ -6227,8 +6227,8 @@ class _ShellState extends State<Shell> {
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
-                                      subtitle: Text(
-                                        '${BuildEngine.byId(b.schemaId).name} · $versionCount ${versionCount == 1 ? 'версия' : 'версии'}',
+                                      subtitle: Text(_realmTr(
+                                        '${BuildEngine.byId(b.schemaId).name} · $versionCount ${versionCount == 1 ? 'версия' : 'версии'}', _realmCurrentLanguage),
                                         style: TextStyle(
                                           color: t.muted,
                                           fontSize: 11,
@@ -6838,12 +6838,12 @@ class _ShellState extends State<Shell> {
                                 ),
                               ),
                               const SizedBox(height: 8),
-                              Text(
+                              Text(_realmTr(
                                 [
                                   if (featured.genre.isNotEmpty) featured.genre,
                                   featured.platform,
                                   '${(featured.playtimeMinutes ?? 0) ~/ 60} ч в игре',
-                                ].join('  ·  '),
+                                ].join('  ·  '), _realmCurrentLanguage),
                                 maxLines: 2,
                                 style: TextStyle(
                                   color: t.text.withValues(alpha: .82),
@@ -7143,8 +7143,8 @@ class _ShellState extends State<Shell> {
                         _selectionMode ? Icons.close : Icons.checklist,
                         size: 17,
                       ),
-                      label: Text(
-                        _selectionMode ? 'Отменить выбор' : 'Выбрать игры',
+                      label: Text(_realmTr(
+                        _selectionMode ? 'Отменить выбор' : 'Выбрать игры', _realmCurrentLanguage),
                       ),
                     ),
                     if (_selectionMode) ...[
@@ -7193,8 +7193,8 @@ class _ShellState extends State<Shell> {
                                   : Icons.archive_outlined,
                               size: 16,
                             ),
-                            label: Text(
-                              _showArchivedGames ? 'В библиотеку' : 'В архив',
+                            label: Text(_realmTr(
+                              _showArchivedGames ? 'В библиотеку' : 'В архив', _realmCurrentLanguage),
                             ),
                           ),
                           OutlinedButton.icon(
@@ -7233,8 +7233,8 @@ class _ShellState extends State<Shell> {
                             : Icons.videogame_asset_outlined,
                         size: 17,
                       ),
-                      label: Text(
-                        _showArchivedGames ? 'Архив' : 'Основная библиотека',
+                      label: Text(_realmTr(
+                        _showArchivedGames ? 'Архив' : 'Основная библиотека', _realmCurrentLanguage),
                       ),
                       onSelected: (value) => setState(() {
                         _showArchivedGames = value;
@@ -7314,8 +7314,8 @@ class _ShellState extends State<Shell> {
                         () => _showLibraryFilters = !_showLibraryFilters,
                       ),
                       icon: const Icon(Icons.tune, size: 17),
-                      label: Text(
-                        _showLibraryFilters ? 'Скрыть фильтры' : 'Фильтры',
+                      label: Text(_realmTr(
+                        _showLibraryFilters ? 'Скрыть фильтры' : 'Фильтры', _realmCurrentLanguage),
                       ),
                       style: OutlinedButton.styleFrom(
                         visualDensity: VisualDensity.compact,
@@ -7507,17 +7507,17 @@ class _ShellState extends State<Shell> {
                               size: 32,
                             ),
                             const SizedBox(height: 10),
-                            Text(
+                            Text(_realmTr(
                               _showArchivedGames
                                   ? 'Архив пока пуст'
-                                  : 'Ничего не найдено',
+                                  : 'Ничего не найдено', _realmCurrentLanguage),
                               style: TextStyle(color: t.text, fontSize: 16),
                             ),
                             const SizedBox(height: 5),
-                            Text(
+                            Text(_realmTr(
                               _showArchivedGames
                                   ? 'Скрытые игры появятся здесь.'
-                                  : 'Попробуй изменить поисковый запрос.',
+                                  : 'Попробуй изменить поисковый запрос.', _realmCurrentLanguage),
                               style: TextStyle(color: t.muted, fontSize: 12),
                             ),
                           ],
@@ -8016,10 +8016,10 @@ class _ShellState extends State<Shell> {
                             color: t.accent,
                           ),
                           const SizedBox(width: 4),
-                          Text(
+                          Text(_realmTr(
                             g.playtimeMinutes! >= 60
                                 ? '${g.playtimeMinutes! ~/ 60} ч ${g.playtimeMinutes! % 60} мин'
-                                : '${g.playtimeMinutes} мин',
+                                : '${g.playtimeMinutes} мин', _realmCurrentLanguage),
                             style: TextStyle(color: t.muted, fontSize: 10),
                           ),
                         ],
@@ -8029,8 +8029,8 @@ class _ShellState extends State<Shell> {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(
-                            g.isFavorite ? 'В избранном' : ' ',
+                          child: Text(_realmTr(
+                            g.isFavorite ? 'В избранном' : ' ', _realmCurrentLanguage),
                             style: TextStyle(color: t.accent, fontSize: 10),
                           ),
                         ),
@@ -8136,10 +8136,10 @@ class _ShellState extends State<Shell> {
                           itemBuilder: (_) => [
                             PopupMenuItem(
                               value: 'set',
-                              child: Text(
+                              child: Text(_realmTr(
                                 g.executablePath == null
                                     ? 'Выбрать EXE-файл'
-                                    : 'Изменить EXE-файл',
+                                    : 'Изменить EXE-файл', _realmCurrentLanguage),
                               ),
                             ),
                             if (g.executablePath != null)
@@ -8423,12 +8423,12 @@ class _ShellState extends State<Shell> {
                                           ),
                                         ),
                                         const SizedBox(height: 3),
-                                        Text(
+                                        Text(_realmTr(
                                           'AppID ' +
                                               item.appId.toString() +
                                               (item.price == null
                                                   ? ''
-                                                  : ' В· ' + item.price!),
+                                                  : ' В· ' + item.price!), _realmCurrentLanguage),
                                           style: TextStyle(
                                             color: t.muted,
                                             fontSize: 11,
@@ -8546,13 +8546,13 @@ class _ShellState extends State<Shell> {
     });
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(switch (action) {
+        content: Text(_realmTr(switch (action) {
           'delete' => 'Удалено игр: ${selected.length}',
           'favorite' => 'Добавлено в избранное: ${selected.length}',
           'unfavorite' => 'Убрано из избранного: ${selected.length}',
           'archive' => 'Перемещено в архив: ${selected.length}',
           _ => 'Возвращено в библиотеку: ${selected.length}',
-        }),
+        }, _realmCurrentLanguage)),
       ),
     );
   }
@@ -9227,8 +9227,8 @@ class _ShellState extends State<Shell> {
                               ),
                             ),
                             const SizedBox(height: 4),
-                            Text(
-                              game?.title ?? 'Игра удалена',
+                            Text(_realmTr(
+                              game?.title ?? 'Игра удалена', _realmCurrentLanguage),
                               style: TextStyle(color: t.muted, fontSize: 11),
                             ),
                             const SizedBox(height: 7),
@@ -9724,10 +9724,10 @@ class _ShellState extends State<Shell> {
                                             ? Icons.star
                                             : Icons.star_border,
                                       ),
-                                      label: Text(
+                                      label: Text(_realmTr(
                                         game.isFavorite
                                             ? 'Убрать из избранного'
-                                            : 'В избранное',
+                                            : 'В избранное', _realmCurrentLanguage),
                                       ),
                                     ),
                                     if (game.steamAppId != null)
@@ -9762,10 +9762,10 @@ class _ShellState extends State<Shell> {
                                       size: 17,
                                     ),
                                     const SizedBox(width: 7),
-                                    Text(
+                                    Text(_realmTr(
                                       game.playtimeMinutes == null
                                           ? 'Время игры не синхронизировано'
-                                          : 'В Steam: ${game.playtimeMinutes! ~/ 60} ч ${game.playtimeMinutes! % 60} мин',
+                                          : 'В Steam: ${game.playtimeMinutes! ~/ 60} ч ${game.playtimeMinutes! % 60} мин', _realmCurrentLanguage),
                                       style: TextStyle(
                                         color: t.muted,
                                         fontSize: 12,
@@ -10524,10 +10524,10 @@ class _ShellState extends State<Shell> {
                                           padding: const EdgeInsets.only(
                                             top: 6,
                                           ),
-                                          child: Text(
+                                          child: Text(_realmTr(
                                             linked.isEmpty
                                                 ? 'Нет привязанных билдов'
-                                                : 'Билды: ${linked.map((b) => b.title).join(', ')}',
+                                                : 'Билды: ${linked.map((b) => b.title).join(', _realmCurrentLanguage), ')}',
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
@@ -10751,10 +10751,10 @@ class _ShellState extends State<Shell> {
                                     color: a.achieved ? t.accent : t.muted,
                                     size: 18,
                                   ),
-                            title: Text(
+                            title: Text(_realmTr(
                               a.hidden && !a.achieved
                                   ? 'Скрытое достижение'
-                                  : a.title,
+                                  : a.title, _realmCurrentLanguage),
                               style: TextStyle(
                                 color: t.text,
                                 fontSize: 11,
@@ -10763,14 +10763,14 @@ class _ShellState extends State<Shell> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            subtitle: Text(
+                            subtitle: Text(_realmTr(
                               a.hidden && !a.achieved
                                   ? 'Секретное достижение'
                                   : (a.description.isEmpty
                                         ? (a.source == 'steam'
                                               ? 'Steam'
                                               : 'Собственное')
-                                        : a.description),
+                                        : a.description), _realmCurrentLanguage),
                               style: TextStyle(color: t.muted, fontSize: 9),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -10850,8 +10850,8 @@ class _ShellState extends State<Shell> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: t.surface,
-        title: Text(
-          a.hidden && !a.achieved ? 'Скрытое достижение' : a.title,
+        title: Text(_realmTr(
+          a.hidden && !a.achieved ? 'Скрытое достижение' : a.title, _realmCurrentLanguage),
           style: TextStyle(color: t.text),
         ),
         content: SizedBox(
@@ -10871,17 +10871,17 @@ class _ShellState extends State<Shell> {
                   ),
                 ),
               const SizedBox(height: 12),
-              Text(
+              Text(_realmTr(
                 a.hidden && !a.achieved
                     ? 'Описание скрыто до получения достижения.'
                     : (a.description.isEmpty
                           ? 'Описание отсутствует.'
-                          : a.description),
+                          : a.description), _realmCurrentLanguage),
                 style: TextStyle(color: t.muted),
               ),
               const SizedBox(height: 10),
-              Text(
-                a.achieved ? 'Получено' : 'Ещё не получено',
+              Text(_realmTr(
+                a.achieved ? 'Получено' : 'Ещё не получено', _realmCurrentLanguage),
                 style: TextStyle(
                   color: a.achieved ? t.accent : t.muted,
                   fontWeight: FontWeight.w600,
@@ -10895,10 +10895,10 @@ class _ShellState extends State<Shell> {
                 Text(_realmTr('Редкость: ${a.rarity!.toStringAsFixed(1)}%', _realmCurrentLanguage),
                   style: TextStyle(color: t.muted, fontSize: 11),
                 ),
-              Text(
+              Text(_realmTr(
                 a.source == 'steam'
                     ? 'Источник: Steam'
-                    : 'Собственное достижение',
+                    : 'Собственное достижение', _realmCurrentLanguage),
                 style: TextStyle(color: t.muted, fontSize: 11),
               ),
               if (character != null) ...[
@@ -11213,8 +11213,8 @@ class _ShellState extends State<Shell> {
         ],
       ),
     );
-    Widget textValue(String value) => SelectableText(
-      value.trim().isEmpty ? 'Пока не заполнено' : value,
+    Widget textValue(String value) => SelectableText(_realmTr(
+      value.trim().isEmpty ? 'Пока не заполнено' : value, _realmCurrentLanguage),
       style: TextStyle(
         color: value.trim().isEmpty ? t.muted : t.text,
         fontSize: 13,
@@ -11330,10 +11330,10 @@ class _ShellState extends State<Shell> {
                           Row(
                             children: [
                               Expanded(
-                                child: Text(
+                                child: Text(_realmTr(
                                   phase['title']?.toString().isNotEmpty == true
                                       ? phase['title'].toString()
-                                      : 'Этап ${entry.key + 1}',
+                                      : 'Этап ${entry.key + 1}', _realmCurrentLanguage),
                                   style: TextStyle(
                                     color: phase['completed'] == true
                                         ? t.muted
@@ -11462,8 +11462,8 @@ class _ShellState extends State<Shell> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  Text(
-                    '${game?.title ?? 'Игра'} · ${schema.name}',
+                  Text(_realmTr(
+                    '${game?.title ?? 'Игра'} · ${schema.name}', _realmCurrentLanguage),
                     style: TextStyle(color: t.muted, fontSize: 11),
                   ),
                 ],
@@ -11933,10 +11933,10 @@ class _ShellState extends State<Shell> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              Text(_realmTr(
                 configured
                     ? 'Ключ уже сохранён. Введи новый, чтобы заменить его.'
-                    : 'Добавь свой API-ключ Groq. Он будет храниться в защищённом хранилище устройства.',
+                    : 'Добавь свой API-ключ Groq. Он будет храниться в защищённом хранилище устройства.', _realmCurrentLanguage),
                 style: TextStyle(color: t.muted, fontSize: 12),
               ),
               const SizedBox(height: 12),
@@ -12262,8 +12262,8 @@ class _ShellState extends State<Shell> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      existing == null ? 'Новый билд' : 'Редактирование билда',
+                    Text(_realmTr(
+                      existing == null ? 'Новый билд' : 'Редактирование билда', _realmCurrentLanguage),
                       style: TextStyle(
                         color: t.text,
                         fontSize: 19,
@@ -13068,8 +13068,8 @@ class _ShellState extends State<Shell> {
                   Navigator.pop(dialogContext, true);
                 }
               },
-              child: Text(
-                existing == null ? 'Сохранить билд' : 'Сохранить изменения',
+              child: Text(_realmTr(
+                existing == null ? 'Сохранить билд' : 'Сохранить изменения', _realmCurrentLanguage),
               ),
             ),
           ],

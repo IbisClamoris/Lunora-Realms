@@ -2154,7 +2154,7 @@ String _realmTr(String value, String language) {
 }
 
 String? _realmDynamicTr(String value) {
-  final characterDelete = RegExp(r'^«(.+)» будет удалён без возможности восстановления из приложения\\. Связанные билды и записи игры останутся\\. Продолжить\\?$').firstMatch(value);
+  final characterDelete = RegExp(r'^«(.+)» будет удалён без возможности восстановления из приложения\. Связанные билды и записи игры останутся\. Продолжить\?$').firstMatch(value);
   if (characterDelete != null) return '"${characterDelete[1]}" will be removed from the app. Its linked builds and game entries will remain. Continue?';
   final periodComparison = RegExp(r'^Текущие (\d+) дней против предыдущих (\d+) дней$').firstMatch(value);
   if (periodComparison != null) return 'Current ${periodComparison[1]} days vs. the previous ${periodComparison[2]} days';

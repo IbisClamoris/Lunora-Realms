@@ -8281,8 +8281,8 @@ class _ShellState extends State<Shell> {
                           const SizedBox(width: 4),
                           Text(
                             g.playtimeMinutes! >= 60
-                                ? '${g.playtimeMinutes! ~/ 60} ч ${g.playtimeMinutes! % 60} мин'
-                                : '${g.playtimeMinutes} мин',
+                                ? (widget.language == 'en' ? '${g.playtimeMinutes! ~/ 60} h ${g.playtimeMinutes! % 60} min' : '${g.playtimeMinutes! ~/ 60} ч ${g.playtimeMinutes! % 60} мин')
+                                : (widget.language == 'en' ? '${g.playtimeMinutes} min' : '${g.playtimeMinutes} мин'),
                             style: TextStyle(color: t.muted, fontSize: 10),
                           ),
                         ],
@@ -10007,8 +10007,8 @@ class _ShellState extends State<Shell> {
                                       ),
                                       label: Text(
                                         game.isFavorite
-                                            ? 'Убрать из избранного'
-                                            : 'В избранное',
+                                            ? _realmTr('Убрать из избранного', widget.language)
+                                            : _realmTr('В избранное', widget.language),
                                       ),
                                     ),
                                     if (game.steamAppId != null)
@@ -10045,8 +10045,8 @@ class _ShellState extends State<Shell> {
                                     const SizedBox(width: 7),
                                     Text(
                                       game.playtimeMinutes == null
-                                          ? 'Время игры не синхронизировано'
-                                          : 'В Steam: ${game.playtimeMinutes! ~/ 60} ч ${game.playtimeMinutes! % 60} мин',
+                                          ? _realmTr('Время игры не синхронизировано', widget.language)
+                                          : (widget.language == 'en' ? 'On Steam: ${game.playtimeMinutes! ~/ 60} h ${game.playtimeMinutes! % 60} min' : 'В Steam: ${game.playtimeMinutes! ~/ 60} ч ${game.playtimeMinutes! % 60} мин'),
                                       style: TextStyle(
                                         color: t.muted,
                                         fontSize: 12,
@@ -13501,7 +13501,7 @@ class _ShellState extends State<Shell> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '\u0418\u0418-\u0433\u0435\u043d\u0435\u0440\u0430\u0442\u043e\u0440 \u0431\u0438\u043b\u0434\u043e\u0432',
+                    widget.language == 'en' ? 'AI build generator' : 'ИИ-генератор билдов',
                     style: TextStyle(
                       color: t.text,
                       fontWeight: FontWeight.w600,

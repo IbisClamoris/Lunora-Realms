@@ -1840,10 +1840,10 @@ String _realmTr(String value, String language) {
     return "Could not generate the build: ${value.substring('Не удалось составить билд: '.length)}";
   }
   if (value.startsWith('Ошибка Groq API (')) {
-    return 'Groq API error (${value.substring('Ошибка Groq API ('.length)}';
+    return "Groq API error (${value.substring('Ошибка Groq API ('.length)}";
   }
   if (value.startsWith('Поиск игровых источников вернул HTTP ')) {
-    return 'Game source search returned HTTP ${value.substring('Поиск игровых источников вернул HTTP '.length)}';
+    return "Game source search returned HTTP ${value.substring('Поиск игровых источников вернул HTTP '.length)}";
   }
   return translations[value] ?? extraTranslations[value] ?? remainingTranslations[value] ?? value;
 }

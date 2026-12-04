@@ -2154,6 +2154,8 @@ String _realmTr(String value, String language) {
 }
 
 String? _realmDynamicTr(String value) {
+  final characterDelete = RegExp(r'^«(.+)» будет удалён без возможности восстановления из приложения\\. Связанные билды и записи игры останутся\\. Продолжить\\?$').firstMatch(value);
+  if (characterDelete != null) return '"${characterDelete[1]}" will be removed from the app. Its linked builds and game entries will remain. Continue?';
   final periodComparison = RegExp(r'^Текущие (\d+) дней против предыдущих (\d+) дней$').firstMatch(value);
   if (periodComparison != null) return 'Current ${periodComparison[1]} days vs. the previous ${periodComparison[2]} days';
   final stageLabel = RegExp(r'^Этап (\d+)$').firstMatch(value);
@@ -10469,9 +10471,7 @@ _realmTr('Steam не подтвердил запуск игры.', widget.langua
                                                                 dialogContext,
                                                                 false,
                                                               ),
-                                                          child: const Text(
-                                                            '\u041e\u0442\u043c\u0435\u043d\u0430',
-                                                          ),
+                                                          child: Text(_realmTr('Отмена', widget.language)),
                                                         ),
                                                         FilledButton(
                                                           onPressed: () =>
@@ -10479,9 +10479,7 @@ _realmTr('Steam не подтвердил запуск игры.', widget.langua
                                                                 dialogContext,
                                                                 true,
                                                               ),
-                                                          child: const Text(
-                                                            '\u0423\u0434\u0430\u043b\u0438\u0442\u044c',
-                                                          ),
+                                                          child: Text(_realmTr('Удалить', widget.language)),
                                                         ),
                                                       ],
                                                     ),
@@ -11065,7 +11063,7 @@ _realmTr('${history.length} записей дневника', widget.language),
                   ],
                 ),
                 Text(
-                  '\u041f\u043e\u043b\u0443\u0447\u0435\u043d\u043e $unlocked \u0438\u0437 ${achievements.length}',
+                  _realmTr('Получено $unlocked из ${achievements.length}', widget.language),
                   style: TextStyle(color: t.muted, fontSize: 12),
                 ),
                 if (achievements.isNotEmpty) ...[
@@ -12146,7 +12144,7 @@ _realmTr('В этой категории пока ничего нет.', widget.
     try {
       final path = picked.first.path;
       if (path == null)
-        throw const FormatException(
+        throw FormatException(
           _realmTr('Не удалось прочитать файл', widget.language),
         );
       final payload = jsonDecode(await File(path).readAsString());
@@ -12154,7 +12152,7 @@ _realmTr('В этой категории пока ничего нет.', widget.
           payload['format'] != 'lunora-realms-build' ||
           payload['version'] != 1 ||
           payload['data'] is! Map)
-        throw const FormatException(
+        throw FormatException(
           _realmTr('Неподдерживаемый формат билда', widget.language),
         );
       final schema = BuildEngine.byId(payload['schemaId']?.toString() ?? '');
@@ -12164,7 +12162,7 @@ _realmTr('В этой категории пока ничего нет.', widget.
         ),
       );
       if (BuildEngine.validate(schema, values).isNotEmpty)
-        throw const FormatException(
+        throw FormatException(
           _realmTr('Отсутствует название билда', widget.language),
         );
       await GameStore.instance.addBuild(
@@ -12286,7 +12284,7 @@ _realmTr('В этой категории пока ничего нет.', widget.
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                f.label,
+                                _realmTr(f.label, widget.language),
                                 style: TextStyle(color: t.accent, fontSize: 11),
                               ),
                               Row(

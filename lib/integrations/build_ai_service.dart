@@ -104,19 +104,23 @@ class BuildAiService {
         '$gameTitle official guide build progression skills stats items',
       );
       if (sources.isEmpty) {
-        searchNotice = 'Поиск не вернул результатов. Не утверждай, что факты проверены по интернету.';
+        searchNotice = language == 'en'
+            ? 'The search returned no results. Do not claim that facts were verified online.'
+            : 'Поиск не вернул результатов. Не утверждай, что факты проверены по интернету.';
       }
     } catch (error) {
       searchNotice =
-          'Автоматический поиск временно недоступен: $error. Не утверждай, что факты проверены по интернету.';
+          language == 'en'
+              ? 'Automatic search is temporarily unavailable: $error. Do not claim that facts were verified online.'
+              : 'Автоматический поиск временно недоступен: $error. Не утверждай, что факты проверены по интернету.';
     }
 
     final sourceContext = sources.isEmpty
-        ? 'Надёжные результаты поиска не получены.'
+        ? (language == 'en' ? 'No reliable search results were found.' : 'Надёжные результаты поиска не получены.')
         : sources
               .map(
                 (s) =>
-                    '- ${s['title']}\n  URL: ${s['url']}\n  Фрагмент: ${s['snippet']}',
+                    '- ${s['title']}\n  URL: ${s['url']}\n  ${language == 'en' ? 'Snippet' : 'Фрагмент'}: ${s['snippet']}',
               )
               .join('\n');
 

@@ -1476,18 +1476,12 @@ String _realmTr(String value, String language) {
 
     'Описание скрыто до получения достижения.': 'Description is hidden until the achievement is unlocked.',
     'Описание отсутствует.': 'No description available.',
-    'Этап ${entry.key + 1}': 'Stage ${entry.key + 1}',
     'Дневник прохождения': 'Playthrough journal',
-    'Билды: ${linked.map((b) => b.title).join(', ')}': 'Builds: ${linked.map((b) => b.title).join(', ')}',
 
     'за всё время': 'All time',
-    'за $_statisticsPeriodDays дней': 'for $_statisticsPeriodDays days',
     'Текущая история против такого же отрезка до первой записи': 'Current history compared with the same period before the first entry',
-    'Текущие $_statisticsPeriodDays дней против предыдущих $_statisticsPeriodDays дней': 'Current $_statisticsPeriodDays days vs. the previous $_statisticsPeriodDays days',
     'Ничего не найдено': 'Nothing found',
     'Создай героя и привяжи его к игре.': 'Create a character and link them to a game.',
-    'Groq подключён · ${BuildAiService.model}': 'Groq connected · ${BuildAiService.model}',
-    _realmTr('Подключи Groq API для автоматической сборки персонажей', widget.language): 'Connect the Groq API to generate character builds automatically',
     'Настроить': 'Configure',
     'Подключить': 'Connect',
 

@@ -2154,6 +2154,8 @@ String _realmTr(String value, String language) {
 }
 
 String? _realmDynamicTr(String value) {
+  final periodComparison = RegExp(r'^Текущие (\\d+) дней против предыдущих (\\d+) дней$').firstMatch(value);
+  if (periodComparison != null) return 'Current ${periodComparison[1]} days vs. the previous ${periodComparison[2]} days';
   final stageLabel = RegExp(r'^Этап (\d+)$').firstMatch(value);
   if (stageLabel != null) return 'Stage ${stageLabel[1]}';
   if (value.startsWith('Билды: ')) return 'Builds: ${value.substring('Билды: '.length)}';

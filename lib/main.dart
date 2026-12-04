@@ -2066,6 +2066,7 @@ String _realmTr(String value, String language) {
     'СРЕДНЯЯ СЕССИЯ': 'AVERAGE SESSION',
     'ЗАПИСАНО': 'LOGGED',
     'Steam не подтвердил запуск игры.': 'Steam did not confirm that the game launched.',
+    'Подключить аккаунт Steam, чтобы импортировать библиотеку и игровое время.': 'Connect your Steam account to import your library and playtime.',
     'Платформа': 'Platform',
     'Другой PC': 'Other PC',
     'Не привязывать': 'Do not link',
@@ -8571,7 +8572,7 @@ class _ShellState extends State<Shell> {
                       ],
                     ),
                     PopupMenuButton<String>(
-                      tooltip: '\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c \u0441\u0442\u0430\u0442\u0443\u0441 \u0438\u0433\u0440\u044b',
+                      tooltip: _realmTr('Изменить статус игры', widget.language),
                       onSelected: (value) async {
                         if (g.id == null || value == g.status) return;
                         await GameStore.instance.updateStatus(g.id!, value);
@@ -8710,7 +8711,7 @@ class _ShellState extends State<Shell> {
                           autofocus: true,
                           style: TextStyle(color: t.text),
                           decoration: InputDecoration(
-                            hintText: '\u041d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0438\u0433\u0440\u044b',
+                            hintText: _realmTr('Название игры', widget.language),
                             prefixIcon: const Icon(Icons.search),
                             filled: true,
                             fillColor: t.panel,
@@ -10429,7 +10430,7 @@ _realmTr('Изменить', widget.language),
                                                 GameBuild(
                                                   gameId: build.gameId,
                                                   title:
-                                                      '${build.title} (\u043a\u043e\u043f\u0438\u044f)',
+                                                  title: '${build.title} (${widget.language == 'en' ? 'copy' : 'копия'})',
                                                   schemaId: build.schemaId,
                                                   data: build.data,
                                                   updatedAt: DateTime.now(),
@@ -12103,7 +12104,7 @@ _realmTr('Изменить', widget.language),
 
   Future<void> _exportBuild(GameBuild build) async {
     final directory = await FilePicker.getDirectoryPath(
-      dialogTitle: '\u041f\u0430\u043f\u043a\u0430 \u0434\u043b\u044f \u044d\u043a\u0441\u043f\u043e\u0440\u0442\u0430 \u0431\u0438\u043b\u0434\u0430',
+      dialogTitle: _realmTr('Папка для экспорта билда', widget.language),
     );
     if (directory == null) return;
     final name = build.title
@@ -12166,7 +12167,7 @@ _realmTr('Изменить', widget.language),
       await GameStore.instance.addBuild(
         GameBuild(
           gameId: game.id!,
-          title: payload['title']?.toString() ?? values['name'] ?? '\u0418\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u043d\u043d\u044b\u0439 \u0431\u0438\u043b\u0434',
+          title: payload['title']?.toString() ?? values['name'] ?? _realmTr('Импортированный билд', widget.language),
           schemaId: schema.id,
           data: BuildEngine.encode(values),
           updatedAt: DateTime.now(),
@@ -12324,7 +12325,7 @@ _realmTr('Изменить', widget.language),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('\u0417\u0430\u043a\u0440\u044b\u0442\u044c'),
+                    child: Text(_realmTr('Закрыть', widget.language)),
               ),
             ],
           );

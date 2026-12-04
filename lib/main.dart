@@ -2164,8 +2164,6 @@ String? _realmDynamicTr(String value) {
     final title = value.substring('Билд "'.length, value.length - '" будет удалён без возможности восстановления.'.length);
     return 'Build "$title" will be permanently deleted.';
   }
-  if (value.startsWith('Ошибка создания копии: ')) return 'Backup creation failed: ${value.substring('Ошибка создания копии: '.length)}';
-  if (value.startsWith('Не удалось восстановить копию: ')) return 'Failed to restore backup: ${value.substring('Не удалось восстановить копию: '.length)}';
   final hoursOnly = RegExp(r'^(\d+) ч$').firstMatch(value);
   if (hoursOnly != null) return '${hoursOnly[1]} h';
   final abbreviatedTime = RegExp(r'^(\d+) ч (\d+) м$').firstMatch(value);

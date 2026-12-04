@@ -1422,6 +1422,15 @@ String _realmCurrentLanguage = 'ru';
 
 String _realmTr(String value, String language) {
   if (language != 'en') return value;
+  if (value.startsWith('«') && value.contains(' будет удалена из библиотеки')) {
+    return value.replaceFirst('«', '“').replaceFirst('» будет удалена из библиотеки. Также будут удалены её билды, записи дневника, достижения и игровые сессии. Персонажи сохранятся, но отвяжутся от игры. Это действие нельзя отменить.', '” will be removed from your library. Its builds, journal entries, achievements, and play sessions will also be deleted. Characters will remain but be unlinked from the game. This action cannot be undone.');
+  }
+  if (value.startsWith('Игра «') && value.endsWith('» удалена.')) {
+    return value.replaceFirst('Игра «', 'Game “').replaceFirst('» удалена.', '” deleted.');
+  }
+  if (value.startsWith('Создана отдельная версия «') && value.endsWith('»')) {
+    return value.replaceFirst('Создана отдельная версия «', 'Created a separate version “').replaceFirst('»', '”');
+  }
   const translations = <String, String>{
     'Обзор': 'Overview',
     'Библиотека': 'Library',

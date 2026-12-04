@@ -7373,7 +7373,7 @@ class _ShellState extends State<Shell> {
           children: [
             Text(
               showAll
-              ? (widget.language == 'en' ? 'COLLECTION' : 'КОЛЛЕКЦИЯ'),
+              ? (widget.language == 'en' ? 'COLLECTION' : 'КОЛЛЕКЦИЯ')
               : (widget.language == 'en' ? 'YOUR WORLDS, YOUR RULES' : 'ТВОИ МИРЫ, ТВОИ ПРАВИЛА'),
               style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 2),
             ),
@@ -7383,13 +7383,12 @@ class _ShellState extends State<Shell> {
                 Expanded(
                   child: Text(
                     showAll
-                    ? (widget.language == 'en' ? 'My library' : 'Моя библиотека'),
+                    ? (widget.language == 'en' ? 'My library' : 'Моя библиотека')
                     : (widget.language == 'en' ? 'Welcome to Realms' : 'Добро пожаловать в Realms'),
                     style: TextStyle(
                       color: t.text,
                       fontSize: compact ? 24 : 31,
                     ),
-                  ),
                 ),
                 if (showAll)
                   Wrap(

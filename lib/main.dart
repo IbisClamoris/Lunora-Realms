@@ -1698,6 +1698,103 @@ String _realmTr(String value, String language) {
     'Тип сборки': 'Build type',
     'Перейти в библиотеку': 'Go to library',
     'Создана отдельная версия «$title»': 'A separate version “$title” has been created.',
+    'Универсальный': 'Universal',
+    'Подходит для любой игры': 'Suitable for any game',
+    'Название билда': 'Build name',
+    'Например, Странник': 'e.g. Wanderer',
+    'Роль / архетип': 'Role / archetype',
+    'Танк, маг, скрытный стиль, поддержка…': 'Tank, mage, stealth, support…',
+    'Уровень / прогрессия': 'Level / progression',
+    'Уровень, этап игры, порядок развития…': 'Level, game stage, progression order…',
+    'Характеристики': 'Attributes',
+    'Добавь нужные характеристики и их значения': 'Add the relevant attributes and their values',
+    'Снаряжение / комплект': 'Equipment / loadout',
+    'Оружие, броня, предметы, модификации…': 'Weapons, armor, items, modifications…',
+    'Навыки / способности': 'Skills / abilities',
+    'Умения, перки, таланты, заклинания…': 'Skills, perks, talents, spells…',
+    'Стиль игры / тактика': 'Playstyle / tactics',
+    'Ротация, тактика боя, сильные стороны…': 'Rotation, combat tactics, strengths…',
+    'Дополнительные детали и ссылки…': 'Additional details and links…',
+    'Класс, характеристики, навыки, экипировка и спутники': 'Class, attributes, skills, equipment, and companions',
+    'Название сборки': 'Build title',
+    'Класс / происхождение': 'Class / origin',
+    'Класс, раса, происхождение': 'Class, race, origin',
+    'Роль и специализация': 'Role and specialization',
+    'Урон, танк, поддержка, гибрид': 'Damage, tank, support, hybrid',
+    'Навыки и таланты': 'Skills and talents',
+    'Навыки, перки, заклинания': 'Skills, perks, spells',
+    'Экипировка': 'Equipment',
+    'Оружие, броня, аксессуары': 'Weapons, armor, accessories',
+    'Спутники': 'Companions',
+    'Группа, роли спутников и их снаряжение': 'Party, companion roles, and their equipment',
+    'Прокачка по этапам': 'Progression by stages',
+    'Порядок развития персонажа': 'Character progression order',
+    'Квесты, альтернативы, ссылки': 'Quests, alternatives, links',
+    'Статы, оружие, скейлинг, талисманы и тактика боссов': 'Stats, weapons, scaling, talismans, and boss tactics',
+    'Уровень и лимит': 'Level and cap',
+    'Текущий уровень и целевой лимит': 'Current level and target cap',
+    'Оружие и скейлинг': 'Weapons and scaling',
+    'Основное и дополнительное оружие, улучшение': 'Primary and secondary weapons, upgrades',
+    'Броня и нагрузка': 'Armor and equip load',
+    'Комплект брони, вес и порог переката': 'Armor set, weight, and roll threshold',
+    'Талисманы / кольца': 'Talismans / rings',
+    'Пассивные бонусы и альтернативы': 'Passive bonuses and alternatives',
+    'Магия и способности': 'Magic and abilities',
+    'Заклинания, пепел войны, умения': 'Spells, Ashes of War, abilities',
+    'Тактика и боссы': 'Tactics and bosses',
+    'Стиль боя, уязвимости и сложные противники': 'Combat style, weaknesses, and challenging enemies',
+    'Маршрут получения предметов и прочее': 'Item acquisition route and other notes',
+    'Шутер': 'Shooter',
+    'Оружие, модули, перки, класс и тактика': 'Weapons, attachments, perks, class, and tactics',
+    'Класс / оператор': 'Class / operator',
+    'Персонаж или роль': 'Character or role',
+    'Основное оружие': 'Primary weapon',
+    'Модель, обвесы и модификации': 'Model, attachments, and modifications',
+    'Дополнительное оружие': 'Secondary weapon',
+    'Пистолет, вторичное оружие, гаджеты': 'Pistol, secondary weapon, gadgets',
+    'Снаряжение': 'Gear',
+    'Гранаты, броня, гаджеты': 'Grenades, armor, gadgets',
+    'Перки и навыки': 'Perks and skills',
+    'Пассивные бонусы и способности': 'Passive bonuses and abilities',
+    'Тактика': 'Tactics',
+    'Дистанция, позиционирование, роль в команде': 'Range, positioning, team role',
+    'Карты, режимы, альтернативы': 'Maps, modes, alternatives',
+    'Стратегия': 'Strategy',
+    'Фракция, экономика, развитие и военная тактика': 'Faction, economy, development, and military tactics',
+    'Название стратегии': 'Strategy name',
+    'Название плана': 'Plan name',
+    'Фракция / цивилизация': 'Faction / civilization',
+    'Выбранная сторона': 'Selected side',
+    'Режим и условия': 'Mode and conditions',
+    'Карта, сложность, правила': 'Map, difficulty, rules',
+    'Стартовый порядок': 'Opening order',
+    'Первые ходы и приоритеты': 'Opening moves and priorities',
+    'Экономика': 'Economy',
+    'Ресурсы, производство, торговля': 'Resources, production, trade',
+    'Исследования и развитие': 'Research and development',
+    'Технологии, постройки, апгрейды': 'Technology, buildings, upgrades',
+    'Армия и состав': 'Army and composition',
+    'Юниты, состав войск и улучшения': 'Units, army composition, and upgrades',
+    'Тактика и условия победы': 'Tactics and victory conditions',
+    'План действий и ключевые цели': 'Action plan and key objectives',
+    'Контрмеры, альтернативные планы': 'Countermeasures, alternative plans',
+    'Выживание': 'Survival',
+    'Инструменты, ресурсы, база, крафт и исследование': 'Tools, resources, base, crafting, and exploration',
+    'Персонаж / особенности': 'Character / traits',
+    'Класс, навыки, стартовые бонусы': 'Class, skills, starting bonuses',
+    'Инструменты и оружие': 'Tools and weapons',
+    'Основные инструменты и средства защиты': 'Essential tools and protection',
+    'Ресурсы и припасы': 'Resources and supplies',
+    'Еда, вода, материалы, медикаменты': 'Food, water, materials, medicine',
+    'База и производство': 'Base and production',
+    'Место, планировка, станции крафта': 'Location, layout, crafting stations',
+    'Крафт и улучшения': 'Crafting and upgrades',
+    'Рецепты и приоритеты': 'Recipes and priorities',
+    'Исследование мира': 'World exploration',
+    'Маршруты, биомы, опасности': 'Routes, biomes, dangers',
+    'План развития': 'Progression plan',
+    'Цели на раннем, среднем и позднем этапах': 'Goals for early, mid, and late game',
+    'Координаты, рецепты, полезные ссылки': 'Coordinates, recipes, useful links',
     'Русский': 'Russian',
   };
   return translations[value] ?? extraTranslations[value] ?? remainingTranslations[value] ?? value;
@@ -5647,7 +5744,7 @@ class _ShellState extends State<Shell> {
                                 style: TextStyle(color: t.text, fontSize: 12),
                               ),
                               subtitle: Text(
-                                BuildEngine.byId(b.schemaId).name,
+                                _realmTr(BuildEngine.byId(b.schemaId).name, widget.language),
                                 style: TextStyle(color: t.muted, fontSize: 10),
                               ),
                               onChanged: (value) => update(() {
@@ -6027,7 +6124,7 @@ class _ShellState extends State<Shell> {
                                         ),
                                       ),
                                       subtitle: Text(
-                                        '${BuildEngine.byId(b.schemaId).name} · $versionCount ${versionCount == 1 ? 'версия' : 'версии'}',
+                                        '${_realmTr(BuildEngine.byId(b.schemaId).name, widget.language)} · $versionCount ${versionCount == 1 ? 'версия' : 'версии'}',
                                         style: TextStyle(
                                           color: t.muted,
                                           fontSize: 11,
@@ -8906,12 +9003,12 @@ class _ShellState extends State<Shell> {
                 (game?.title.toLowerCase().contains(query) ?? false);
             final matchesSchema =
                 _buildSchemaFilter == 'Все шаблоны' ||
-                BuildEngine.byId(build.schemaId).name == _buildSchemaFilter;
+                _realmTr(BuildEngine.byId(build.schemaId).name, widget.language) == _buildSchemaFilter;
             return matchesQuery && matchesSchema;
           }).toList()..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
           final schemaFilters = [
             'Все шаблоны',
-            ...BuildEngine.all.map((schema) => schema.name),
+            ...BuildEngine.all.map((schema) => _realmTr(schema.name, widget.language)),
           ];
           return SingleChildScrollView(
             padding: EdgeInsets.all(compact ? 18 : 32),
@@ -11326,7 +11423,7 @@ class _ShellState extends State<Shell> {
                     ),
                   ),
                   Text(
-                    '${game?.title ?? 'Игра'} · ${schema.name}',
+                    '${game?.title ?? _realmTr('Игра', widget.language)} · ${_realmTr(schema.name, widget.language)}',
                     style: TextStyle(color: t.muted, fontSize: 11),
                   ),
                 ],
@@ -11386,7 +11483,7 @@ class _ShellState extends State<Shell> {
                     .where((field) => field.key != 'name')
                     .map(
                       (field) => section(
-                        field.label,
+                        _realmTr(field.label, widget.language),
                         fieldContent(field),
                         icon: field.key == 'progression'
                             ? Icons.route_rounded
@@ -12188,7 +12285,7 @@ class _ShellState extends State<Shell> {
                                 .map(
                                   (schema) => DropdownMenuItem(
                                     value: schema.id,
-                                    child: Text(schema.name),
+                                    child: Text(_realmTr(schema.name, widget.language)), 
                                   ),
                                 )
                                 .toList(),
@@ -12393,7 +12490,7 @@ class _ShellState extends State<Shell> {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      field.label,
+                                      _realmTr(field.label, widget.language),
                                       style: TextStyle(
                                         color: t.text,
                                         fontSize: 13,
@@ -12654,7 +12751,7 @@ class _ShellState extends State<Shell> {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      field.label,
+                                      _realmTr(field.label, widget.language),
                                       style: TextStyle(
                                         color: t.text,
                                         fontSize: 13,
@@ -12863,7 +12960,7 @@ class _ShellState extends State<Shell> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    field.label,
+                                    _realmTr(field.label, widget.language),
                                     style: TextStyle(
                                       color: t.text,
                                       fontSize: 12,
@@ -12904,7 +13001,7 @@ class _ShellState extends State<Shell> {
                               minLines: multiline ? 2 : 1,
                               style: TextStyle(color: t.text, fontSize: 13),
                               decoration: InputDecoration(
-                                hintText: field.hint,
+                                hintText: _realmTr(field.hint, widget.language),
                                 alignLabelWithHint: multiline,
                                 filled: true,
                                 fillColor: t.surface.withValues(alpha: .58),

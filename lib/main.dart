@@ -9002,12 +9002,12 @@ class _ShellState extends State<Shell> {
                 build.title.toLowerCase().contains(query) ||
                 (game?.title.toLowerCase().contains(query) ?? false);
             final matchesSchema =
-                _buildSchemaFilter == 'Все шаблоны' ||
+                _buildSchemaFilter == _realmTr('Все шаблоны', widget.language) ||
                 _realmTr(BuildEngine.byId(build.schemaId).name, widget.language) == _buildSchemaFilter;
             return matchesQuery && matchesSchema;
           }).toList()..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
           final schemaFilters = [
-            'Все шаблоны',
+            _realmTr('Все шаблоны', widget.language),
             ...BuildEngine.all.map((schema) => _realmTr(schema.name, widget.language)),
           ];
           return SingleChildScrollView(

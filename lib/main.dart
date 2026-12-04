@@ -1446,6 +1446,9 @@ String _realmTr(String value, String language) {
   if (value.endsWith(' событий')) return value.replaceFirst(' событий', ' events');
   if (value.endsWith(' ч в игре')) return value.replaceFirst(' ч в игре', ' h played');
   if (value.startsWith('В Steam:')) return value.replaceFirst('В Steam:', 'On Steam:').replaceAll(' ч ', ' h ').replaceAll(' мин', ' min');
+  if (value.contains(' ч ') && value.contains(' мин')) {
+    return value.replaceAll(' ч ', ' h ').replaceAll(' мин', ' min').replaceAll(' записано за выбранный период', ' logged during the selected period');
+  }
   if (value.contains(' мин')) return value.replaceAll(' мин', ' min');
   if (value.startsWith('Подключён аккаунт ')) return value.replaceFirst('Подключён аккаунт ', 'Connected account ');
   if (value.startsWith('за ') && value.endsWith(' дней')) return value.replaceFirst('за ', 'for ').replaceFirst(' дней', ' days');
@@ -1454,9 +1457,6 @@ String _realmTr(String value, String language) {
   if (value.endsWith(' сессий')) return value.replaceFirst(' сессий', ' sessions');
   if (value.endsWith(' версий')) return value.replaceFirst(' версий', ' versions');
   if (value.startsWith('Редкость')) return value.replaceFirst('Редкость', 'Rarity');
-  if (value.contains(' ч ') && value.contains(' мин')) {
-    return value.replaceAll(' ч ', ' h ').replaceAll(' мин', ' min').replaceAll(' записано за выбранный период', ' logged during the selected period');
-  }
   if (value.endsWith(' мин')) return value.replaceFirst(' мин', ' min');
   if (value.endsWith(' ч')) return value.replaceFirst(' ч', ' h');
   if (value.startsWith('Игры по записанным сессиям ·')) return value.replaceFirst('Игры по записанным сессиям ·', 'Games by logged sessions ·');

@@ -1860,6 +1860,8 @@ String _realmTr(String value, String language) {
     "ОБЯЗАТЕЛЬНО": "REQUIRED",
     "Резервные копии": "Backups",
     "Полная копия библиотеки, персонажей, билдов, дневника, достижений, вложений и настроек. Данные Steam для входа не включаются.": "A full backup of your library, characters, builds, journal, achievements, attachments, and settings. Steam sign-in data is not included.",
+    "Удалить запись?": "Delete entry?",
+    "Текущие данные будут заменены содержимым копии. Перед восстановлением будет создана страховочная копия текущей базы. После восстановления приложение нужно перезапустить.": "Current data will be replaced with the backup contents. A safety backup of the current database will be created first. Restart the app after restoring.",
   };
   return translations[value] ?? extraTranslations[value] ?? remainingTranslations[value] ?? uiTranslations[value] ?? screenTranslations[value] ?? value;
 }

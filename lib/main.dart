@@ -7383,12 +7383,13 @@ class _ShellState extends State<Shell> {
                 Expanded(
                   child: Text(
                     showAll
-                    ? (widget.language == 'en' ? 'My library' : 'Моя библиотека')
-                    : (widget.language == 'en' ? 'Welcome to Realms' : 'Добро пожаловать в Realms'),
+                        ? (widget.language == 'en' ? 'My library' : 'Моя библиотека')
+                        : (widget.language == 'en' ? 'Welcome to Realms' : 'Добро пожаловать в Realms'),
                     style: TextStyle(
                       color: t.text,
                       fontSize: compact ? 24 : 31,
                     ),
+                  ),
                 ),
                 if (showAll)
                   Wrap(
@@ -7404,6 +7405,8 @@ class _ShellState extends State<Shell> {
                         icon: ThemeIcon(theme: t, name: 'add', size: 17),
                         label: Text(_realmTr('Добавить', widget.language)),
                       ),
+                    ],
+                  ),
                     ],
                   ),
                   ),

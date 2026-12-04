@@ -8112,7 +8112,7 @@ class _ShellState extends State<Shell> {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    '\u041d\u043e\u0432\u044b\u0445 \u0438\u0433\u0440 \u0434\u043e\u0431\u0430\u0432\u043b\u0435\u043d\u043e: ${_steamImported}',
+                    _realmTr('Новых игр добавлено: ${_steamImported}', widget.language),
                     style: TextStyle(color: t.accent, fontSize: 11),
                   ),
                 ),
@@ -8134,7 +8134,7 @@ class _ShellState extends State<Shell> {
               _steamBackendUnavailable
                   ? _realmTr('Повторить проверку', widget.language)
                   : (_steamNeedsReconnect
-                        ? '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c \u0437\u0430\u043d\u043e\u0432\u043e'
+                        ? _realmTr('Подключить заново', widget.language)
                         : _realmTr('Подключить Steam', widget.language),
               style: TextStyle(color: t.accent, fontSize: 11),
             ),
@@ -8695,7 +8695,7 @@ class _ShellState extends State<Shell> {
           return AlertDialog(
             backgroundColor: t.surface,
             title: Text(
-              '\u041f\u043e\u0438\u0441\u043a \u0438\u0433\u0440 \u0432 Steam',
+              _realmTr('Поиск игр в Steam', widget.language),
               style: TextStyle(color: t.text),
             ),
             content: SizedBox(
@@ -8820,7 +8820,7 @@ class _ShellState extends State<Shell> {
                                   const SizedBox(width: 8),
                                   if (added)
                                     Text(
-                                      '\u0412 \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0435',
+                                      _realmTr('В библиотеке', widget.language),
                                       style: TextStyle(
                                         color: t.accent,
                                         fontSize: 11,
@@ -8839,7 +8839,7 @@ class _ShellState extends State<Shell> {
                                           setState(() => refresh++);
                                       },
                                       child: const Text(
-                                        '\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c',
+                                        child: Text(_realmTr('Добавить', widget.language)),
                                       ),
                                     ),
                                 ],
@@ -11404,14 +11404,14 @@ _realmTr('Изменить', widget.language),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    '\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c \u0441\u0432\u0435\u0434\u0435\u043d\u0438\u044f Steam. \u041b\u043e\u043a\u0430\u043b\u044c\u043d\u0430\u044f \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0430 \u0438 \u0431\u0438\u043b\u0434\u044b \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u044b.',
+                    _realmTr('Не удалось загрузить сведения Steam. Локальная библиотека и билды доступны.', widget.language),
                     style: TextStyle(color: t.muted, fontSize: 12),
                   ),
                 ),
                 TextButton(
                   onPressed: () => setState(() => refresh++),
                   child: const Text(
-                    '\u041f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c',
+                    child: Text(_realmTr('Повторить', widget.language)),
                   ),
                 ),
               ],
@@ -11433,7 +11433,7 @@ _realmTr('Изменить', widget.language),
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '\u041e\u0411 \u0418\u0413\u0420\u0415',
+              _realmTr('ОБ ИГРЕ', widget.language),
               style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 2),
             ),
             if (shortDescription.isNotEmpty) ...[
@@ -11478,7 +11478,7 @@ _realmTr('Изменить', widget.language),
             const SizedBox(height: 14),
             if (details.genres.isNotEmpty) ...[
               Text(
-                '\u0416\u0410\u041D\u0420\u042B',
+                _realmTr('ЖАНРЫ', widget.language),
                 style: TextStyle(color: t.muted, fontSize: 9, letterSpacing: 1),
               ),
               const SizedBox(height: 6),
@@ -11491,7 +11491,7 @@ _realmTr('Изменить', widget.language),
             ],
             if (details.categories.isNotEmpty) ...[
               Text(
-                '\u041E\u0421\u041E\u0411\u0415\u041D\u041D\u041E\u0421\u0422\u0418',
+                _realmTr('ОСОБЕННОСТИ', widget.language),
                 style: TextStyle(color: t.muted, fontSize: 9, letterSpacing: 1),
               ),
               const SizedBox(height: 6),
@@ -11508,35 +11508,35 @@ _realmTr('Изменить', widget.language),
             if (details.developers.isNotEmpty)
               _metadataLine(
                 t,
-                '\u0420\u0430\u0437\u0440\u0430\u0431\u043e\u0442\u0447\u0438\u043a',
+                _realmTr('Разработчик', widget.language),
                 details.developers.join(', '),
               ),
             if (details.publishers.isNotEmpty)
               _metadataLine(
                 t,
-                '\u0418\u0437\u0434\u0430\u0442\u0435\u043b\u044c',
+                _realmTr('Издатель', widget.language),
                 details.publishers.join(', '),
               ),
             if (details.releaseDate.isNotEmpty)
               _metadataLine(
                 t,
-                '\u0414\u0430\u0442\u0430 \u0432\u044b\u0445\u043e\u0434\u0430',
+                _realmTr('Дата выхода', widget.language),
                 details.releaseDate,
               ),
             if (supported.isNotEmpty)
               _metadataLine(
                 t,
-                '\u041f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u044b',
+                _realmTr('Платформы', widget.language),
                 supported.join(' · '),
               ),
             if (details.price.isNotEmpty)
               _metadataLine(
                 t,
-                '\u0426\u0435\u043d\u0430 \u0432 Steam',
+                _realmTr('Цена в Steam', widget.language),
                 details.price,
               ),
             if (details.website.isNotEmpty)
-              _metadataLine(t, '\u0421\u0430\u0439\u0442', details.website),
+            _metadataLine(t, _realmTr('Сайт', widget.language), details.website),
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerLeft,
@@ -11547,7 +11547,7 @@ _realmTr('Изменить', widget.language),
                 ),
                 icon: ThemeIcon(theme: t, name: 'view', size: 16),
                 label: const Text(
-                  '\u041e\u0442\u043a\u0440\u044b\u0442\u044c \u0441\u0442\u0440\u0430\u043d\u0438\u0446\u0443 \u0432 Steam',
+                label: Text(_realmTr('Открыть страницу в Steam', widget.language)),
                 ),
               ),
             ),
@@ -12128,7 +12128,7 @@ _realmTr('Изменить', widget.language),
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '\u0411\u0438\u043b\u0434 \u044d\u043a\u0441\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u043d: ${file.path}',
+            _realmTr('Билд экспортирован: ${file.path}', widget.language),
           ),
         ),
       );
@@ -12144,7 +12144,7 @@ _realmTr('Изменить', widget.language),
       final path = picked.first.path;
       if (path == null)
         throw const FormatException(
-          '\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u043f\u0440\u043e\u0447\u0438\u0442\u0430\u0442\u044c \u0444\u0430\u0439\u043b',
+          _realmTr('Не удалось прочитать файл', widget.language),
         );
       final payload = jsonDecode(await File(path).readAsString());
       if (payload is! Map ||
@@ -12152,7 +12152,7 @@ _realmTr('Изменить', widget.language),
           payload['version'] != 1 ||
           payload['data'] is! Map)
         throw const FormatException(
-          '\u041d\u0435\u043f\u043e\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u043c\u044b\u0439 \u0444\u043e\u0440\u043c\u0430\u0442 \u0431\u0438\u043b\u0434\u0430',
+          _realmTr('Неподдерживаемый формат билда', widget.language),
         );
       final schema = BuildEngine.byId(payload['schemaId']?.toString() ?? '');
       final values = Map<String, String>.from(
@@ -12162,7 +12162,7 @@ _realmTr('Изменить', widget.language),
       );
       if (BuildEngine.validate(schema, values).isNotEmpty)
         throw const FormatException(
-          '\u041e\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0443\u0435\u0442 \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0431\u0438\u043b\u0434\u0430',
+          _realmTr('Отсутствует название билда', widget.language),
         );
       await GameStore.instance.addBuild(
         GameBuild(
@@ -12177,7 +12177,7 @@ _realmTr('Изменить', widget.language),
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '\u0411\u0438\u043b\u0434 \u0438\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u043d',
+              _realmTr('Билд импортирован', widget.language),
             ),
           ),
         );
@@ -12186,7 +12186,7 @@ _realmTr('Изменить', widget.language),
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '\u041e\u0448\u0438\u0431\u043a\u0430 \u0438\u043c\u043f\u043e\u0440\u0442\u0430: $error',
+              _realmTr('Ошибка импорта: $error', widget.language),
             ),
           ),
         );
@@ -12244,7 +12244,7 @@ _realmTr('Изменить', widget.language),
           return AlertDialog(
             backgroundColor: t.surface,
             title: Text(
-              '\u0421\u0440\u0430\u0432\u043d\u0435\u043d\u0438\u0435 \u0431\u0438\u043b\u0434\u043e\u0432',
+              _realmTr('Сравнение билдов', widget.language),
               style: TextStyle(color: t.text),
             ),
             content: SizedBox(
@@ -12272,7 +12272,7 @@ _realmTr('Изменить', widget.language),
                     ),
                     if (left.schemaId != right.schemaId)
                       Text(
-                        '\u0414\u043b\u044f \u0441\u0440\u0430\u0432\u043d\u0435\u043d\u0438\u044f \u0432\u044b\u0431\u0435\u0440\u0438 \u0431\u0438\u043b\u0434\u044b \u043e\u0434\u043d\u043e\u0433\u043e \u0448\u0430\u0431\u043b\u043e\u043d\u0430.',
+                        _realmTr('Для сравнения выбери билды одного шаблона.', widget.language),
                         style: TextStyle(color: t.accent),
                       )
                     else
@@ -12810,8 +12810,8 @@ _realmTr('Изменить', widget.language),
                                   : const Icon(Icons.auto_awesome, size: 17),
                               label: Text(
                                 _buildAiBusy
-                                    ? '\u0421\u043e\u0441\u0442\u0430\u0432\u043b\u044f\u0435\u043c \u043f\u043e\u043b\u043d\u044b\u0439 \u0431\u0438\u043b\u0434...'
-                                    : '\u0421\u043e\u0441\u0442\u0430\u0432\u0438\u0442\u044c \u043f\u043e\u043b\u043d\u044b\u0439 \u0431\u0438\u043b\u0434 \u0441 \u0418\u0418',
+                                    ? (widget.language == 'en' ? 'Generating full build…' : 'Составляем полный билд...')
+                                    : (widget.language == 'en' ? 'Generate full build with AI' : 'Составить полный билд с ИИ'),
                               ),
                             ),
                           ),

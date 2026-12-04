@@ -1427,6 +1427,11 @@ String _realmTr(String value, String language) {
   }
   if (value.startsWith('Текущая история против')) return 'Current activity compared with the same period before the first entry';
   if (value.startsWith('Текущие ') && value.contains(' дней против предыдущих ')) return value.replaceFirst('Текущие ', 'Current ').replaceFirst(' дней против предыдущих ', ' days vs the previous ').replaceFirst(' дней', ' days');
+  if (value.startsWith('Получено ') && value.contains(' из ')) return value.replaceFirst('Получено ', 'Unlocked ').replaceFirst(' из ', ' of ');
+  if (value.startsWith('Новых игр добавлено:')) return value.replaceFirst('Новых игр добавлено:', 'New games added:');
+  if (value.startsWith('Groq подключён ·')) return value.replaceFirst('Groq подключён ·', 'Groq connected ·');
+  if (value.startsWith('Билд экспортирован:')) return value.replaceFirst('Билд экспортирован:', 'Build exported:');
+  if (value.startsWith('Ошибка импорта:')) return value.replaceFirst('Ошибка импорта:', 'Import error:');
   if (value.startsWith('Жанры добавлены:')) {
     return value.replaceFirst('Жанры добавлены:', 'Genres added:').replaceFirst('. Без жанров в Steam:', '. Missing Steam genres:').replaceFirst('. Ошибок после повтора:', '. Errors after retry:');
   }
@@ -1877,6 +1882,7 @@ String _realmTr(String value, String language) {
     "Резервные копии": "Backups",
     "Полная копия библиотеки, персонажей, билдов, дневника, достижений, вложений и настроек. Данные Steam для входа не включаются.": "A full backup of your library, characters, builds, journal, achievements, attachments, and settings. Steam sign-in data is not included.",
     "Записей, связанных с этим персонажем, пока нет. Назначай героя в дневнике игры, чтобы собирать его историю здесь.": "There are no entries linked to this character yet. Assign the character in a game journal entry to build their story here.",
+    "Подключи аккаунт Steam, чтобы импортировать библиотеку и игровое время.": "Connect your Steam account to import your library and playtime.",
     "КОЛЛЕКЦИЯ": "COLLECTION",
     "ТВОИ МИРЫ, ТВОИ ПРАВИЛА": "YOUR WORLDS, YOUR RULES",
     "Моя библиотека": "My library",

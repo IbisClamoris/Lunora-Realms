@@ -2083,6 +2083,19 @@ String _realmTr(String value, String language) {
     'Дневник прохождения': 'Playthrough journal',
     'Последние игровые сессии': 'Recent play sessions',
     'Поиск по названию, жанру или платформе': 'Search by title, genre, or platform',
+    'Подключить заново': 'Reconnect',
+    'Подключить Steam': 'Connect Steam',
+    'Отключить Steam': 'Disconnect Steam',
+    'ИГР В БИБЛИОТЕКЕ': 'GAMES IN LIBRARY',
+    'ЗАВЕРШЕНО': 'COMPLETED',
+    'ВРЕМЯ В STEAM': 'STEAM PLAYTIME',
+    'ЗАПИСАНО СЕССИЙ': 'SESSIONS LOGGED',
+    'АКТИВНЫХ ДНЕЙ': 'ACTIVE DAYS',
+    'СРЕДНЯЯ СЕССИЯ': 'AVERAGE SESSION',
+    'ЗАПИСАНО': 'LOGGED',
+    'ИГРЫ': 'GAMES',
+    'БИЛДЫ': 'BUILDS',
+    'ИГРОВЫЕ ЧАСЫ': 'PLAYTIME',
   };
   if (value.startsWith('«') && value.endsWith('» будет удалена из библиотеки. Также будут удалены её билды, записи дневника, достижения и игровые сессии. Персонажи сохранятся, но отвяжутся от игры. Это действие нельзя отменить.')) {
     final title = value.substring(1, value.indexOf('»'));
@@ -7749,7 +7762,7 @@ class _ShellState extends State<Shell> {
                                     (v) => DropdownMenuItem(
                                       value: v,
                                       child: Text(
-                                        v,
+                                        _realmTr(v, widget.language),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
@@ -8489,7 +8502,7 @@ class _ShellState extends State<Shell> {
                                   );
                                   if (!launched) {
                                     throw Exception(
-                                      'Steam не подтвердил запуск игры.',
+                                      _realmTr('Steam не подтвердил запуск игры.', widget.language),
                                     );
                                   }
                                 } else if (g.executablePath != null) {
@@ -9191,7 +9204,7 @@ class _ShellState extends State<Shell> {
                       labelText: _realmTr('Магазин / платформа', widget.language),
                     ),
                     items: platforms
-                        .map((v) => DropdownMenuItem(value: v, child: Text(v)))
+                        .map((v) => DropdownMenuItem(value: v, child: Text(_realmTr(v, widget.language))))
                         .toList(),
                     onChanged: (v) =>
                         setDialogState(() => platform = v ?? platform),
@@ -9203,7 +9216,7 @@ class _ShellState extends State<Shell> {
                         : statuses.first,
                     decoration: InputDecoration(labelText: _realmTr('Статус', widget.language)),
                     items: statuses
-                        .map((v) => DropdownMenuItem(value: v, child: Text(v)))
+                        .map((v) => DropdownMenuItem(value: v, child: Text(_realmTr(v, widget.language))))
                         .toList(),
                     onChanged: (v) =>
                         setDialogState(() => status = v ?? status),
@@ -9347,7 +9360,7 @@ class _ShellState extends State<Shell> {
                             'Заброшена',
                           ]
                           .map(
-                            (x) => DropdownMenuItem(value: x, child: Text(x)),
+                            (x) => DropdownMenuItem(value: x, child: Text(_realmTr(x, widget.language))),
                           )
                           .toList(),
                   onChanged: (v) => setD(() => status = v ?? status),
@@ -11051,7 +11064,7 @@ class _ShellState extends State<Shell> {
                           ]
                           .map(
                             (f) => ChoiceChip(
-                              label: Text(f),
+                              label: Text(_realmTr(f, widget.language)),
                               selected: selectedFilter == f,
                               onSelected: (_) =>
                                   updateFilter(() => selectedFilter = f),

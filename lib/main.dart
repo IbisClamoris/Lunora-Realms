@@ -1444,15 +1444,10 @@ String _realmTr(String value, String language) {
   if (value.endsWith(' записей дневника')) return value.replaceFirst(' записей дневника', ' journal entries');
   if (value.endsWith(' записей')) return value.replaceFirst(' записей', ' entries');
   if (value.endsWith(' событий')) return value.replaceFirst(' событий', ' events');
-  if (value.contains(': ')) {
-    final parts = value.split(': ');
-    if (parts.length == 2) return '${_realmTr(parts.first, 'en')}: ${parts.last}';
-  }
   if (value.endsWith(' ч в игре')) return value.replaceFirst(' ч в игре', ' h played');
   if (value.startsWith('В Steam:')) return value.replaceFirst('В Steam:', 'On Steam:').replaceAll(' ч ', ' h ').replaceAll(' мин', ' min');
   if (value.contains(' мин')) return value.replaceAll(' мин', ' min');
   if (value.startsWith('Подключён аккаунт ')) return value.replaceFirst('Подключён аккаунт ', 'Connected account ');
-  if (value.startsWith('Подключи аккаунт Steam')) return value.replaceFirst('Подключи аккаунт Steam', 'Connect your Steam account');
   if (value.startsWith('за ') && value.endsWith(' дней')) return value.replaceFirst('за ', 'for ').replaceFirst(' дней', ' days');
   if (value.endsWith(' билдов')) return value.replaceFirst(' билдов', ' builds');
   if (value.endsWith(' билд')) return value.replaceFirst(' билд', ' build');
@@ -11246,14 +11241,20 @@ class _ShellState extends State<Shell> {
       ],
     ),
   );
-  Widget _detailChip(RealmTheme t, String label) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-    decoration: BoxDecoration(
-      color: t.accent.withValues(alpha: .12),
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Text(_realmTr(label, _realmCurrentLanguage), style: TextStyle(color: t.accent, fontSize: 11)),
-  );
+  Widget _detailChip(RealmTheme t, String label) {
+    final parts = label.split(': ');
+    final localizedLabel = parts.length > 1
+        ? '${_realmTr(parts.first, _realmCurrentLanguage)}: ${parts.skip(1).join(': ')}'
+        : _realmTr(label, _realmCurrentLanguage);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+      decoration: BoxDecoration(
+        color: t.accent.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(localizedLabel, style: TextStyle(color: t.accent, fontSize: 11)),
+    );
+  }
 
   Future<void> _createBuild(Game game, RealmTheme t) =>
       _editBuild(game, t, null);

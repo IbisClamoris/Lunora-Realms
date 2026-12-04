@@ -1448,6 +1448,16 @@ String _realmTr(String value, String language) {
     final parts = value.split(': ');
     if (parts.length == 2) return '${_realmTr(parts.first, 'en')}: ${parts.last}';
   }
+  if (value.endsWith(' ч в игре')) return value.replaceFirst(' ч в игре', ' h played');
+  if (value.startsWith('В Steam:')) return value.replaceFirst('В Steam:', 'On Steam:').replaceAll(' ч ', ' h ').replaceAll(' мин', ' min');
+  if (value.contains(' мин')) return value.replaceAll(' мин', ' min');
+  if (value.startsWith('Подключён аккаунт ')) return value.replaceFirst('Подключён аккаунт ', 'Connected account ');
+  if (value.startsWith('Подключи аккаунт Steam')) return value.replaceFirst('Подключи аккаунт Steam', 'Connect your Steam account');
+  if (value.startsWith('за ') && value.endsWith(' дней')) return value.replaceFirst('за ', 'for ').replaceFirst(' дней', ' days');
+  if (value.endsWith(' билдов')) return value.replaceFirst(' билдов', ' builds');
+  if (value.endsWith(' билд')) return value.replaceFirst(' билд', ' build');
+  if (value.endsWith(' сессий')) return value.replaceFirst(' сессий', ' sessions');
+  if (value.endsWith(' версий')) return value.replaceFirst(' версий', ' versions');
   if (value.startsWith('Редкость')) return value.replaceFirst('Редкость', 'Rarity');
   if (value.contains(' ч ') && value.contains(' мин')) {
     return value.replaceAll(' ч ', ' h ').replaceAll(' мин', ' min').replaceAll(' записано за выбранный период', ' logged during the selected period');
@@ -1883,6 +1893,28 @@ String _realmTr(String value, String language) {
     "Полная копия библиотеки, персонажей, билдов, дневника, достижений, вложений и настроек. Данные Steam для входа не включаются.": "A full backup of your library, characters, builds, journal, achievements, attachments, and settings. Steam sign-in data is not included.",
     "Записей, связанных с этим персонажем, пока нет. Назначай героя в дневнике игры, чтобы собирать его историю здесь.": "There are no entries linked to this character yet. Assign the character in a game journal entry to build their story here.",
     "Подключи аккаунт Steam, чтобы импортировать библиотеку и игровое время.": "Connect your Steam account to import your library and playtime.",
+    "Укажи заголовок": "Enter a title",
+    "Разработчик": "Developer",
+    "Издатель": "Publisher",
+    "Дата выхода": "Release date",
+    "Платформы": "Platforms",
+    "Цена в Steam": "Steam price",
+    "Сайт": "Website",
+    "Битва": "Battle",
+    "Открытие": "Discovery",
+    "Задание": "Quest",
+    "Скриншот": "Screenshot",
+    "Заметка": "Note",
+    "Событие": "Event",
+    "Персонаж": "Character",
+    "Билд": "Build",
+    "Билды": "Builds",
+    "Избранное": "Favorites",
+    "Всё": "All",
+    "Полученные": "Unlocked",
+    "Не полученные": "Not unlocked",
+    "Скрытые": "Hidden",
+    "Свои": "Custom",
     "Поиск по названию, жанру или платформе": "Search by title, genre, or platform",
     "Платформа": "Platform",
     "Отключить Steam": "Disconnect Steam",
@@ -4646,7 +4678,7 @@ class _ShellState extends State<Shell> {
                       controller: title,
                       decoration: InputDecoration(labelText: _realmTr('Заголовок', widget.language)), 
                       validator: (v) => v == null || v.trim().isEmpty
-                          ? 'Укажи заголовок'
+                          ? _realmTr('Укажи заголовок', widget.language)
                           : null,
                     ),
                     _gamePicker(

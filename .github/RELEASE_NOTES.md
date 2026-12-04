@@ -1,11 +1,11 @@
-# Lunora Realms 1.0.0
+# Lunora Realms 1.0.1
 
 **Твоя игровая вселенная. В одном месте.**  
 *Your personal game universe. All in one place.*
 
-Первый публичный релиз Lunora Realms для Windows. Собери игровую библиотеку, сохраняй билды персонажей, записывай приключения и наблюдай за своей игровой историей в едином пространстве.
+Обновление Lunora Realms с завершённой английской локализацией интерфейса и исправлениями отображения статусов игр в статистике.
 
-The first public release of Lunora Realms for Windows. Bring your game library together, preserve character builds, record your adventures, and explore your gaming history in one personal space.
+An update to Lunora Realms featuring completed English interface localization and a fix for game status labels in Statistics.
 
 ## ✨ Возможности · Highlights
 
@@ -29,9 +29,9 @@ The first public release of Lunora Realms for Windows. Bring your game library t
 
 ## 🪟 Установка · Installation
 
-Скачай `Lunora-Realms-Setup-1.0.0.exe`, запусти установщик и следуй инструкциям. Установщик поддерживает выбор языка и папки установки, создание ярлыка и обновление существующей установки.
+Скачай `Lunora-Realms-Setup-1.0.1.exe`, запусти установщик и следуй инструкциям. Установщик поддерживает выбор языка и папки установки, создание ярлыка и обновление существующей установки.
 
-Download `Lunora-Realms-Setup-1.0.0.exe`, run the installer, and follow the instructions. The installer supports language and destination selection, desktop shortcuts, and updating an existing installation.
+Download `Lunora-Realms-Setup-1.0.1.exe`, run the installer, and follow the instructions. The installer supports language and destination selection, desktop shortcuts, and updating an existing installation.
 
 ## 🔐 Проверка файла · File verification
 

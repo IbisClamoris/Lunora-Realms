@@ -10450,7 +10450,7 @@ _realmTr('Изменить', widget.language),
                                                         ),
                                                       ),
                                                       content: Text(
-                                                        '\u0411\u0438\u043b\u0434 \"${build.title}\" \u0431\u0443\u0434\u0435\u0442 \u0443\u0434\u0430\u043b\u0451\u043d \u0431\u0435\u0437 \u0432\u043e\u0437\u043c\u043e\u0436\\u043d\u043e\u0441\u0442\u0438 \u0432\u043e\u0441\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u044f.',
+                                                        _realmTr('Билд "${build.title}" будет удалён без возможности восстановления.', widget.language),
                                                         style: TextStyle(
                                                           color: t.text,
                                                         ),

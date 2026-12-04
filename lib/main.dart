@@ -1558,6 +1558,7 @@ String _realmTr(String value, String language) {
     'От первой сохранённой версии до последней': 'From the first saved version to the latest',
     'В этой версии нет сохранённых характеристик.': 'This version has no saved attributes.',
     'Записей, связанных с этим персонажем, пока нет. ': 'There are no entries linked to this character yet.',
+    'Записей, связанных с этим персонажем, пока нет. Назначай героя в дневнике игры, чтобы собирать его историю здесь.': 'There are no entries linked to this character yet. Assign the character in a game journal to build their story here.',
     'Удалить персонажа?': 'Delete character?',
     'Удалить выбранные игры?': 'Delete selected games?',
     'Подборка с таким названием уже существует.': 'A collection with this name already exists.',
@@ -1885,44 +1886,9 @@ String _realmTr(String value, String language) {
     "Добавить параметр": "Add attribute",
     "ОБЯЗАТЕЛЬНО": "REQUIRED",
     "Резервные копии": "Backups",
-    "Жанры добавлены: $updated. Без жанров в Steam: $unavailable. Ошибок после повтора: $errors.": "Genres added: $updated. Missing from Steam: $unavailable. Errors after retry: $errors.",
-    "${monthMinutes ~/ 60} ч ${monthMinutes % 60} мин записано за выбранный период": "${monthMinutes ~/ 60} h ${monthMinutes % 60} min logged in the selected period",
-    "${monthMinutes ~/ 60} ч ${monthMinutes % 60} мин": "${monthMinutes ~/ 60} h ${monthMinutes % 60} min",
-    "${previousMinutes ~/ 60} ч ${previousMinutes % 60} мин": "${previousMinutes ~/ 60} h ${previousMinutes % 60} min",
-    "Игры по записанным сессиям · $periodLabel": "Games by logged sessions · $periodLabel",
-    "${minutes ~/ 60} ч ${minutes % 60} мин": "${minutes ~/ 60} h ${minutes % 60} min",
-    "${s.durationMinutes} мин": "${s.durationMinutes} min",
     "Выбрать игру": "Select game",
     "Ничего не найдено": "Nothing found",
     "Сначала добавь игры в библиотеку.": "Add games to your library first.",
-    "${unlocked} из ${items.length} получено": "${unlocked} of ${items.length} unlocked",
-    "Редкость ${item.rarity!.toStringAsFixed(1)}%": "Rarity ${item.rarity!.toStringAsFixed(1)}%",
-    "Синхронизировано достижений: ${result.achievements.length}": "Achievements synced: ${result.achievements.length}",
-    "Дата события: ${_diaryDate(createdAt)}": "Event date: ${_diaryDate(createdAt)}",
-    "СКРИНШОТЫ И ИЗОБРАЖЕНИЯ · ${images.length}": "SCREENSHOTS & IMAGES · ${images.length}",
-    "ССЫЛКИ · ${links.length}": "LINKS · ${links.length}",
-    "ФАЙЛЫ · ${files.length}": "FILES · ${files.length}",
-    "Найдено: ${items.length} из ${allItems.length}": "Found: ${items.length} of ${allItems.length}",
-    "История развития · ${ordered.length} версий": "Progress history · ${ordered.length} versions",
-    "И ещё ${changed.length - 10} изменений": "And ${changed.length - 10} more changes",
-    "Показаны последние 6 из ${history.length}": "Showing the latest 6 of ${history.length}",
-    "${game.platform}  ·  ${(game.playtimeMinutes ?? 0) ~/ 60} ч": "${game.platform}  ·  ${(game.playtimeMinutes ?? 0) ~/ 60} h",
-    "${filteredGames.length} игр": "${filteredGames.length} games",
-    "Показать ещё (${filteredGames.length - displayedGames.length})": "Show more (${filteredGames.length - displayedGames.length})",
-    "$count игр": "$count games",
-    "Показано: ${filteredBuilds.length} из ${builds.length}": "Showing ${filteredBuilds.length} of ${builds.length}",
-    "Показаны последние ${visible.length} из ${events.length}": "Showing the latest ${visible.length} of ${events.length}",
-    "Сохранено ${build.updatedAt.toLocal().toString().substring(0, 16)}": "Saved ${build.updatedAt.toLocal().toString().substring(0, 16)}",
-    "Дата получения: ${DateTime.fromMillisecondsSinceEpoch(a.unlockTime * 1000).toLocal().toString().substring(0, 16)}": "Unlocked: ${DateTime.fromMillisecondsSinceEpoch(a.unlockTime * 1000).toLocal().toString().substring(0, 16)}",
-    "Редкость: ${a.rarity!.toStringAsFixed(1)}%": "Rarity: ${a.rarity!.toStringAsFixed(1)}%",
-    "Персонаж: ${character.name}": "Character: ${character.name}",
-    "Дневник: ${diaryEntry.title}": "Journal: ${diaryEntry.title}",
-    "$completedCount из ${phases.length}": "$completedCount of ${phases.length}",
-    "${(progress * 100).round()}% завершено": "${(progress * 100).round()}% completed",
-    "Обновлено: ${build.updatedAt.toLocal().toString().substring(0, 16)}": "Updated: ${build.updatedAt.toLocal().toString().substring(0, 16)}",
-    "${selectedCharacterIds.length} выбрано": "${selectedCharacterIds.length} selected",
-    "${phases.length} этапа": "${phases.length} stages",
-    "${rows.length} шт.": "${rows.length} items",
     "Текущие данные будут заменены содержимым копии. Перед восстановлением будет создана страховочная копия текущей базы. После восстановления приложение нужно перезапустить.": "Current data will be replaced with the backup contents. A safety backup of the current database will be created first. Restart the app after restoring.",
 
     'Новый этап': 'New stage',
@@ -6432,8 +6398,7 @@ class _ShellState extends State<Shell> {
                         }
                         if (history.isEmpty) {
                           return Text(
-                            _realmTr('Записей, связанных с этим персонажем, пока нет. ', widget.language)
-                            'Назначай героя в дневнике игры, чтобы собирать его историю здесь.',
+                            _realmTr('Записей, связанных с этим персонажем, пока нет. Назначай героя в дневнике игры, чтобы собирать его историю здесь.', widget.language),
                             style: TextStyle(
                               color: t.muted,
                               fontSize: 12,
@@ -13473,7 +13438,7 @@ class _ShellState extends State<Shell> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_realmTr('Восстановить Lunora Realms?', widget.language)),
-        content: const Text(
+        content: Text(
           _realmTr('Текущие данные будут заменены содержимым копии. Перед восстановлением будет создана страховочная копия текущей базы. После восстановления приложение нужно перезапустить.', widget.language),
         ),
         actions: [
@@ -18253,8 +18218,7 @@ class _ShellState extends State<Shell> {
                         }
                         if (history.isEmpty) {
                           return Text(
-                            _realmTr('Записей, связанных с этим персонажем, пока нет. ', widget.language)
-                            'Назначай героя в дневнике игры, чтобы собирать его историю здесь.',
+                            _realmTr('Записей, связанных с этим персонажем, пока нет. Назначай героя в дневнике игры, чтобы собирать его историю здесь.', widget.language),
                             style: TextStyle(
                               color: t.muted,
                               fontSize: 12,
@@ -25294,7 +25258,7 @@ class _ShellState extends State<Shell> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_realmTr('Восстановить Lunora Realms?', widget.language)),
-        content: const Text(
+        content: Text(
           _realmTr('Текущие данные будут заменены содержимым копии. Перед восстановлением будет создана страховочная копия текущей базы. После восстановления приложение нужно перезапустить.', widget.language),
         ),
         actions: [
@@ -30074,8 +30038,7 @@ class _ShellState extends State<Shell> {
                         }
                         if (history.isEmpty) {
                           return Text(
-                            _realmTr('Записей, связанных с этим персонажем, пока нет. ', widget.language)
-                            'Назначай героя в дневнике игры, чтобы собирать его историю здесь.',
+                            _realmTr('Записей, связанных с этим персонажем, пока нет. Назначай героя в дневнике игры, чтобы собирать его историю здесь.', widget.language),
                             style: TextStyle(
                               color: t.muted,
                               fontSize: 12,
@@ -37115,7 +37078,7 @@ class _ShellState extends State<Shell> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_realmTr('Восстановить Lunora Realms?', widget.language)),
-        content: const Text(
+        content: Text(
           _realmTr('Текущие данные будут заменены содержимым копии. Перед восстановлением будет создана страховочная копия текущей базы. После восстановления приложение нужно перезапустить.', widget.language),
         ),
         actions: [
@@ -41904,8 +41867,7 @@ class _ShellState extends State<Shell> {
                         }
                         if (history.isEmpty) {
                           return Text(
-                            _realmTr('Записей, связанных с этим персонажем, пока нет. ', widget.language)
-                            'Назначай героя в дневнике игры, чтобы собирать его историю здесь.',
+                            _realmTr('Записей, связанных с этим персонажем, пока нет. Назначай героя в дневнике игры, чтобы собирать его историю здесь.', widget.language),
                             style: TextStyle(
                               color: t.muted,
                               fontSize: 12,
@@ -48945,7 +48907,7 @@ class _ShellState extends State<Shell> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_realmTr('Восстановить Lunora Realms?', widget.language)),
-        content: const Text(
+        content: Text(
           _realmTr('Текущие данные будут заменены содержимым копии. Перед восстановлением будет создана страховочная копия текущей базы. После восстановления приложение нужно перезапустить.', widget.language),
         ),
         actions: [

@@ -1425,6 +1425,8 @@ String _realmTr(String value, String language) {
   if (value.startsWith('«') && value.contains(' будет удалена из библиотеки')) {
     return value.replaceFirst('«', '“').replaceFirst('» будет удалена из библиотеки. Также будут удалены её билды, записи дневника, достижения и игровые сессии. Персонажи сохранятся, но отвяжутся от игры. Это действие нельзя отменить.', '” will be removed from your library. Its builds, journal entries, achievements, and play sessions will also be deleted. Characters will remain but be unlinked from the game. This action cannot be undone.');
   }
+  if (value.startsWith('Текущая история против')) return 'Current activity compared with the same period before the first entry';
+  if (value.startsWith('Текущие ') && value.contains(' дней против предыдущих ')) return value.replaceFirst('Текущие ', 'Current ').replaceFirst(' дней против предыдущих ', ' days vs the previous ').replaceFirst(' дней', ' days');
   if (value.startsWith('Жанры добавлены:')) {
     return value.replaceFirst('Жанры добавлены:', 'Genres added:').replaceFirst('. Без жанров в Steam:', '. Missing Steam genres:').replaceFirst('. Ошибок после повтора:', '. Errors after retry:');
   }
@@ -1875,6 +1877,19 @@ String _realmTr(String value, String language) {
     "Резервные копии": "Backups",
     "Полная копия библиотеки, персонажей, билдов, дневника, достижений, вложений и настроек. Данные Steam для входа не включаются.": "A full backup of your library, characters, builds, journal, achievements, attachments, and settings. Steam sign-in data is not included.",
     "Записей, связанных с этим персонажем, пока нет. Назначай героя в дневнике игры, чтобы собирать его историю здесь.": "There are no entries linked to this character yet. Assign the character in a game journal entry to build their story here.",
+    "Получено": "Unlocked",
+    "Не получено": "Not unlocked",
+    "Загрузка игры…": "Loading game…",
+    "Отменить выбор": "Cancel selection",
+    "Выбрать игры": "Select games",
+    "В библиотеку": "To library",
+    "В архив": "To archive",
+    "Архив": "Archive",
+    "Основная библиотека": "Main library",
+    "Скрыть фильтры": "Hide filters",
+    "Фильтры": "Filters",
+    "Загрузка жанров": "Loading genres",
+    "Загрузить жанры Steam": "Load Steam genres",
     "ИГР В БИБЛИОТЕКЕ": "GAMES IN LIBRARY",
     "ЗАВЕРШЕНО": "COMPLETED",
     "ВРЕМЯ В STEAM": "STEAM PLAYTIME",
@@ -8428,7 +8443,7 @@ class _ShellState extends State<Shell> {
                                               item.appId.toString() +
                                               (item.price == null
                                                   ? ''
-                                                  : ' В· ' + item.price!), _realmCurrentLanguage),
+                                                  : ' · ' + item.price!), _realmCurrentLanguage),
                                           style: TextStyle(
                                             color: t.muted,
                                             fontSize: 11,
@@ -11115,7 +11130,7 @@ class _ShellState extends State<Shell> {
               _metadataLine(
                 t,
                 '\u041f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u044b',
-                supported.join(' В· '),
+                supported.join(' · '),
               ),
             if (details.price.isNotEmpty)
               _metadataLine(

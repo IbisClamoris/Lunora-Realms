@@ -1425,6 +1425,20 @@ String _realmTr(String value, String language) {
   if (value.startsWith('«') && value.contains(' будет удалена из библиотеки')) {
     return value.replaceFirst('«', '“').replaceFirst('» будет удалена из библиотеки. Также будут удалены её билды, записи дневника, достижения и игровые сессии. Персонажи сохранятся, но отвяжутся от игры. Это действие нельзя отменить.', '” will be removed from your library. Its builds, journal entries, achievements, and play sessions will also be deleted. Characters will remain but be unlinked from the game. This action cannot be undone.');
   }
+  if (value.startsWith('Жанры добавлены:')) {
+    return value.replaceFirst('Жанры добавлены:', 'Genres added:').replaceFirst('. Без жанров в Steam:', '. Missing Steam genres:').replaceFirst('. Ошибок после повтора:', '. Errors after retry:');
+  }
+  if (value.startsWith('Steam синхронизирован:')) {
+    return value.replaceFirst('Steam синхронизирован:', 'Steam synced:').replaceFirst('новых игр', 'new games').replaceFirst('обновлено', 'updated').replaceFirst('всего получено', 'total received');
+  }
+  if (value.startsWith('Редкость')) return value.replaceFirst('Редкость', 'Rarity');
+  if (value.startsWith('Синхронизировано достижений:')) return value.replaceFirst('Синхронизировано достижений:', 'Achievements synced:');
+  if (value.startsWith('Дата события:')) return value.replaceFirst('Дата события:', 'Event date:');
+  if (value.startsWith('Дата получения:')) return value.replaceFirst('Дата получения:', 'Unlock date:');
+  if (value.startsWith('Персонаж:')) return value.replaceFirst('Персонаж:', 'Character:');
+  if (value.startsWith('Дневник:')) return value.replaceFirst('Дневник:', 'Journal:');
+  if (value.startsWith('Не удалось запустить игру:')) return value.replaceFirst('Не удалось запустить игру:', 'Could not launch game:');
+  if (value.startsWith('Не удалось составить билд:')) return value.replaceFirst('Не удалось составить билд:', 'Could not generate build:');
   if (value.startsWith('Игра «') && value.endsWith('» удалена.')) {
     return value.replaceFirst('Игра «', 'Game “').replaceFirst('» удалена.', '” deleted.');
   }

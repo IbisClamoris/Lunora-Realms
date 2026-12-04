@@ -8862,7 +8862,7 @@ _realmTr(_steamError!, widget.language),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
-Text(_realmTr('Закрыть', widget.language))
+                child: Text(_realmTr('Закрыть', widget.language)),
               ),
             ],
           );

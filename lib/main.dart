@@ -3585,7 +3585,7 @@ class _ShellState extends State<Shell> {
                                       children: [
                                         Expanded(
                                           child: Text(
-                                            e.key,
+                                            _realmTr(e.key, widget.language),
                                             style: TextStyle(
                                               color: t.muted,
                                               fontSize: 11,

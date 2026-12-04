@@ -1938,7 +1938,6 @@ String _realmTr(String value, String language) {
     final title = value.substring('Создана отдельная версия «'.length, value.length - '»'.length);
     return 'A separate version “$title” has been created.';
   }
-  final genreSync = RegExp(r'^Жанры добавлены: (\\d+)\\. Без жанров в Steam: (\\d+)\\. Ошибок после повтора: (\\d+)\\.
     return "Could not connect to the Steam backend: ${value.substring('Не удалось связаться с Steam backend: '.length)}";
   }
   if (value.startsWith('Не удалось запустить игру: ')) {

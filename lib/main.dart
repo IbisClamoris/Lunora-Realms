@@ -8838,8 +8838,7 @@ class _ShellState extends State<Shell> {
                                         if (ok && mounted)
                                           setState(() => refresh++);
                                       },
-                                      child: const Text(
-                                        child: Text(_realmTr('Добавить', widget.language)),
+                                      child: Text(_realmTr('Добавить', widget.language)), 
                                       ),
                                     ),
                                 ],
@@ -11410,8 +11409,7 @@ _realmTr('Изменить', widget.language),
                 ),
                 TextButton(
                   onPressed: () => setState(() => refresh++),
-                  child: const Text(
-                    child: Text(_realmTr('Повторить', widget.language)),
+                  child: Text(_realmTr('Повторить', widget.language)), 
                   ),
                 ),
               ],
@@ -11546,8 +11544,7 @@ _realmTr('Изменить', widget.language),
                   mode: LaunchMode.externalApplication,
                 ),
                 icon: ThemeIcon(theme: t, name: 'view', size: 16),
-                label: const Text(
-                label: Text(_realmTr('Открыть страницу в Steam', widget.language)),
+                label: Text(_realmTr('Открыть страницу в Steam', widget.language)), 
                 ),
               ),
             ),

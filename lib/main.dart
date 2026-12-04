@@ -1883,6 +1883,15 @@ String _realmTr(String value, String language) {
     "Полная копия библиотеки, персонажей, билдов, дневника, достижений, вложений и настроек. Данные Steam для входа не включаются.": "A full backup of your library, characters, builds, journal, achievements, attachments, and settings. Steam sign-in data is not included.",
     "Записей, связанных с этим персонажем, пока нет. Назначай героя в дневнике игры, чтобы собирать его историю здесь.": "There are no entries linked to this character yet. Assign the character in a game journal entry to build their story here.",
     "Подключи аккаунт Steam, чтобы импортировать библиотеку и игровое время.": "Connect your Steam account to import your library and playtime.",
+    "Поиск по названию, жанру или платформе": "Search by title, genre, or platform",
+    "Платформа": "Platform",
+    "Отключить Steam": "Disconnect Steam",
+    "Изменить статус игры": "Change game status",
+    "Название игры": "Game title",
+    "Сравнить билды": "Compare builds",
+    "Импортировать билд": "Import build",
+    "Папка для экспорта билда": "Folder for build export",
+    "Выбрать резервную копию Lunora Realms": "Select Lunora Realms backup",
     "КОЛЛЕКЦИЯ": "COLLECTION",
     "ТВОИ МИРЫ, ТВОИ ПРАВИЛА": "YOUR WORLDS, YOUR RULES",
     "Моя библиотека": "My library",
@@ -7138,7 +7147,7 @@ class _ShellState extends State<Shell> {
                 onChanged: (value) => setState(() => _gameQuery = value),
                 style: TextStyle(color: t.text, fontSize: 13),
                 decoration: InputDecoration(
-                  hintText: '\u041f\u043e\u0438\u0441\u043a \u043f\u043e \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u044e, \u0436\u0430\u043d\u0440\u0443 \u0438\u043b\u0438 \u043f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u0435',
+                  hintText: _realmTr("Поиск по названию, жанру или платформе", _realmCurrentLanguage),
                   hintStyle: TextStyle(color: t.muted, fontSize: 12),
                   prefixIcon: Padding(
                     padding: const EdgeInsets.all(12),
@@ -7485,7 +7494,7 @@ class _ShellState extends State<Shell> {
                               : '\u0412\u0441\u0435 \u043f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u044b',
                           isExpanded: true,
                           decoration: InputDecoration(
-                            labelText: '\u041f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u0430',
+                            labelText: _realmTr("Платформа", _realmCurrentLanguage),
                             prefixIcon: Icon(Icons.devices),
                           ),
                           items:
@@ -7837,7 +7846,7 @@ class _ShellState extends State<Shell> {
                 label: Text(_realmTr('Синхронизировать', widget.language)),
               ),
               IconButton(
-                tooltip: '\u041e\u0442\u043a\u043b\u044e\u0447\u0438\u0442\u044c Steam',
+                tooltip: _realmTr("Отключить Steam", _realmCurrentLanguage),
                 onPressed: () async {
                   await SteamService.instance.disconnect();
                   if (mounted)
@@ -8257,7 +8266,7 @@ class _ShellState extends State<Shell> {
                       ],
                     ),
                     PopupMenuButton<String>(
-                      tooltip: '\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c \u0441\u0442\u0430\u0442\u0443\u0441 \u0438\u0433\u0440\u044b',
+                      tooltip: _realmTr("Изменить статус игры", _realmCurrentLanguage),
                       onSelected: (value) async {
                         if (g.id == null || value == g.status) return;
                         await GameStore.instance.updateStatus(g.id!, value);
@@ -8396,7 +8405,7 @@ class _ShellState extends State<Shell> {
                           autofocus: true,
                           style: TextStyle(color: t.text),
                           decoration: InputDecoration(
-                            hintText: '\u041d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0438\u0433\u0440\u044b',
+                            hintText: _realmTr("Название игры", _realmCurrentLanguage),
                             prefixIcon: const Icon(Icons.search),
                             filled: true,
                             fillColor: t.panel,
@@ -9986,7 +9995,7 @@ class _ShellState extends State<Shell> {
                               ),
                               if (builds.length >= 2)
                                 IconButton(
-                                  tooltip: '\u0421\u0440\u0430\u0432\u043d\u0438\u0442\u044c \u0431\u0438\u043b\u0434\u044b',
+                                  tooltip: _realmTr("Сравнить билды", _realmCurrentLanguage),
                                   onPressed: () => _compareBuilds(t, builds),
                                   icon: Icon(
                                     Icons.compare_arrows,
@@ -9994,7 +10003,7 @@ class _ShellState extends State<Shell> {
                                   ),
                                 ),
                               IconButton(
-                                tooltip: '\u0418\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0431\u0438\u043b\u0434',
+                                tooltip: _realmTr("Импортировать билд", _realmCurrentLanguage),
                                 onPressed: () async {
                                   await _importBuild(game);
                                   if (mounted) setState(() => refresh++);
@@ -11752,7 +11761,7 @@ class _ShellState extends State<Shell> {
 
   Future<void> _exportBuild(GameBuild build) async {
     final directory = await FilePicker.getDirectoryPath(
-      dialogTitle: '\u041f\u0430\u043f\u043a\u0430 \u0434\u043b\u044f \u044d\u043a\u0441\u043f\u043e\u0440\u0442\u0430 \u0431\u0438\u043b\u0434\u0430',
+      dialogTitle: _realmTr("Папка для экспорта билда", _realmCurrentLanguage),
     );
     if (directory == null) return;
     final name = build.title
@@ -12178,7 +12187,7 @@ class _ShellState extends State<Shell> {
               );
             if (target.isEmpty && value.trim().isNotEmpty) {
               target.add([
-                TextEditingController(text: 'План от ИИ'),
+                TextEditingController(text: _realmTr('План от ИИ', _realmCurrentLanguage)),
                 TextEditingController(text: value),
               ]);
               completion.add(false);
@@ -12785,7 +12794,7 @@ class _ShellState extends State<Shell> {
                               OutlinedButton.icon(
                                 onPressed: () => setDialogState(() {
                                   phases.add([
-                                    TextEditingController(text: 'Новый этап'),
+                                    TextEditingController(text: _realmTr('Новый этап', _realmCurrentLanguage)),
                                     TextEditingController(),
                                   ]);
                                   progressionCompleted[field.key]!.add(false);
@@ -13362,7 +13371,7 @@ class _ShellState extends State<Shell> {
     final picked = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['zip'],
-      dialogTitle: 'Выбрать резервную копию Lunora Realms',
+      dialogTitle: _realmTr("Выбрать резервную копию Lunora Realms", _realmCurrentLanguage),
     );
     if (picked.isEmpty || picked.first.path == null) return;
     final confirmed = await showDialog<bool>(

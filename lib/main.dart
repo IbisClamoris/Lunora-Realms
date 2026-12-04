@@ -8742,7 +8742,7 @@ class _ShellState extends State<Shell> {
                                               item.appId.toString() +
                                               (item.price == null
                                                   ? ''
-                                                  : ' В· ' + item.price!),
+                                                  : ' · ' + item.price!),
                                           style: TextStyle(
                                             color: t.muted,
                                             fontSize: 11,
@@ -11461,7 +11461,7 @@ class _ShellState extends State<Shell> {
               _metadataLine(
                 t,
                 '\u041f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u044b',
-                supported.join(' В· '),
+                supported.join(' · '),
               ),
             if (details.price.isNotEmpty)
               _metadataLine(

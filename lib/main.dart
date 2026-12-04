@@ -10444,7 +10444,7 @@ _realmTr('Изменить', widget.language),
                                                       backgroundColor:
                                                           t.surface,
                                                       title: Text(
-                                                        '\u0423\u0434\u0430\u043b\u0438\u0442\u044c \u0431\u0438\u043b\u0434?',
+                                                        _realmTr('Удалить билд?', widget.language),
                                                         style: TextStyle(
                                                           color: t.text,
                                                         ),

@@ -12687,7 +12687,7 @@ class _ShellState extends State<Shell> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            selectedSchema.description,
+                            _realmTr(selectedSchema.description, widget.language),
                             style: TextStyle(color: t.muted, fontSize: 11),
                           ),
                         ],

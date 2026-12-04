@@ -7125,14 +7125,14 @@ class _ShellState extends State<Shell> {
                       OutlinedButton.icon(
                         onPressed: () => _searchSteamCatalog(t),
                         icon: ThemeIcon(theme: t, name: 'search', size: 16),
-                        label: const Text(_realmTr(
+                        label: Text(_realmTr(
                           '\u041d\u0430\u0439\u0442\u0438 \u0432 Steam', _realmCurrentLanguage),
                         ),
                       ),
                       FilledButton.icon(
                         onPressed: () => _addGame(t),
                         icon: ThemeIcon(theme: t, name: 'add', size: 17),
-                        label: const Text(_realmTr(
+                        label: Text(_realmTr(
                           '\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c', _realmCurrentLanguage),
                         ),
                       ),
@@ -8451,7 +8451,7 @@ class _ShellState extends State<Shell> {
                       const SizedBox(width: 8),
                       FilledButton(
                         onPressed: loading ? null : search,
-                        child: const Text(_realmTr('\u041d\u0430\u0439\u0442\u0438', _realmCurrentLanguage)),
+                        child: Text(_realmTr('\u041d\u0430\u0439\u0442\u0438', _realmCurrentLanguage)),
                       ),
                     ],
                   ),
@@ -8564,7 +8564,7 @@ class _ShellState extends State<Shell> {
                                         if (ok && mounted)
                                           setState(() => refresh++);
                                       },
-                                      child: const Text(_realmTr(
+                                      child: Text(_realmTr(
                                         '\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c', _realmCurrentLanguage),
                                       ),
                                     ),
@@ -8579,7 +8579,7 @@ class _ShellState extends State<Shell> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
-                child: const Text(_realmTr('\u0417\u0430\u043a\u0440\u044b\u0442\u044c', _realmCurrentLanguage)),
+                child: Text(_realmTr('\u0417\u0430\u043a\u0440\u044b\u0442\u044c', _realmCurrentLanguage)),
               ),
             ],
           );
@@ -9378,7 +9378,7 @@ class _ShellState extends State<Shell> {
                               children: [
                                 TextButton(
                                   onPressed: () => _viewBuild(build, game, t),
-                                  child: const Text(_realmTr(
+                                  child: Text(_realmTr(
                                     '\u041e\u0442\u043a\u0440\u044b\u0442\u044c', _realmCurrentLanguage),
                                   ),
                                 ),
@@ -9386,7 +9386,7 @@ class _ShellState extends State<Shell> {
                                   onPressed: game == null
                                       ? null
                                       : () => _editBuild(game, t, build),
-                                  child: const Text(_realmTr(
+                                  child: Text(_realmTr(
                                     '\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c', _realmCurrentLanguage),
                                   ),
                                 ),
@@ -10168,7 +10168,7 @@ class _ShellState extends State<Shell> {
                                                                 dialogContext,
                                                                 false,
                                                               ),
-                                                          child: const Text(_realmTr(
+                                                          child: Text(_realmTr(
                                                             '\u041e\u0442\u043c\u0435\u043d\u0430', _realmCurrentLanguage),
                                                           ),
                                                         ),
@@ -10178,7 +10178,7 @@ class _ShellState extends State<Shell> {
                                                                 dialogContext,
                                                                 true,
                                                               ),
-                                                          child: const Text(_realmTr(
+                                                          child: Text(_realmTr(
                                                             '\u0423\u0434\u0430\u043b\u0438\u0442\u044c', _realmCurrentLanguage),
                                                           ),
                                                         ),
@@ -11105,7 +11105,7 @@ class _ShellState extends State<Shell> {
                 ),
                 TextButton(
                   onPressed: () => setState(() => refresh++),
-                  child: const Text(_realmTr(
+                  child: Text(_realmTr(
                     '\u041f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c', _realmCurrentLanguage),
                   ),
                 ),
@@ -11240,7 +11240,7 @@ class _ShellState extends State<Shell> {
                   mode: LaunchMode.externalApplication,
                 ),
                 icon: ThemeIcon(theme: t, name: 'view', size: 16),
-                label: const Text(_realmTr(
+                label: Text(_realmTr(
                   '\u041e\u0442\u043a\u0440\u044b\u0442\u044c \u0441\u0442\u0440\u0430\u043d\u0438\u0446\u0443 \u0432 Steam', _realmCurrentLanguage),
                 ),
               ),
@@ -12014,7 +12014,7 @@ class _ShellState extends State<Shell> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
-                child: const Text(_realmTr('\u0417\u0430\u043a\u0440\u044b\u0442\u044c', _realmCurrentLanguage)),
+                child: Text(_realmTr('\u0417\u0430\u043a\u0440\u044b\u0442\u044c', _realmCurrentLanguage)),
               ),
             ],
           );
@@ -13410,7 +13410,7 @@ class _ShellState extends State<Shell> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_realmTr('Восстановить Lunora Realms?', widget.language)),
-        content: const Text(_realmTr('Текущие данные будут заменены содержимым копии. Перед восстановлением будет создана страховочная копия текущей базы. После восстановления приложение нужно перезапустить.', _realmCurrentLanguage),
+        content: Text(_realmTr('Текущие данные будут заменены содержимым копии. Перед восстановлением будет создана страховочная копия текущей базы. После восстановления приложение нужно перезапустить.', _realmCurrentLanguage),
         ),
         actions: [
           TextButton(

@@ -2786,7 +2786,7 @@ class _ShellState extends State<Shell> {
           for (final game in games) {
             statusCounts[game.status.isEmpty ? _realmTr('Без статуса', widget.language) : game.status] =
                 (statusCounts[game.status.isEmpty
-                        ? 'Без статуса'
+                        ? _realmTr('Без статуса', widget.language)
                         : game.status] ??
                     0) +
                 1;
@@ -9399,7 +9399,7 @@ class _ShellState extends State<Shell> {
                           initialValue:
                               schemaFilters.contains(_buildSchemaFilter)
                               ? _buildSchemaFilter
-                              : 'Все шаблоны',
+                              : _realmTr('Все шаблоны', widget.language),
                           decoration: InputDecoration(
                             labelText: _realmTr('Тип сборки', widget.language),
                           ),
@@ -10185,7 +10185,7 @@ class _ShellState extends State<Shell> {
                                       .take(4)
                                       .map(
                                         (session) =>
-                                            '${session.playedAt.toLocal().toString().substring(0, 10)} · ${session.durationMinutes} мин${session.note.isEmpty ? '' : ' · ${session.note}'}',
+                                            widget.language == 'en' ? '${session.playedAt.toLocal().toString().substring(0, 10)} · ${session.durationMinutes} min${session.note.isEmpty ? '' : ' · ${session.note}'}' : '${session.playedAt.toLocal().toString().substring(0, 10)} · ${session.durationMinutes} мин${session.note.isEmpty ? '' : ' · ${session.note}'}',
                                       )
                                       .join('  •  '),
                           ),

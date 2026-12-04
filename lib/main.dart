@@ -1964,6 +1964,63 @@ String _realmTr(String value, String language) {
     'Язык приложения': 'App language',
     'Темы оформления': 'Appearance themes',
     'Данные игр хранятся локально на этом ПК. Облачной синхронизации нет.': 'Game data is stored locally on this PC. Cloud sync is not available.',
+    'Загрузка жанров': 'Loading genres',
+    'Загрузить жанры Steam': 'Load Steam genres',
+    'Нет данных для сравнения': 'No data to compare',
+    'Новая активность': 'New activity',
+    'Время игры не синхронизировано': 'Playtime not synced',
+    'Здесь пока нет персонажей': 'No characters yet',
+    'Игра удалена': 'Game deleted',
+    'В избранном': 'In favorites',
+    'Избранное': 'Favorites',
+    'Загрузка игры…': 'Loading game…',
+    'Новая запись': 'New entry',
+    'Редактировать запись': 'Edit entry',
+    'Укажи заголовок': 'Enter a title',
+    'Без роли': 'No role',
+    'Без персонажа': 'No character',
+    'Событие': 'Event',
+    'Задание': 'Quest',
+    'Открытие': 'Discovery',
+    'Битва': 'Battle',
+    'Персонаж': 'Character',
+    'Скриншот': 'Screenshot',
+    'Заметка': 'Note',
+    'Вложение': 'Attachment',
+    'Файл': 'File',
+    'Файл прикреплён': 'File attached',
+    'Файл недоступен': 'File unavailable',
+    'Другой PC': 'Other PC',
+    'Не начато': 'Not started',
+    'Играю': 'Playing',
+    'Пройдена': 'Completed',
+    'На паузе': 'On hold',
+    'Заброшена': 'Abandoned',
+    'Добавлены недавно': 'Recently added',
+    'По названию': 'By name',
+    'Время в Steam': 'Steam playtime',
+    'По статусу': 'By status',
+    'По жанру': 'By genre',
+    'Все статусы': 'All statuses',
+    'Все платформы': 'All platforms',
+    'Компактный': 'Compact',
+    'Средний': 'Medium',
+    'Крупный': 'Large',
+    'Все шаблоны': 'All templates',
+    'ИГР В БИБЛИОТЕКЕ': 'GAMES IN LIBRARY',
+    'ЗАВЕРШЕНО': 'COMPLETED',
+    'ВРЕМЯ В STEAM': 'STEAM PLAYTIME',
+    'ЗАПИСАНО СЕССИЙ': 'SESSIONS LOGGED',
+    'ИГР В КОЛЛЕКЦИИ': 'GAMES IN COLLECTION',
+    'ЧАСОВ В ИГРЕ': 'HOURS PLAYED',
+    'В ИЗБРАННОМ': 'FAVORITES',
+    'ИГРОВЫЕ ЧАСЫ': 'PLAYTIME',
+    'АКТИВНЫХ ДНЕЙ': 'ACTIVE DAYS',
+    'СРЕДНЯЯ СЕССИЯ': 'AVERAGE SESSION',
+    'ЗАПИСАНО': 'LOGGED',
+    'Steam не подтвердил запуск игры.': 'Steam did not confirm that the game launched.',
+    'Добавь собственные достижения для этой игры.': 'Add custom achievements for this game.',
+    'Синхронизируй Steam или добавь собственные цели.': 'Sync Steam or add your own goals.',
   };
   if (value.startsWith('«') && value.endsWith('» будет удалена из библиотеки. Также будут удалены её билды, записи дневника, достижения и игровые сессии. Персонажи сохранятся, но отвяжутся от игры. Это действие нельзя отменить.')) {
     final title = value.substring(1, value.indexOf('»'));
@@ -2059,6 +2116,23 @@ String? _realmDynamicTr(String value) {
   if (builds != null) return '${builds[1]} builds';
   final sessions = RegExp(r'^(\\d+) сессий$').firstMatch(value);
   if (sessions != null) return '${sessions[1]} sessions';
+  final hoursInSteam = RegExp(r'^В Steam: (\\d+) ч (\\d+) мин$').firstMatch(value);
+  if (hoursInSteam != null) return 'On Steam: ${hoursInSteam[1]} h ${hoursInSteam[2]} min';
+  final hoursPlayed = RegExp(r'^(\\d+) ч в игре$').firstMatch(value);
+  if (hoursPlayed != null) return '${hoursPlayed[1]} h played';
+  final dayCount = RegExp(r'^за (\\d+) дней$').firstMatch(value);
+  if (dayCount != null) return 'over ${dayCount[1]} days';
+  final selectedBuildCount = RegExp(r'^(\\d+) билд(а|ов)$').firstMatch(value);
+  if (selectedBuildCount != null) return '${selectedBuildCount[1]} builds';
+  final savedSessions = RegExp(r'^(\\d+) сессий$').firstMatch(value);
+  if (savedSessions != null) return '${savedSessions[1]} sessions';
+  if (value.startsWith('Получено ')) return 'Unlocked ${value.substring('Получено '.length)}';
+  if (value.startsWith('Удалено игр: ')) return 'Games deleted: ${value.substring('Удалено игр: '.length)}';
+  if (value.startsWith('Добавлено в избранное: ')) return 'Added to favorites: ${value.substring('Добавлено в избранное: '.length)}';
+  if (value.startsWith('Убрано из избранного: ')) return 'Removed from favorites: ${value.substring('Убрано из избранного: '.length)}';
+  if (value.startsWith('Перемещено в архив: ')) return 'Moved to archive: ${value.substring('Перемещено в архив: '.length)}';
+  if (value.startsWith('Возвращено в библиотеку: ')) return 'Returned to library: ${value.substring('Возвращено в библиотеку: '.length)}';
+  if (value.startsWith('В Steam: ')) return 'On Steam: ${value.substring('В Steam: '.length).replaceAll(' ч ', ' h ').replaceAll(' мин', ' min')}';
   return null;
 }
 
@@ -4160,7 +4234,7 @@ class _ShellState extends State<Shell> {
                     runSpacing: 4,
                     children: [
                       Text(
-                        item.achieved ? 'Получено' : 'Не получено',
+                        item.achieved ? _realmTr('Получено', widget.language) : _realmTr('Не получено', widget.language),
                         style: TextStyle(
                           color: item.achieved ? t.accent : t.muted,
                           fontSize: 10,
@@ -4217,7 +4291,7 @@ class _ShellState extends State<Shell> {
   String _achievementDate(int timestamp) {
     final date = DateTime.fromMillisecondsSinceEpoch(timestamp * 1000)
         .toLocal();
-    return 'Получено ${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}';
+    return _realmTr('Получено ${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}', widget.language);
   }
 
   Future<bool> _syncAchievements(Game game) async {
@@ -4541,7 +4615,7 @@ class _ShellState extends State<Shell> {
                             FutureBuilder<Game?>(
                               future: GameStore.instance.game(entry.gameId),
                               builder: (context, s) => Text(
-                                s.data?.title ?? 'Загрузка игры…',
+                                s.data?.title ?? _realmTr('Загрузка игры…', widget.language),
                                 style: TextStyle(color: t.accent, fontSize: 11),
                               ),
                             ),
@@ -4688,7 +4762,7 @@ class _ShellState extends State<Shell> {
         builder: (ctx, update) => AlertDialog(
           backgroundColor: t.surface,
           title: Text(
-            entry == null ? 'Новая запись' : 'Редактировать запись',
+            entry == null ? _realmTr('Новая запись', widget.language) : _realmTr('Редактировать запись', widget.language),
             style: TextStyle(color: t.text),
           ),
           content: SizedBox(
@@ -4703,7 +4777,7 @@ class _ShellState extends State<Shell> {
                       controller: title,
                       decoration: InputDecoration(labelText: _realmTr('Заголовок', widget.language)), 
                       validator: (v) => v == null || v.trim().isEmpty
-                          ? 'Укажи заголовок'
+                          ? _realmTr('Укажи заголовок', widget.language)
                           : null,
                     ),
                     _gamePicker(
@@ -4816,7 +4890,7 @@ class _ShellState extends State<Shell> {
                                                 ),
                                                 subtitle: Text(
                                                   c.role.isEmpty
-                                                      ? 'Без роли'
+                                                      ? _realmTr('Без роли', widget.language)
                                                       : c.role,
                                                   style: TextStyle(
                                                     color: t.muted,
@@ -5003,7 +5077,7 @@ class _ShellState extends State<Shell> {
                           color: t.accent,
                         ),
                         title: Text(
-                          e.value['name'] ?? 'Вложение',
+                          e.value['name'] ?? _realmTr('Вложение', widget.language),
                           style: TextStyle(color: t.text, fontSize: 12),
                         ),
                         trailing: IconButton(
@@ -5414,11 +5488,11 @@ class _ShellState extends State<Shell> {
                                 color: t.accent,
                               ),
                               title: Text(
-                                a['name'] as String? ?? 'Файл',
+                                a['name'] as String? ?? _realmTr('Файл', widget.language),
                                 style: TextStyle(color: t.text),
                               ),
                               subtitle: Text(
-                                exists ? 'Файл прикреплён' : 'Файл недоступен',
+                                exists ? _realmTr('Файл прикреплён', widget.language) : _realmTr('Файл недоступен', widget.language),
                                 style: TextStyle(color: t.muted, fontSize: 11),
                               ),
                             ),
@@ -5691,7 +5765,7 @@ class _ShellState extends State<Shell> {
                                           ),
                                         ),
                                         Text(
-                                          c.role.isEmpty ? 'Без роли' : c.role,
+                                          c.role.isEmpty ? _realmTr('Без роли', widget.language) : c.role,
                                           style: TextStyle(
                                             color: t.muted,
                                             fontSize: 11,
@@ -5874,7 +5948,7 @@ class _ShellState extends State<Shell> {
         builder: (ctx, update) => AlertDialog(
           backgroundColor: t.surface,
           title: Text(
-            character == null ? 'Новый персонаж' : 'Редактировать персонажа',
+            character == null ? _realmTr('Новый персонаж', widget.language) : _realmTr('Редактировать персонажа', widget.language),
             style: TextStyle(color: t.text),
           ),
           content: SizedBox(
@@ -9425,7 +9499,7 @@ class _ShellState extends State<Shell> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              game?.title ?? 'Игра удалена',
+                              game?.title ?? _realmTr('Игра удалена', widget.language),
                               style: TextStyle(color: t.muted, fontSize: 11),
                             ),
                             const SizedBox(height: 7),
@@ -9827,7 +9901,7 @@ class _ShellState extends State<Shell> {
                                               if (game.genre.isNotEmpty)
                                                 _detailChip(t, game.genre),
                                               if (game.isFavorite)
-                                                _detailChip(t, 'Избранное'),
+                                                _detailChip(t, _realmTr('Избранное', widget.language)),
                                             ],
                                           ),
                                         ],

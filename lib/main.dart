@@ -1472,13 +1472,13 @@ String _realmTr(String value, String language) {
     'Текущие данные будут заменены содержимым копии. Перед восстановлением будет создана страховочная копия текущей базы. После восстановления приложение нужно перезапустить.': 'Current data will be replaced with the contents of the backup. A safety copy of the current database will be created before restoration. Restart the app after the restore is complete.',
 
     'Выбрать игру': 'Select a game',
-    'Подключи Groq API для автоматической сборки персонажей': 'Connect the Groq API to generate character builds automatically'
+    'Подключи Groq API для автоматической сборки персонажей': 'Connect the Groq API to generate character builds automatically',
 
     'Описание скрыто до получения достижения.': 'Description is hidden until the achievement is unlocked.',
     'Описание отсутствует.': 'No description available.',
     'Этап ${entry.key + 1}': 'Stage ${entry.key + 1}',
     'Дневник прохождения': 'Playthrough journal',
-    'Билды: ${linked.map((b) => b.title).join(', ')}': 'Builds: ${linked.map((b) => b.title).join(', ')}'
+    'Билды: ${linked.map((b) => b.title).join(', ')}': 'Builds: ${linked.map((b) => b.title).join(', ')}',
 
     'за всё время': 'All time',
     'за $_statisticsPeriodDays дней': 'for $_statisticsPeriodDays days',

@@ -12394,6 +12394,7 @@ class _ShellState extends State<Shell> {
         genre: game.genre,
         schema: schema,
         preferences: currentValues['notes'] ?? '',
+        language: widget.language,
         currentValues: currentValues,
       );
 

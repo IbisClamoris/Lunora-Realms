@@ -8839,7 +8839,6 @@ class _ShellState extends State<Shell> {
                                           setState(() => refresh++);
                                       },
                                       child: Text(_realmTr('Добавить', widget.language)), 
-                                      ),
                                     ),
                                 ],
                               );
@@ -9663,7 +9662,7 @@ Text(_realmTr('Закрыть', widget.language))
                               children: [
                                 TextButton(
                                   onPressed: () => _viewBuild(build, game, t),
-                                  child: const Text(
+                                  child: Text(
 _realmTr('Открыть', widget.language),
                                   ),
                                 ),
@@ -9671,7 +9670,7 @@ _realmTr('Открыть', widget.language),
                                   onPressed: game == null
                                       ? null
                                       : () => _editBuild(game, t, build),
-                                  child: const Text(
+                                  child: Text(
 _realmTr('Изменить', widget.language),
                                   ),
                                 ),
@@ -11410,7 +11409,6 @@ _realmTr('Изменить', widget.language),
                 TextButton(
                   onPressed: () => setState(() => refresh++),
                   child: Text(_realmTr('Повторить', widget.language)), 
-                  ),
                 ),
               ],
             ),
@@ -11545,7 +11543,6 @@ _realmTr('Изменить', widget.language),
                 ),
                 icon: ThemeIcon(theme: t, name: 'view', size: 16),
                 label: Text(_realmTr('Открыть страницу в Steam', widget.language)), 
-                ),
               ),
             ),
           ],

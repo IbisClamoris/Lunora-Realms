@@ -1564,8 +1564,8 @@ String _realmTr(String value, String language) {
     'Подборки игры': 'Game collections',
     'Подборок пока нет. Создай первую, чтобы распределять игры по своим спискам.': 'There are no collections yet. Create one to organize your games into lists.',
     'Удалить игру навсегда?': 'Delete game permanently?',
-    'Groq для генерации билдов': 'Groq build generation',
-    'Ключ хранится локально. Не отправляй через генератор личные данные. Для публичного релиза понадобится серверный прокси.': 'The key is stored locally. Do not send personal data through the generator. A server proxy will be required for a public release.',
+    _realmTr('Groq для генерации билдов', widget.language): 'Groq build generation',
+    _realmTr('Ключ хранится локально. Не отправляй через генератор личные данные. Для публичного релиза понадобится серверный прокси.', widget.language): 'The key is stored locally. Do not send personal data through the generator. A server proxy will be required for a public release.',
     'ПЕРСОНАЖИ': 'CHARACTERS',
     'Свяжи билд с персонажами этой игры. Один билд можно назначить нескольким персонажам.': 'Link this build to characters in the game. One build can be assigned to multiple characters.',
     'Для этой игры пока нет персонажей.': 'There are no characters for this game yet.',
@@ -1615,6 +1615,27 @@ String _realmTr(String value, String language) {
     'Заброшена': 'Abandoned',
     'Игровая активность': 'Gameplay activity',
     'Сохранена версия билда': 'Build version saved',
+    'Время ожидания авторизации истекло. Попробуй подключить Steam ещё раз.': 'Steam sign-in timed out. Please try connecting again.',
+    'Не удалось открыть страницу авторизации Steam.': 'Could not open the Steam sign-in page.',
+    'Steam подключён, но профиль не загрузился.': 'Steam is connected, but the profile could not be loaded.',
+    'Steam вернул пустую библиотеку. Проверь настройки приватности раздела «Сведения об играх» и повтори синхронизацию.': 'Steam returned an empty library. Check the privacy settings for Game Details and sync again.',
+    'Steam не подтвердил запуск игры.': 'Steam did not confirm that the game launched.',
+    'Не удалось прочитать файл': 'Could not read the file.',
+    'Неподдерживаемый формат билда': 'Unsupported build format.',
+    'Отсутствует название билда': 'The build has no title.',
+    'Groq не вернул ответ модели. Попробуй ещё раз.': 'Groq did not return a model response. Please try again.',
+    'ИИ не вернул содержимое билда. Попробуй ещё раз.': 'The AI did not return build content. Please try again.',
+    'ИИ вернул ответ в неожиданном формате.': 'The AI returned an unexpected response format.',
+    'ЗАКРЫТЬ': 'CLOSE',
+    'Повторить проверку': 'Retry connection',
+    _realmTr('Ключ уже сохранён. Введи новый, чтобы заменить его.', widget.language): 'A key is already saved. Enter a new one to replace it.',
+    _realmTr('Добавь свой API-ключ Groq. Он будет храниться в защищённом хранилище устройства.', widget.language): 'Add your Groq API key. It will be stored in the device secure storage.',
+    _realmTr('Ключ хранится локально. Не отправляй через генератор личные данные. Для публичного релиза понадобится серверный прокси.', widget.language): 'The key is stored locally. Do not send personal data through the generator. A server proxy will be required for a public release.',
+    'Не удалось запустить игру: ': 'Could not launch the game: ',
+    'Не удалось составить билд: ': 'Could not generate the build: ',
+    'Не удалось связаться с Steam backend: ': 'Could not connect to the Steam backend: ',
+    'Поиск игровых источников вернул HTTP ': 'Game source search returned HTTP ',
+    'Ошибка Groq API (': 'Groq API error (',
     'Новая версия билда': 'New build version',
     'Версии билда': 'Build versions',
   };
@@ -1805,6 +1826,21 @@ String _realmTr(String value, String language) {
   if (value.startsWith('Создана отдельная версия «') && value.endsWith('»')) {
     final title = value.substring('Создана отдельная версия «'.length, value.length - '»'.length);
     return 'A separate version “$title” has been created.';
+  }
+  if (value.startsWith('Не удалось связаться с Steam backend: ')) {
+    return 'Could not connect to the Steam backend: ${value.substring('Не удалось связаться с Steam backend: '.length)}';
+  }
+  if (value.startsWith('Не удалось запустить игру: ')) {
+    return 'Could not launch the game: ${value.substring('Не удалось запустить игру: '.length)}';
+  }
+  if (value.startsWith('Не удалось составить билд: ')) {
+    return 'Could not generate the build: ${value.substring('Не удалось составить билд: '.length)}';
+  }
+  if (value.startsWith('Ошибка Groq API (')) {
+    return 'Groq API error (${value.substring('Ошибка Groq API ('.length)}';
+  }
+  if (value.startsWith('Поиск игровых источников вернул HTTP ')) {
+    return 'Game source search returned HTTP ${value.substring('Поиск игровых источников вернул HTTP '.length)}';
   }
   return translations[value] ?? extraTranslations[value] ?? remainingTranslations[value] ?? value;
 }
@@ -2052,7 +2088,7 @@ class _ShellState extends State<Shell> {
     } catch (error) {
       if (mounted)
         setState(
-          () => _steamError = error.toString().replaceFirst('Exception: ', ''),
+          () => _steamError = _realmTr(error.toString().replaceFirst('Exception: ', ''), widget.language),
         );
     } finally {
       if (mounted) setState(() => _steamBusy = false);
@@ -2165,7 +2201,7 @@ class _ShellState extends State<Shell> {
           SnackBar(
             duration: const Duration(seconds: 6),
             content: Text(
-              'Steam синхронизирован: новых игр $added, обновлено $updated, всего получено $total.',
+              _realmTr('Steam синхронизирован: новых игр ', widget.language) + '$added, ' + _realmTr('обновлено', widget.language) + ' $updated, ' + _realmTr('всего получено', widget.language) + ' $total.',
             ),
           ),
         );
@@ -3993,7 +4029,7 @@ class _ShellState extends State<Shell> {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(error.toString().replaceFirst('Exception: ', '')),
+            content: Text(_realmTr(error.toString().replaceFirst('Exception: ', ''), widget.language)),
           ),
         );
     } finally {
@@ -7686,7 +7722,7 @@ class _ShellState extends State<Shell> {
                 : () => _connectSteam(t),
             child: Text(
               _steamBackendUnavailable
-                  ? '\u041f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0443'
+                  ? _realmTr('Повторить проверку', widget.language)
                   : (_steamNeedsReconnect
                         ? '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c \u0437\u0430\u043d\u043e\u0432\u043e'
                         : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c Steam'),
@@ -8111,7 +8147,7 @@ class _ShellState extends State<Shell> {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       content: Text(
-                                        'Не удалось запустить игру: $error',
+                                        _realmTr('Не удалось запустить игру: ', widget.language) + error.toString().replaceFirst('Exception: ', ''),
                                       ),
                                     ),
                                   );
@@ -9627,7 +9663,7 @@ class _ShellState extends State<Shell> {
                                               ).showSnackBar(
                                                 SnackBar(
                                                   content: Text(
-                                                    'Не удалось запустить игру: $error',
+                                                    _realmTr('Не удалось запустить игру: ', widget.language) + error.toString().replaceFirst('Exception: ', ''),
                                                   ),
                                                 ),
                                               );
@@ -11896,7 +11932,7 @@ class _ShellState extends State<Shell> {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: t.surface,
         title: Text(
-          'Groq для генерации билдов',
+          _realmTr('Groq для генерации билдов', widget.language),
           style: TextStyle(color: t.text),
         ),
         content: SizedBox(
@@ -11907,8 +11943,8 @@ class _ShellState extends State<Shell> {
             children: [
               Text(
                 configured
-                    ? 'Ключ уже сохранён. Введи новый, чтобы заменить его.'
-                    : 'Добавь свой API-ключ Groq. Он будет храниться в защищённом хранилище устройства.',
+                    ? _realmTr('Ключ уже сохранён. Введи новый, чтобы заменить его.', widget.language)
+                    : _realmTr('Добавь свой API-ключ Groq. Он будет храниться в защищённом хранилище устройства.', widget.language),
                 style: TextStyle(color: t.muted, fontSize: 12),
               ),
               const SizedBox(height: 12),
@@ -11917,13 +11953,13 @@ class _ShellState extends State<Shell> {
                 obscureText: true,
                 autofocus: true,
                 decoration: InputDecoration(
-                  labelText: 'Groq API key',
+                  labelText: _realmTr('Ключ API Groq', widget.language),
                   hintText: 'gsk_...',
                 ),
               ),
               const SizedBox(height: 10),
               Text(
-                'Ключ хранится локально. Не отправляй через генератор личные данные. Для публичного релиза понадобится серверный прокси.',
+                _realmTr('Ключ хранится локально. Не отправляй через генератор личные данные. Для публичного релиза понадобится серверный прокси.', widget.language),
                 style: TextStyle(color: t.muted, fontSize: 11),
               ),
             ],
@@ -12113,7 +12149,7 @@ class _ShellState extends State<Shell> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Не удалось составить билд: ${error.toString().replaceFirst('Exception: ', '')}',
+              _realmTr('Не удалось составить билд: ', widget.language) + _realmTr(error.toString().replaceFirst('Exception: ', ''), widget.language),
             ),
           ),
         );

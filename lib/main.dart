@@ -2078,7 +2078,6 @@ String _realmTr(String value, String language) {
     'Свои': 'Custom',
     'ИГРЫ': 'GAMES',
     'БИЛДЫ': 'BUILDS',
-    'Дневник прохождения': 'Playthrough journal',
     'Поиск по названию, жанру или платформе': 'Search by title, genre, or platform',
     'КОЛЛЕКЦИЯ': 'COLLECTION',
     'ТВОИ МИРЫ, ТВОИ ПРАВИЛА': 'YOUR WORLDS, YOUR RULES',

@@ -2083,6 +2083,45 @@ String _realmTr(String value, String language) {
     'Дневник прохождения': 'Playthrough journal',
     'Последние игровые сессии': 'Recent play sessions',
     'Поиск по названию, жанру или платформе': 'Search by title, genre, or platform',
+    'КОЛЛЕКЦИЯ': 'COLLECTION',
+    'ТВОИ МИРЫ, ТВОИ ПРАВИЛА': 'YOUR WORLDS, YOUR RULES',
+    'Моя библиотека': 'My library',
+    'Добро пожаловать в Realms': 'Welcome to Realms',
+    'Найти в Steam': 'Find on Steam',
+    'Подключи аккаунт Steam, чтобы импортировать библиотеку и игровое время.': 'Connect your Steam account to import your library and playtime.',
+    'Изменить статус игры': 'Change game status',
+    'Введите хотя бы два символа.': 'Enter at least two characters.',
+    'Поиск игр в Steam': 'Search Steam games',
+    'Найти': 'Search',
+    'Введи название игры для поиска в каталоге Steam.': 'Enter a game title to search the Steam catalog.',
+    'В библиотеке': 'In library',
+    'Открыть': 'Open',
+    'Сравнить билды': 'Compare builds',
+    'Импортировать билд': 'Import build',
+    'Удалить билд?': 'Delete build?',
+    'Билд удалён': 'Build deleted',
+    'Билд не найден': 'Build not found',
+    'Экспорт JSON': 'Export JSON',
+    'Не удалось загрузить сведения Steam. Локальная библиотека и билды доступны.': 'Could not load Steam details. Your local library and builds are still available.',
+    'Повторить': 'Retry',
+    'ОБ ИГРЕ': 'ABOUT THE GAME',
+    'ЖАНРЫ': 'GENRES',
+    'ОСОБЕННОСТИ': 'FEATURES',
+    'Разработчик': 'Developer',
+    'Издатель': 'Publisher',
+    'Дата выхода': 'Release date',
+    'Платформы': 'Platforms',
+    'Цена в Steam': 'Steam price',
+    'Сайт': 'Website',
+    'Открыть страницу в Steam': 'Open Steam page',
+    'Папка для экспорта билда': 'Folder for build export',
+    'Импортированный билд': 'Imported build',
+    'Билд импортирован': 'Build imported',
+    'Сравнение билдов': 'Compare builds',
+    'Для сравнения выбери билды одного шаблона.': 'Choose builds that use the same template to compare them.',
+    'Составляем полный билд...': 'Generating full build...',
+    'Составить полный билд с ИИ': 'Generate full build with AI',
+    'Билд "': 'Build "',
     'Подключить заново': 'Reconnect',
     'Подключить Steam': 'Connect Steam',
     'Отключить Steam': 'Disconnect Steam',
@@ -2128,6 +2167,14 @@ String _realmTr(String value, String language) {
 }
 
 String? _realmDynamicTr(String value) {
+  if (value.startsWith('Подключён аккаунт ')) return 'Connected account ${value.substring('Подключён аккаунт '.length)}';
+  if (value.startsWith('Новых игр добавлено: ')) return 'New games added: ${value.substring('Новых игр добавлено: '.length)}';
+  if (value.startsWith('Билд экспортирован: ')) return 'Build exported: ${value.substring('Билд экспортирован: '.length)}';
+  if (value.startsWith('Ошибка импорта: ')) return 'Import error: ${value.substring('Ошибка импорта: '.length)}';
+  if (value.startsWith('Билд "') && value.endsWith('" будет удалён без возможности восстановления.')) {
+    final title = value.substring('Билд "'.length, value.length - '" будет удалён без возможности восстановления.'.length);
+    return 'Build "$title" will be permanently deleted.';
+  }
   final hoursOnly = RegExp(r'^(\d+) ч$').firstMatch(value);
   if (hoursOnly != null) return '${hoursOnly[1]} h';
   final abbreviatedTime = RegExp(r'^(\d+) ч (\d+) м$').firstMatch(value);
@@ -11524,7 +11571,7 @@ class _ShellState extends State<Shell> {
       children: [
         SizedBox(
           width: 115,
-          child: Text(label, style: TextStyle(color: t.muted, fontSize: 11)),
+          child: Text(_realmTr(label, widget.language), style: TextStyle(color: t.muted, fontSize: 11)),
         ),
         Expanded(
           child: Text(value, style: TextStyle(color: t.text, fontSize: 11)),

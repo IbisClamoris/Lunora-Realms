@@ -7,6 +7,11 @@
 
 An update to Lunora Realms featuring completed English interface localization and a fix for game status labels in Statistics.
 
+## 📝 Изменения · What's new
+
+- Завершена английская локализация интерфейса, включая статусы игр в статистике.
+- Completed English interface localization, including game status labels in Statistics.
+
 ## ✨ Возможности · Highlights
 
 - **Игровая библиотека · Game Library** — импорт игр из Steam, ручное добавление, обложки, жанры, статусы и игровое время.  

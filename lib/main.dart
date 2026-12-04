@@ -2930,15 +2930,9 @@ class _ShellState extends State<Shell> {
               );
               activityLabels.add(
                 _statisticsPeriodDays == 7
-                    ? const [
-                        'Пн',
-                        'Вт',
-                        'Ср',
-                        'Чт',
-                        'Пт',
-                        'Сб',
-                        'Вс',
-                      ][day.weekday - 1]
+                    ? (widget.language == 'en'
+                        ? const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][day.weekday - 1]
+                        : const ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'][day.weekday - 1])
                     : '${day.day}.${day.month}',
               );
             }
@@ -3065,7 +3059,7 @@ class _ShellState extends State<Shell> {
                     _stat(
                       t,
                       'ВРЕМЯ В STEAM',
-                      '${steamMinutes ~/ 60} ч',
+                      _realmTr('${steamMinutes ~/ 60} ч', widget.language),
                       'calendar',
                     ),
                     _stat(t, 'ЗАПИСАНО СЕССИЙ', '${sessions.length}', 'diary'),
@@ -3097,7 +3091,7 @@ class _ShellState extends State<Shell> {
                               (0, 'Всё время'),
                             ])
                               ChoiceChip(
-                                label: Text(option.$2),
+                                label: Text(_realmTr(option.$2, widget.language)), 
                                 selected: _statisticsPeriodDays == option.$1,
                                 onSelected: (_) => setState(
                                   () => _statisticsPeriodDays = option.$1,
@@ -3217,7 +3211,7 @@ class _ShellState extends State<Shell> {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    _realmTr('${monthMinutes ~/ 60} ч ${monthMinutes % 60} мин', widget.language),
+                                    _realmTr(_realmTr('${monthMinutes ~/ 60} ч ${monthMinutes % 60} мин', widget.language), widget.language),
                                     style: TextStyle(
                                       color: t.text,
                                       fontSize: 18,
@@ -3241,7 +3235,7 @@ class _ShellState extends State<Shell> {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    _realmTr('${previousMinutes ~/ 60} ч ${previousMinutes % 60} мин', widget.language),
+                                    _realmTr(_realmTr('${previousMinutes ~/ 60} ч ${previousMinutes % 60} мин', widget.language), widget.language),
                                     style: TextStyle(
                                       color: t.text,
                                       fontSize: 18,
@@ -3295,7 +3289,7 @@ class _ShellState extends State<Shell> {
                     _stat(
                       t,
                       'СРЕДНЯЯ СЕССИЯ · ${periodLabel.toUpperCase()}',
-                      '${averageSession ~/ 60} ч ${averageSession % 60} мин',
+                      _realmTr('${averageSession ~/ 60} ч ${averageSession % 60} мин', widget.language),
                       'clock',
                     ),
                     _stat(
@@ -5005,7 +4999,7 @@ class _ShellState extends State<Shell> {
                                         .where((c) => c.id == characterId)
                                         .firstOrNull
                                         ?.name ??
-                                    'Без персонажа',
+                                    _realmTr('Без персонажа', widget.language),
                                 style: TextStyle(
                                   color: characterId == null ? t.muted : t.text,
                                 ),
@@ -5035,7 +5029,7 @@ class _ShellState extends State<Shell> {
                               .map(
                                 (value) => DropdownMenuItem(
                                   value: value,
-                                  child: Text(value),
+                                  child: Text(_realmTr(value, widget.language)),
                                 ),
                               )
                               .toList(),
@@ -6870,7 +6864,7 @@ class _ShellState extends State<Shell> {
                 ),
               ),
               Text(
-                label,
+                _realmTr(label, widget.language),
                 style: TextStyle(
                   color: t.muted,
                   fontSize: 9,
@@ -7132,7 +7126,7 @@ class _ShellState extends State<Shell> {
                                 [
                                   if (featured.genre.isNotEmpty) featured.genre,
                                   featured.platform,
-                                  '${(featured.playtimeMinutes ?? 0) ~/ 60} ч в игре',
+                                  _realmTr('${(featured.playtimeMinutes ?? 0) ~/ 60} ч в игре', widget.language),
                                 ].join('  ·  '),
                                 maxLines: 2,
                                 style: TextStyle(
@@ -7650,7 +7644,7 @@ class _ShellState extends State<Shell> {
                                     (v) => DropdownMenuItem(
                                       value: v,
                                       child: Text(
-                                        v,
+                                        _realmTr(v, widget.language),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
@@ -7752,7 +7746,7 @@ class _ShellState extends State<Shell> {
                                 (v) => DropdownMenuItem(
                                   value: v,
                                   child: Text(
-                                    v,
+                                    _realmTr(v, widget.language),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
@@ -8105,7 +8099,7 @@ class _ShellState extends State<Shell> {
               const SizedBox(height: 12),
               Text(value, style: TextStyle(color: t.text, fontSize: 22)),
               Text(
-                label,
+                _realmTr(label, widget.language),
                 style: TextStyle(color: t.muted, fontSize: 9, letterSpacing: 1),
               ),
             ],
@@ -8853,13 +8847,13 @@ class _ShellState extends State<Shell> {
     });
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(switch (action) {
+        content: Text(_realmTr(switch (action) {
           'delete' => 'Удалено игр: ${selected.length}',
           'favorite' => 'Добавлено в избранное: ${selected.length}',
           'unfavorite' => 'Убрано из избранного: ${selected.length}',
           'archive' => 'Перемещено в архив: ${selected.length}',
           _ => 'Возвращено в библиотеку: ${selected.length}',
-        }),
+        }, widget.language)), 
       ),
     );
   }
@@ -9637,7 +9631,7 @@ class _ShellState extends State<Shell> {
       events.add((
         date: entry.createdAt,
         title: entry.title,
-        subtitle: widget.language == 'en' ? 'Journal · ${_realmTr(entry.category, widget.language)}' : 'Дневник · ${entry.category}',
+        subtitle: widget.language == 'en' ? 'Journal · ${_realmTr(entry.category, widget.language)}' : 'Дневник · ${_realmTr(entry.category, widget.language)}',
         icon: Icons.menu_book_outlined,
         onTap: () => _showDiaryEntry(t, entry),
       ));
@@ -10161,7 +10155,7 @@ class _ShellState extends State<Shell> {
                             _stat(
                               t,
                               'ВРЕМЯ В СЕССИЯХ',
-                              '${sessionMinutes ~/ 60} ч ${sessionMinutes % 60} м',
+                              _realmTr('${sessionMinutes ~/ 60} ч ${sessionMinutes % 60} м', widget.language),
                               'calendar',
                             ),
                           ],
@@ -10187,7 +10181,7 @@ class _ShellState extends State<Shell> {
                           key: sectionKeys['Дневник'],
                           child: _gameSection(
                             t,
-                            'Дневник прохождения',
+                            _realmTr('Дневник прохождения', widget.language),
                             diary.isEmpty
                                 ? _realmTr('Записей пока нет.', widget.language)
                                 : diary
@@ -10219,7 +10213,7 @@ class _ShellState extends State<Shell> {
                           key: sectionKeys['Сессии'],
                           child: _gameSection(
                             t,
-                            'Последние игровые сессии',
+                            _realmTr('Последние игровые сессии', widget.language),
                             sessions.isEmpty
                                 ? _realmTr('Игровые сессии пока не записаны.', widget.language)
                                 : sessions

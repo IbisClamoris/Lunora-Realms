@@ -7007,20 +7007,20 @@ class _ShellState extends State<Shell> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
+            Text(_realmTr(
               showAll
                   ? '\u041a\u041e\u041b\u041b\u0415\u041a\u0426\u0418\u042f'
-                  : '\u0422\u0412\u041e\u0418 \u041c\u0418\u0420\u042b, \u0422\u0412\u041e\u0418 \u041f\u0420\u0410\u0412\u0418\u041b\u0410',
+                  : '\u0422\u0412\u041e\u0418 \u041c\u0418\u0420\u042b, \u0422\u0412\u041e\u0418 \u041f\u0420\u0410\u0412\u0418\u041b\u0410', _realmCurrentLanguage),
               style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 2),
             ),
             const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
-                  child: Text(
+                  child: Text(_realmTr(
                     showAll
                         ? '\u041c\u043e\u044f \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0430'
-                        : '\u0414\u043e\u0431\u0440\u043e \u043f\u043e\u0436\u0430\u043b\u043e\u0432\u0430\u0442\u044c \u0432 Realms',
+                        : '\u0414\u043e\u0431\u0440\u043e \u043f\u043e\u0436\u0430\u043b\u043e\u0432\u0430\u0442\u044c \u0432 Realms', _realmCurrentLanguage),
                     style: TextStyle(
                       color: t.text,
                       fontSize: compact ? 24 : 31,
@@ -7034,15 +7034,15 @@ class _ShellState extends State<Shell> {
                       OutlinedButton.icon(
                         onPressed: () => _searchSteamCatalog(t),
                         icon: ThemeIcon(theme: t, name: 'search', size: 16),
-                        label: const Text(
-                          '\u041d\u0430\u0439\u0442\u0438 \u0432 Steam',
+                        label: const Text(_realmTr(
+                          '\u041d\u0430\u0439\u0442\u0438 \u0432 Steam', _realmCurrentLanguage),
                         ),
                       ),
                       FilledButton.icon(
                         onPressed: () => _addGame(t),
                         icon: ThemeIcon(theme: t, name: 'add', size: 17),
-                        label: const Text(
-                          '\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c',
+                        label: const Text(_realmTr(
+                          '\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c', _realmCurrentLanguage),
                         ),
                       ),
                     ],
@@ -7727,10 +7727,10 @@ class _ShellState extends State<Shell> {
                 style: TextStyle(color: t.text, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 3),
-              Text(
+              Text(_realmTr(
                 _steamProfile == null
                     ? '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438 \u0430\u043a\u043a\u0430\u0443\u043d\u0442 Steam, \u0447\u0442\u043e\u0431\u044b \u0438\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0443 \u0438 \u0438\u0433\u0440\u043e\u0432\u043e\u0435 \u0432\u0440\u0435\u043c\u044f.'
-                    : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0451\u043d \u0430\u043a\u043a\u0430\u0443\u043d\u0442 ${_steamProfile!.personaName}',
+                    : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0451\u043d \u0430\u043a\u043a\u0430\u0443\u043d\u0442 ${_steamProfile!.personaName}', _realmCurrentLanguage),
                 style: TextStyle(color: t.muted, fontSize: 11),
               ),
               if (_steamError != null)
@@ -7749,8 +7749,8 @@ class _ShellState extends State<Shell> {
               if (_steamImported != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    '\u041d\u043e\u0432\u044b\u0445 \u0438\u0433\u0440 \u0434\u043e\u0431\u0430\u0432\u043b\u0435\u043d\u043e: ${_steamImported}',
+                  child: Text(_realmTr(
+                    '\u041d\u043e\u0432\u044b\u0445 \u0438\u0433\u0440 \u0434\u043e\u0431\u0430\u0432\u043b\u0435\u043d\u043e: ${_steamImported}', _realmCurrentLanguage),
                     style: TextStyle(color: t.accent, fontSize: 11),
                   ),
                 ),
@@ -7768,12 +7768,12 @@ class _ShellState extends State<Shell> {
             onPressed: _steamBackendUnavailable
                 ? _restoreSteam
                 : () => _connectSteam(t),
-            child: Text(
+            child: Text(_realmTr(
               _steamBackendUnavailable
                   ? '\u041f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0443'
                   : (_steamNeedsReconnect
                         ? '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c \u0437\u0430\u043d\u043e\u0432\u043e'
-                        : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c Steam'),
+                        : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c Steam'), _realmCurrentLanguage),
               style: TextStyle(color: t.accent, fontSize: 11),
             ),
           )
@@ -8329,8 +8329,8 @@ class _ShellState extends State<Shell> {
 
           return AlertDialog(
             backgroundColor: t.surface,
-            title: Text(
-              '\u041f\u043e\u0438\u0441\u043a \u0438\u0433\u0440 \u0432 Steam',
+            title: Text(_realmTr(
+              '\u041f\u043e\u0438\u0441\u043a \u0438\u0433\u0440 \u0432 Steam', _realmCurrentLanguage),
               style: TextStyle(color: t.text),
             ),
             content: SizedBox(
@@ -8360,7 +8360,7 @@ class _ShellState extends State<Shell> {
                       const SizedBox(width: 8),
                       FilledButton(
                         onPressed: loading ? null : search,
-                        child: const Text('\u041d\u0430\u0439\u0442\u0438'),
+                        child: const Text(_realmTr('\u041d\u0430\u0439\u0442\u0438', _realmCurrentLanguage)),
                       ),
                     ],
                   ),
@@ -8378,10 +8378,10 @@ class _ShellState extends State<Shell> {
                           )
                         : results.isEmpty
                         ? Center(
-                            child: Text(
+                            child: Text(_realmTr(
                               searched
                                   ? '\u041d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d\u043e'
-                                  : '\u0412\u0432\u0435\u0434\u0438 \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0438\u0433\u0440\u044b \u0434\u043b\u044f \u043f\u043e\u0438\u0441\u043a\u0430 \u0432 \u043a\u0430\u0442\u0430\u043b\u043e\u0433\u0435 Steam.',
+                                  : '\u0412\u0432\u0435\u0434\u0438 \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0438\u0433\u0440\u044b \u0434\u043b\u044f \u043f\u043e\u0438\u0441\u043a\u0430 \u0432 \u043a\u0430\u0442\u0430\u043b\u043e\u0433\u0435 Steam.', _realmCurrentLanguage),
                               style: TextStyle(color: t.muted),
                               textAlign: TextAlign.center,
                             ),
@@ -8454,8 +8454,8 @@ class _ShellState extends State<Shell> {
                                   ),
                                   const SizedBox(width: 8),
                                   if (added)
-                                    Text(
-                                      '\u0412 \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0435',
+                                    Text(_realmTr(
+                                      '\u0412 \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0435', _realmCurrentLanguage),
                                       style: TextStyle(
                                         color: t.accent,
                                         fontSize: 11,
@@ -8473,8 +8473,8 @@ class _ShellState extends State<Shell> {
                                         if (ok && mounted)
                                           setState(() => refresh++);
                                       },
-                                      child: const Text(
-                                        '\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c',
+                                      child: const Text(_realmTr(
+                                        '\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c', _realmCurrentLanguage),
                                       ),
                                     ),
                                 ],
@@ -8488,7 +8488,7 @@ class _ShellState extends State<Shell> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('\u0417\u0430\u043a\u0440\u044b\u0442\u044c'),
+                child: const Text(_realmTr('\u0417\u0430\u043a\u0440\u044b\u0442\u044c', _realmCurrentLanguage)),
               ),
             ],
           );
@@ -9287,16 +9287,16 @@ class _ShellState extends State<Shell> {
                               children: [
                                 TextButton(
                                   onPressed: () => _viewBuild(build, game, t),
-                                  child: const Text(
-                                    '\u041e\u0442\u043a\u0440\u044b\u0442\u044c',
+                                  child: const Text(_realmTr(
+                                    '\u041e\u0442\u043a\u0440\u044b\u0442\u044c', _realmCurrentLanguage),
                                   ),
                                 ),
                                 TextButton(
                                   onPressed: game == null
                                       ? null
                                       : () => _editBuild(game, t, build),
-                                  child: const Text(
-                                    '\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c',
+                                  child: const Text(_realmTr(
+                                    '\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c', _realmCurrentLanguage),
                                   ),
                                 ),
                               ],
@@ -10058,14 +10058,14 @@ class _ShellState extends State<Shell> {
                                                     AlertDialog(
                                                       backgroundColor:
                                                           t.surface,
-                                                      title: Text(
-                                                        '\u0423\u0434\u0430\u043b\u0438\u0442\u044c \u0431\u0438\u043b\u0434?',
+                                                      title: Text(_realmTr(
+                                                        '\u0423\u0434\u0430\u043b\u0438\u0442\u044c \u0431\u0438\u043b\u0434?', _realmCurrentLanguage),
                                                         style: TextStyle(
                                                           color: t.text,
                                                         ),
                                                       ),
-                                                      content: Text(
-                                                        '\u0411\u0438\u043b\u0434 \"${build.title}\" \u0431\u0443\u0434\u0435\u0442 \u0443\u0434\u0430\u043b\u0451\u043d \u0431\u0435\u0437 \u0432\u043e\u0437\u043c\u043e\u0436\\u043d\u043e\u0441\u0442\u0438 \u0432\u043e\u0441\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u044f.',
+                                                      content: Text(_realmTr(
+                                                        '\u0411\u0438\u043b\u0434 \"${build.title}\" \u0431\u0443\u0434\u0435\u0442 \u0443\u0434\u0430\u043b\u0451\u043d \u0431\u0435\u0437 \u0432\u043e\u0437\u043c\u043e\u0436\\u043d\u043e\u0441\u0442\u0438 \u0432\u043e\u0441\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u044f.', _realmCurrentLanguage),
                                                         style: TextStyle(
                                                           color: t.text,
                                                         ),
@@ -10077,8 +10077,8 @@ class _ShellState extends State<Shell> {
                                                                 dialogContext,
                                                                 false,
                                                               ),
-                                                          child: const Text(
-                                                            '\u041e\u0442\u043c\u0435\u043d\u0430',
+                                                          child: const Text(_realmTr(
+                                                            '\u041e\u0442\u043c\u0435\u043d\u0430', _realmCurrentLanguage),
                                                           ),
                                                         ),
                                                         FilledButton(
@@ -10087,8 +10087,8 @@ class _ShellState extends State<Shell> {
                                                                 dialogContext,
                                                                 true,
                                                               ),
-                                                          child: const Text(
-                                                            '\u0423\u0434\u0430\u043b\u0438\u0442\u044c',
+                                                          child: const Text(_realmTr(
+                                                            '\u0423\u0434\u0430\u043b\u0438\u0442\u044c', _realmCurrentLanguage),
                                                           ),
                                                         ),
                                                       ],
@@ -10104,10 +10104,10 @@ class _ShellState extends State<Shell> {
                                                   ScaffoldMessenger.of(context)
                                                       .showSnackBar(
                                                         SnackBar(
-                                                          content: Text(
+                                                          content: Text(_realmTr(
                                                             deleted > 0
                                                                 ? '\u0411\u0438\u043b\u0434 \u0443\u0434\u0430\u043b\u0451\u043d'
-                                                                : '\u0411\u0438\u043b\u0434 \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d',
+                                                                : '\u0411\u0438\u043b\u0434 \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d', _realmCurrentLanguage),
                                                           ),
                                                         ),
                                                       );
@@ -10122,20 +10122,20 @@ class _ShellState extends State<Shell> {
                                           itemBuilder: (_) => [
                                             PopupMenuItem(
                                               value: 'copy',
-                                              child: Text(
-                                                '\u0421\u043e\u0437\u0434\u0430\u0442\u044c \u043a\u043e\u043f\u0438\u044e',
+                                              child: Text(_realmTr(
+                                                '\u0421\u043e\u0437\u0434\u0430\u0442\u044c \u043a\u043e\u043f\u0438\u044e', _realmCurrentLanguage),
                                               ),
                                             ),
                                             PopupMenuItem(
                                               value: 'export',
-                                              child: Text(
-                                                '\u042d\u043a\u0441\u043f\u043e\u0440\u0442 JSON',
+                                              child: Text(_realmTr(
+                                                '\u042d\u043a\u0441\u043f\u043e\u0440\u0442 JSON', _realmCurrentLanguage),
                                               ),
                                             ),
                                             PopupMenuItem(
                                               value: 'delete',
-                                              child: Text(
-                                                '\u0423\u0434\u0430\u043b\u0438\u0442\u044c',
+                                              child: Text(_realmTr(
+                                                '\u0423\u0434\u0430\u043b\u0438\u0442\u044c', _realmCurrentLanguage),
                                               ),
                                             ),
                                           ],
@@ -10665,8 +10665,8 @@ class _ShellState extends State<Shell> {
                       ),
                   ],
                 ),
-                Text(
-                  '\u041f\u043e\u043b\u0443\u0447\u0435\u043d\u043e $unlocked \u0438\u0437 ${achievements.length}',
+                Text(_realmTr(
+                  '\u041f\u043e\u043b\u0443\u0447\u0435\u043d\u043e $unlocked \u0438\u0437 ${achievements.length}', _realmCurrentLanguage),
                   style: TextStyle(color: t.muted, fontSize: 12),
                 ),
                 if (achievements.isNotEmpty) ...[
@@ -10722,8 +10722,8 @@ class _ShellState extends State<Shell> {
                 ),
                 const SizedBox(height: 8),
                 if (filtered.isEmpty)
-                  Text(
-                    '\u0412 \u044d\u0442\u043e\u0439 \u043a\u0430\u0442\u0435\u0433\u043e\u0440\u0438\u0438 \u043f\u043e\u043a\u0430 \u043d\u0438\u0447\u0435\u0433\u043e \u043d\u0435\u0442.',
+                  Text(_realmTr(
+                    '\u0412 \u044d\u0442\u043e\u0439 \u043a\u0430\u0442\u0435\u0433\u043e\u0440\u0438\u0438 \u043f\u043e\u043a\u0430 \u043d\u0438\u0447\u0435\u0433\u043e \u043d\u0435\u0442.', _realmCurrentLanguage),
                     style: TextStyle(color: t.muted, fontSize: 12),
                   ),
                 if (filtered.isNotEmpty)
@@ -11007,15 +11007,15 @@ class _ShellState extends State<Shell> {
                 ThemeIcon(theme: t, name: 'warning', size: 19),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                    '\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c \u0441\u0432\u0435\u0434\u0435\u043d\u0438\u044f Steam. \u041b\u043e\u043a\u0430\u043b\u044c\u043d\u0430\u044f \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0430 \u0438 \u0431\u0438\u043b\u0434\u044b \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u044b.',
+                  child: Text(_realmTr(
+                    '\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c \u0441\u0432\u0435\u0434\u0435\u043d\u0438\u044f Steam. \u041b\u043e\u043a\u0430\u043b\u044c\u043d\u0430\u044f \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0430 \u0438 \u0431\u0438\u043b\u0434\u044b \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u044b.', _realmCurrentLanguage),
                     style: TextStyle(color: t.muted, fontSize: 12),
                   ),
                 ),
                 TextButton(
                   onPressed: () => setState(() => refresh++),
-                  child: const Text(
-                    '\u041f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c',
+                  child: const Text(_realmTr(
+                    '\u041f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c', _realmCurrentLanguage),
                   ),
                 ),
               ],
@@ -11036,8 +11036,8 @@ class _ShellState extends State<Shell> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              '\u041e\u0411 \u0418\u0413\u0420\u0415',
+            Text(_realmTr(
+              '\u041e\u0411 \u0418\u0413\u0420\u0415', _realmCurrentLanguage),
               style: TextStyle(color: t.accent, fontSize: 10, letterSpacing: 2),
             ),
             if (shortDescription.isNotEmpty) ...[
@@ -11080,8 +11080,8 @@ class _ShellState extends State<Shell> {
             ],
             const SizedBox(height: 14),
             if (details.genres.isNotEmpty) ...[
-              Text(
-                '\u0416\u0410\u041D\u0420\u042B',
+              Text(_realmTr(
+                '\u0416\u0410\u041D\u0420\u042B', _realmCurrentLanguage),
                 style: TextStyle(color: t.muted, fontSize: 9, letterSpacing: 1),
               ),
               const SizedBox(height: 6),
@@ -11093,8 +11093,8 @@ class _ShellState extends State<Shell> {
               const SizedBox(height: 12),
             ],
             if (details.categories.isNotEmpty) ...[
-              Text(
-                '\u041E\u0421\u041E\u0411\u0415\u041D\u041D\u041E\u0421\u0422\u0418',
+              Text(_realmTr(
+                '\u041E\u0421\u041E\u0411\u0415\u041D\u041D\u041E\u0421\u0422\u0418', _realmCurrentLanguage),
                 style: TextStyle(color: t.muted, fontSize: 9, letterSpacing: 1),
               ),
               const SizedBox(height: 6),
@@ -11149,8 +11149,8 @@ class _ShellState extends State<Shell> {
                   mode: LaunchMode.externalApplication,
                 ),
                 icon: ThemeIcon(theme: t, name: 'view', size: 16),
-                label: const Text(
-                  '\u041e\u0442\u043a\u0440\u044b\u0442\u044c \u0441\u0442\u0440\u0430\u043d\u0438\u0446\u0443 \u0432 Steam',
+                label: const Text(_realmTr(
+                  '\u041e\u0442\u043a\u0440\u044b\u0442\u044c \u0441\u0442\u0440\u0430\u043d\u0438\u0446\u0443 \u0432 Steam', _realmCurrentLanguage),
                 ),
               ),
             ),
@@ -11725,8 +11725,8 @@ class _ShellState extends State<Shell> {
     if (mounted)
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            '\u0411\u0438\u043b\u0434 \u044d\u043a\u0441\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u043d: ${file.path}',
+          content: Text(_realmTr(
+            '\u0411\u0438\u043b\u0434 \u044d\u043a\u0441\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u043d: ${file.path}', _realmCurrentLanguage),
           ),
         ),
       );
@@ -11774,8 +11774,8 @@ class _ShellState extends State<Shell> {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              '\u0411\u0438\u043b\u0434 \u0438\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u043d',
+            content: Text(_realmTr(
+              '\u0411\u0438\u043b\u0434 \u0438\u043c\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u043d', _realmCurrentLanguage),
             ),
           ),
         );
@@ -11783,8 +11783,8 @@ class _ShellState extends State<Shell> {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              '\u041e\u0448\u0438\u0431\u043a\u0430 \u0438\u043c\u043f\u043e\u0440\u0442\u0430: $error',
+            content: Text(_realmTr(
+              '\u041e\u0448\u0438\u0431\u043a\u0430 \u0438\u043c\u043f\u043e\u0440\u0442\u0430: $error', _realmCurrentLanguage),
             ),
           ),
         );
@@ -11841,8 +11841,8 @@ class _ShellState extends State<Shell> {
 
           return AlertDialog(
             backgroundColor: t.surface,
-            title: Text(
-              '\u0421\u0440\u0430\u0432\u043d\u0435\u043d\u0438\u0435 \u0431\u0438\u043b\u0434\u043e\u0432',
+            title: Text(_realmTr(
+              '\u0421\u0440\u0430\u0432\u043d\u0435\u043d\u0438\u0435 \u0431\u0438\u043b\u0434\u043e\u0432', _realmCurrentLanguage),
               style: TextStyle(color: t.text),
             ),
             content: SizedBox(
@@ -11869,8 +11869,8 @@ class _ShellState extends State<Shell> {
                       ],
                     ),
                     if (left.schemaId != right.schemaId)
-                      Text(
-                        '\u0414\u043b\u044f \u0441\u0440\u0430\u0432\u043d\u0435\u043d\u0438\u044f \u0432\u044b\u0431\u0435\u0440\u0438 \u0431\u0438\u043b\u0434\u044b \u043e\u0434\u043d\u043e\u0433\u043e \u0448\u0430\u0431\u043b\u043e\u043d\u0430.',
+                      Text(_realmTr(
+                        '\u0414\u043b\u044f \u0441\u0440\u0430\u0432\u043d\u0435\u043d\u0438\u044f \u0432\u044b\u0431\u0435\u0440\u0438 \u0431\u0438\u043b\u0434\u044b \u043e\u0434\u043d\u043e\u0433\u043e \u0448\u0430\u0431\u043b\u043e\u043d\u0430.', _realmCurrentLanguage),
                         style: TextStyle(color: t.accent),
                       )
                     else
@@ -11923,7 +11923,7 @@ class _ShellState extends State<Shell> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('\u0417\u0430\u043a\u0440\u044b\u0442\u044c'),
+                child: const Text(_realmTr('\u0417\u0430\u043a\u0440\u044b\u0442\u044c', _realmCurrentLanguage)),
               ),
             ],
           );
@@ -12400,10 +12400,10 @@ class _ShellState extends State<Shell> {
                                       ),
                                     )
                                   : const Icon(Icons.auto_awesome, size: 17),
-                              label: Text(
+                              label: Text(_realmTr(
                                 _buildAiBusy
                                     ? '\u0421\u043e\u0441\u0442\u0430\u0432\u043b\u044f\u0435\u043c \u043f\u043e\u043b\u043d\u044b\u0439 \u0431\u0438\u043b\u0434...'
-                                    : '\u0421\u043e\u0441\u0442\u0430\u0432\u0438\u0442\u044c \u043f\u043e\u043b\u043d\u044b\u0439 \u0431\u0438\u043b\u0434 \u0441 \u0418\u0418',
+                                    : '\u0421\u043e\u0441\u0442\u0430\u0432\u0438\u0442\u044c \u043f\u043e\u043b\u043d\u044b\u0439 \u0431\u0438\u043b\u0434 \u0441 \u0418\u0418', _realmCurrentLanguage),
                               ),
                             ),
                           ),
@@ -13195,18 +13195,18 @@ class _ShellState extends State<Shell> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    '\u0418\u0418-\u0433\u0435\u043d\u0435\u0440\u0430\u0442\u043e\u0440 \u0431\u0438\u043b\u0434\u043e\u0432',
+                  Text(_realmTr(
+                    '\u0418\u0418-\u0433\u0435\u043d\u0435\u0440\u0430\u0442\u043e\u0440 \u0431\u0438\u043b\u0434\u043e\u0432', _realmCurrentLanguage),
                     style: TextStyle(
                       color: t.text,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 3),
-                  Text(
+                  Text(_realmTr(
                     configured
                         ? 'Groq \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0451\u043d \u00b7 ${BuildAiService.model}'
-                        : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438 Groq API \u0434\u043b\u044f \u0430\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u043e\u0439 \u0441\u0431\u043e\u0440\u043a\u0438 \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u0436\u0435\u0439',
+                        : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438 Groq API \u0434\u043b\u044f \u0430\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u043e\u0439 \u0441\u0431\u043e\u0440\u043a\u0438 \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u0436\u0435\u0439', _realmCurrentLanguage),
                     style: TextStyle(color: t.muted, fontSize: 11),
                   ),
                 ],
@@ -13217,10 +13217,10 @@ class _ShellState extends State<Shell> {
                 await _configureBuildAi(t);
                 if (mounted) setState(() {});
               },
-              child: Text(
+              child: Text(_realmTr(
                 configured
                     ? '\u041d\u0430\u0441\u0442\u0440\u043e\u0438\u0442\u044c'
-                    : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c',
+                    : '\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c', _realmCurrentLanguage),
               ),
             ),
           ],

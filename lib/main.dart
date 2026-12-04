@@ -1431,6 +1431,16 @@ String _realmTr(String value, String language) {
   if (value.startsWith('Steam синхронизирован:')) {
     return value.replaceFirst('Steam синхронизирован:', 'Steam synced:').replaceFirst('новых игр', 'new games').replaceFirst('обновлено', 'updated').replaceFirst('всего получено', 'total received');
   }
+  if (value.startsWith('АКТИВНЫХ ДНЕЙ ·')) return value.replaceFirst('АКТИВНЫХ ДНЕЙ ·', 'ACTIVE DAYS ·');
+  if (value.startsWith('СРЕДНЯЯ СЕССИЯ ·')) return value.replaceFirst('СРЕДНЯЯ СЕССИЯ ·', 'AVERAGE SESSION ·');
+  if (value.startsWith('ЗАПИСАНО ·')) return value.replaceFirst('ЗАПИСАНО ·', 'LOGGED ·');
+  if (value.endsWith(' записей дневника')) return value.replaceFirst(' записей дневника', ' journal entries');
+  if (value.endsWith(' записей')) return value.replaceFirst(' записей', ' entries');
+  if (value.endsWith(' событий')) return value.replaceFirst(' событий', ' events');
+  if (value.contains(': ')) {
+    final parts = value.split(': ');
+    if (parts.length == 2) return '${_realmTr(parts.first, 'en')}: ${parts.last}';
+  }
   if (value.startsWith('Редкость')) return value.replaceFirst('Редкость', 'Rarity');
   if (value.contains(' ч ') && value.contains(' мин')) {
     return value.replaceAll(' ч ', ' h ').replaceAll(' мин', ' min').replaceAll(' записано за выбранный период', ' logged during the selected period');

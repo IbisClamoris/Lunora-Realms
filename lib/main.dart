@@ -1488,6 +1488,9 @@ String _realmTr(String value, String language) {
   if (value.startsWith('«') && value.contains(' будет удалён без возможности восстановления из приложения.')) {
     return value.replaceFirst(' будет удалён без возможности восстановления из приложения.', ' will be permanently deleted from the app.').replaceFirst('Связанные билды и записи игры останутся.', 'Linked builds and game entries will remain.').replaceFirst('Продолжить?', 'Continue?');
   }
+  if (value.startsWith('Билд "') && value.contains(' будет удалён без возможности восстановления.')) {
+    return value.replaceFirst('Билд "', 'Build “').replaceFirst('" будет удалён без возможности восстановления.', '” will be permanently deleted.');
+  }
   if (value.startsWith('Будет удалено игр:')) {
     return value.replaceFirst('Будет удалено игр:', 'Games to be deleted:').replaceFirst('Вместе с ними удалятся билды, записи дневника, достижения и игровые сессии.', 'Their builds, journal entries, achievements, and play sessions will also be deleted.').replaceFirst('Персонажи сохранятся, но отвяжутся от игр.', 'Characters will remain but be unlinked from the games.').replaceFirst('Это действие нельзя отменить.', 'This action cannot be undone.');
   }

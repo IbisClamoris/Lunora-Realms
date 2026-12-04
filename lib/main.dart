@@ -2066,6 +2066,23 @@ String _realmTr(String value, String language) {
     'СРЕДНЯЯ СЕССИЯ': 'AVERAGE SESSION',
     'ЗАПИСАНО': 'LOGGED',
     'Steam не подтвердил запуск игры.': 'Steam did not confirm that the game launched.',
+    'Платформа': 'Platform',
+    'Другой PC': 'Other PC',
+    'Не привязывать': 'Do not link',
+    'Все': 'All',
+    'Полученные': 'Unlocked',
+    'Не полученные': 'Not unlocked',
+    'Скрытые': 'Hidden',
+    'Свои': 'Custom',
+    'ИГРЫ': 'GAMES',
+    'БИЛДЫ': 'BUILDS',
+    'ИГРОВЫЕ ЧАСЫ': 'PLAYTIME',
+    'ИГР В КОЛЛЕКЦИИ': 'GAMES IN COLLECTION',
+    'ЧАСОВ В ИГРЕ': 'HOURS PLAYED',
+    'В ИЗБРАННОМ': 'FAVORITES',
+    'Дневник прохождения': 'Playthrough journal',
+    'Последние игровые сессии': 'Recent play sessions',
+    'Поиск по названию, жанру или платформе': 'Search by title, genre, or platform',
   };
   if (value.startsWith('«') && value.endsWith('» будет удалена из библиотеки. Также будут удалены её билды, записи дневника, достижения и игровые сессии. Персонажи сохранятся, но отвяжутся от игры. Это действие нельзя отменить.')) {
     final title = value.substring(1, value.indexOf('»'));
@@ -2098,6 +2115,17 @@ String _realmTr(String value, String language) {
 }
 
 String? _realmDynamicTr(String value) {
+  final hoursOnly = RegExp(r'^(\d+) ч$').firstMatch(value);
+  if (hoursOnly != null) return '${hoursOnly[1]} h';
+  final abbreviatedTime = RegExp(r'^(\d+) ч (\d+) м$').firstMatch(value);
+  if (abbreviatedTime != null) return '${abbreviatedTime[1]} h ${abbreviatedTime[2]} min';
+  final statPeriod = RegExp(r'^(АКТИВНЫХ ДНЕЙ|СРЕДНЯЯ СЕССИЯ|ЗАПИСАНО) · (.+)$').firstMatch(value);
+  if (statPeriod != null) {
+    const labels = {'АКТИВНЫХ ДНЕЙ': 'ACTIVE DAYS', 'СРЕДНЯЯ СЕССИЯ': 'AVERAGE SESSION', 'ЗАПИСАНО': 'LOGGED'};
+    return '${labels[statPeriod[1]]} · ${statPeriod[2]}';
+  }
+  final unlockedCount = RegExp(r'^Получено (\d+) из (\d+)$').firstMatch(value);
+  if (unlockedCount != null) return 'Unlocked ${unlockedCount[1]} of ${unlockedCount[2]}';
   final genreSync = RegExp(r'^Жанры добавлены: (\d+)\. Без жанров в Steam: (\d+)\. Ошибок после повтора: (\d+)\.$').firstMatch(value);
   if (genreSync != null) return 'Genres added: ${genreSync[1]}. Missing from Steam: ${genreSync[2]}. Errors after retry: ${genreSync[3]}.';
   final loggedPeriod = RegExp(r'^(\d+) ч (\d+) мин записано за выбранный период$').firstMatch(value);
@@ -3882,7 +3910,7 @@ class _ShellState extends State<Shell> {
                                   color: theme.muted,
                                 ),
                                 title: Text(
-                                  noneLabel,
+                                  _realmTr(noneLabel, widget.language),
                                   style: TextStyle(color: theme.text),
                                 ),
                                 onTap: () => Navigator.pop(dialogContext, -1),
@@ -3912,7 +3940,7 @@ class _ShellState extends State<Shell> {
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 subtitle: Text(
-                                  '${g.platform} · ${g.status}',
+                                  '${_realmTr(g.platform, widget.language)} · ${_realmTr(g.status, widget.language)}',
                                   style: TextStyle(
                                     color: theme.muted,
                                     fontSize: 11,
@@ -3957,7 +3985,7 @@ class _ShellState extends State<Shell> {
       },
       child: InputDecorator(
         decoration: InputDecoration(
-          labelText: label,
+          labelText: _realmTr(label, widget.language),
           suffixIcon: Icon(Icons.expand_more, color: theme.accent),
         ),
         child: Row(
@@ -7126,7 +7154,7 @@ class _ShellState extends State<Shell> {
                                 [
                                   if (featured.genre.isNotEmpty) featured.genre,
                                   featured.platform,
-                                  _realmTr('${(featured.playtimeMinutes ?? 0) ~/ 60} ч в игре', widget.language),
+                                  _realmTr(_realmTr('${(featured.playtimeMinutes ?? 0) ~/ 60} ч в игре', widget.language), widget.language),
                                 ].join('  ·  '),
                                 maxLines: 2,
                                 style: TextStyle(
@@ -7360,7 +7388,7 @@ class _ShellState extends State<Shell> {
                 onChanged: (value) => setState(() => _gameQuery = value),
                 style: TextStyle(color: t.text, fontSize: 13),
                 decoration: InputDecoration(
-                  hintText: '\u041f\u043e\u0438\u0441\u043a \u043f\u043e \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u044e, \u0436\u0430\u043d\u0440\u0443 \u0438\u043b\u0438 \u043f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u0435',
+                  hintText: _realmTr('Поиск по названию, жанру или платформе', widget.language),
                   hintStyle: TextStyle(color: t.muted, fontSize: 12),
                   prefixIcon: Padding(
                     padding: const EdgeInsets.all(12),
@@ -7690,7 +7718,7 @@ class _ShellState extends State<Shell> {
                                     (v) => DropdownMenuItem(
                                       value: v,
                                       child: Text(
-                                        v,
+                                        _realmTr(v, widget.language),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
@@ -7709,7 +7737,7 @@ class _ShellState extends State<Shell> {
                               : '\u0412\u0441\u0435 \u043f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u044b',
                           isExpanded: true,
                           decoration: InputDecoration(
-                            labelText: '\u041f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u0430',
+                            labelText: _realmTr('Платформа', widget.language),
                             prefixIcon: Icon(Icons.devices),
                           ),
                           items:
@@ -8097,7 +8125,7 @@ class _ShellState extends State<Shell> {
             children: [
               ThemeIcon(theme: t, name: icon, size: 24),
               const SizedBox(height: 12),
-              Text(value, style: TextStyle(color: t.text, fontSize: 22)),
+              Text(_realmTr(value, widget.language), style: TextStyle(color: t.text, fontSize: 22)),
               Text(
                 _realmTr(label, widget.language),
                 style: TextStyle(color: t.muted, fontSize: 9, letterSpacing: 1),
@@ -9301,7 +9329,7 @@ class _ShellState extends State<Shell> {
                             'Другой PC',
                           ]
                           .map(
-                            (x) => DropdownMenuItem(value: x, child: Text(x)),
+                            (x) => DropdownMenuItem(value: x, child: Text(_realmTr(x, widget.language))),
                           )
                           .toList(),
                   onChanged: (v) => setD(() => platform = v ?? platform),
@@ -10099,7 +10127,7 @@ class _ShellState extends State<Shell> {
                           runSpacing: 7,
                           children: sectionKeys.entries.map((entry) {
                             return ActionChip(
-                              label: Text(entry.key),
+                              label: Text(_realmTr(entry.key, widget.language)),
                               backgroundColor: t.panel,
                               side: BorderSide(
                                 color: t.accent.withValues(alpha: .22),

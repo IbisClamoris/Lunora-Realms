@@ -1437,6 +1437,10 @@ String _realmTr(String value, String language) {
   }
   if (value.endsWith(' мин')) return value.replaceFirst(' мин', ' min');
   if (value.endsWith(' ч')) return value.replaceFirst(' ч', ' h');
+  if (value.startsWith('Игры по записанным сессиям ·')) return value.replaceFirst('Игры по записанным сессиям ·', 'Games by logged sessions ·');
+  if (value.contains(' из ') && value.endsWith(' получено')) return value.replaceFirst(' из ', ' of ').replaceFirst(' получено', ' unlocked');
+  if (value.contains(' из ') && !value.contains(' получено')) return value.replaceFirst(' из ', ' of ');
+  if (value.endsWith('% завершено')) return value.replaceFirst('% завершено', '% completed');
   if (value.startsWith('Найдено:')) return value.replaceFirst('Найдено:', 'Found:');
   if (value.startsWith('Показано:')) return value.replaceFirst('Показано:', 'Showing:');
   if (value.startsWith('Выбрано:')) return value.replaceFirst('Выбрано:', 'Selected:');

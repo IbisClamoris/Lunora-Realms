@@ -1459,6 +1459,18 @@ String _realmTr(String value, String language) {
   if (value.startsWith('Дневник:')) return value.replaceFirst('Дневник:', 'Journal:');
   if (value.startsWith('Не удалось запустить игру:')) return value.replaceFirst('Не удалось запустить игру:', 'Could not launch game:');
   if (value.startsWith('Не удалось составить билд:')) return value.replaceFirst('Не удалось составить билд:', 'Could not generate build:');
+  if (value.startsWith('«') && value.contains(' будет удалён без возможности восстановления из приложения.')) {
+    return value.replaceFirst(' будет удалён без возможности восстановления из приложения.', ' will be permanently deleted from the app.').replaceFirst('Связанные билды и записи игры останутся.', 'Linked builds and game entries will remain.').replaceFirst('Продолжить?', 'Continue?');
+  }
+  if (value.startsWith('Будет удалено игр:')) {
+    return value.replaceFirst('Будет удалено игр:', 'Games to be deleted:').replaceFirst('Вместе с ними удалятся билды, записи дневника, достижения и игровые сессии.', 'Their builds, journal entries, achievements, and play sessions will also be deleted.').replaceFirst('Персонажи сохранятся, но отвяжутся от игр.', 'Characters will remain but be unlinked from the games.').replaceFirst('Это действие нельзя отменить.', 'This action cannot be undone.');
+  }
+  if (value.startsWith('Подборка «') && value.contains('» будет удалена.')) {
+    return value.replaceFirst('Подборка «', 'Collection “').replaceFirst('» будет удалена. Сами игры останутся в библиотеке.', '” will be deleted. The games will remain in your library.');
+  }
+  if (value.startsWith('СКРИНШОТЫ И ИЗОБРАЖЕНИЯ ·')) return value.replaceFirst('СКРИНШОТЫ И ИЗОБРАЖЕНИЯ ·', 'SCREENSHOTS AND IMAGES ·');
+  if (value.startsWith('ССЫЛКИ ·')) return value.replaceFirst('ССЫЛКИ ·', 'LINKS ·');
+  if (value.startsWith('ФАЙЛЫ ·')) return value.replaceFirst('ФАЙЛЫ ·', 'FILES ·');
   if (value.startsWith('Игра «') && value.endsWith('» удалена.')) {
     return value.replaceFirst('Игра «', 'Game “').replaceFirst('» удалена.', '” deleted.');
   }

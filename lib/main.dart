@@ -1985,7 +1985,10 @@ String? _realmDynamicTr(String value) {
   if (value.startsWith('Показаны последние ')) return 'Showing the latest ${value.substring('Показаны последние '.length)}';
   if (value.startsWith('Найдено: ')) return 'Found: ${value.substring('Найдено: '.length)}';
   if (value.startsWith('Выбрано: ')) return 'Selected: ${value.substring('Выбрано: '.length)}';
-  final genreSync = RegExp(r'^Жанры добавлены: (\d+)\. Без жанров в Steam: (\d+)\. Ошибок после повтора: (\d+)\. {
+  return null;
+}
+
+class RealmsApp extends StatefulWidget {
   const RealmsApp({super.key});
   @override
   State<RealmsApp> createState() => _RealmsAppState();

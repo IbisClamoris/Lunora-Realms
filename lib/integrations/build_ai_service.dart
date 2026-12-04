@@ -84,6 +84,7 @@ class BuildAiService {
     required String genre,
     required BuildSchema schema,
     required String preferences,
+    required String language,
     required Map<String, String> currentValues,
   }) async {
     final properties = <String, dynamic>{
@@ -92,7 +93,7 @@ class BuildAiService {
           'type': 'string',
           'description': field.type == BuildFieldType.statList
               ? 'JSON array string. Each item must have name and value.'
-              : field.label,
+              : field.key,
         },
     };
 
@@ -119,36 +120,34 @@ class BuildAiService {
               )
               .join('\n');
 
-    final prompt =
-        '''
-Создай полноценный, конкретный и проверяемый игровой билд для игры "$gameTitle".
-Жанр из библиотеки: ${genre.isEmpty ? 'не указан' : genre}.
-Тип билда: ${schema.name}.
-Поля результата: ${schema.fields.map((f) => '${f.key} (${f.label})').join('; ')}.
-Пожелания игрока: ${preferences.trim().isEmpty ? 'не заданы' : preferences.trim()}.
-Уже введённые данные: ${jsonEncode(currentValues)}.
+    final outputLanguage = language == 'en' ? 'English' : 'Russian';
+    final prompt = '''
+Create a complete, specific, and verifiable game build for "$gameTitle".
+Library genre: ${genre.isEmpty ? 'not specified' : genre}.
+Schema ID: ${schema.id}.
+Output fields: ${schema.fields.map((f) => f.key).join('; ')}.
+Player preferences: ${preferences.trim().isEmpty ? 'none provided' : preferences.trim()}.
+Existing values: ${jsonEncode(currentValues)}.
 
-РЕЗУЛЬТАТЫ ПОИСКА ПО ИГРЕ:
+GAME SEARCH RESULTS:
 $sourceContext
 $searchNotice
 
-ОБЯЗАТЕЛЬНО:
-- Используй найденные источники как отправную точку, но не считай сниппеты полным подтверждением факта.
-- Не подменяй игру жанровым шаблоном. Учитывай конкретные патчи, версии, правила и ограничения игры.
-- Заполни каждое поле схемы конкретными рекомендациями. Не оставляй поля пустыми без причины.
-- Прокачку распиши по уровням или понятным этапам с конкретными значениями характеристик, навыками, перками, предметами и порядком их получения.
-- Для statList верни JSON-массив строкой: [{"name":"название стата","value":"значение"}].
-- Не выдумывай названия предметов, навыков, требования, цифры и уровни. Если факт не удалось подтвердить, явно пометь его как требующий проверки.
-- В поле notes перечисли только реально полученные результаты поиска: название и URL. Если поиск не сработал, прямо укажи, что источники автоматически не проверены.
-- Учитывай введённые пользователем пожелания, но исправляй несовместимые с механиками игры запросы и объясняй почему.
-- Язык ВСЕХ текстовых значений результата: ИСКЛЮЧИТЕЛЬНО русский. Это обязательное требование для каждого поля без исключений.
-- Не пиши описания, заголовки, пояснения, инструкции или связный текст на английском.
-- Названия игр, персонажей, официальные названия навыков, предметов и имена собственные оставляй в оригинальном написании, но сразу поясняй по-русски при первом упоминании.
-- Англоязычные фрагменты поисковой выдачи переводи и пересказывай по-русски. Не копируй английские предложения из источников.
-- Названия найденных статей и источников в notes также переводи на русский; URL оставляй без изменений.
-- Все названия характеристик, этапов прокачки, пояснения к предметам, тактик и рекомендаций формулируй по-русски. Если официальное название существует только на английском, пиши его в скобках после русского перевода.
-- Перед выдачей проверь каждое поле: если в нём есть английская фраза, переведи её на русский, сохранив точные игровые термины и имена собственные.
-Верни только JSON-объект с ключом "fields", внутри которого есть все ключи схемы и строковые значения.
+REQUIREMENTS:
+- Use search results as a starting point, but do not treat snippets as full factual confirmation.
+- Do not replace the actual game with a generic genre template. Account for the game's specific patches, versions, rules, and restrictions.
+- Fill every schema field with concrete recommendations. Do not leave fields empty without a reason.
+- Describe progression by levels or clear stages, including specific attributes, skills, perks, items, and acquisition order.
+- For statList, return a JSON array encoded as a string: [{"name":"stat name","value":"value"}].
+- Do not invent item names, skills, requirements, numbers, or levels. Clearly mark any unverified information as requiring verification.
+- In notes, list only search results actually received, with title and URL. If search failed, state clearly that sources were not automatically verified.
+- Respect the player's preferences, but correct requests that conflict with the game's mechanics and explain why.
+- Write ALL descriptive text values in ${outputLanguage}. This applies to every field without exception.
+- Keep official game names, character names, skill names, item names, and proper nouns in their original spelling.
+- Translate and summarize non-${outputLanguage} search snippets. Do not copy full sentences from sources in another language.
+- Translate article and source titles in notes into ${outputLanguage}; keep URLs unchanged.
+- Before returning, check every field and rewrite any descriptive phrase that is not in ${outputLanguage}, preserving exact game terminology and proper nouns.
+Return only a JSON object with a "fields" key containing every schema key and string value.
 ''';
 
     final body = {
@@ -156,7 +155,7 @@ $searchNotice
       'messages': [
         {
           'role': 'system',
-          'content': 'Ты опытный русскоязычный автор игровых билдов. Весь связный текст пиши только на русском языке. Английскими могут оставаться исключительно официальные названия, имена собственные и термины игры. Переводи пояснения и описания. Не нарушай JSON Schema и не выдумывай игровые механики.',
+          'content': 'You are an expert game-build author. Write all descriptive values in the requested output language. Preserve official game terminology and proper nouns. Follow the JSON schema exactly and never invent game mechanics.',
         },
         {'role': 'user', 'content': prompt},
       ],

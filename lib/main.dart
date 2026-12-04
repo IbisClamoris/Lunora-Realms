@@ -1421,6 +1421,12 @@ class _WindowControl extends StatelessWidget {
 String _realmTr(String value, String language) {
   if (language != 'en') return value;
   const translations = <String, String>{
+    'Описание скрыто до получения достижения.': 'Description is hidden until the achievement is unlocked.',
+    'Описание отсутствует.': 'No description available.',
+    'Этап ${entry.key + 1}': 'Stage ${entry.key + 1}',
+    'Дневник прохождения': 'Playthrough journal',
+    'Билды: ${linked.map((b) => b.title).join(', ')}': 'Builds: ${linked.map((b) => b.title).join(', ')}'
+
     'за всё время': 'All time',
     'за $_statisticsPeriodDays дней': 'for $_statisticsPeriodDays days',
     'Текущая история против такого же отрезка до первой записи': 'Current history compared with the same period before the first entry',
@@ -3591,7 +3597,7 @@ class _ShellState extends State<Shell> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _realmTr('Последние игровые сессии', widget.language),
+                          _realmTr(_realmTr('Последние игровые сессии', widget.language), widget.language),
                           style: TextStyle(
                             color: t.text,
                             fontSize: 17,
@@ -4521,7 +4527,7 @@ class _ShellState extends State<Shell> {
                       ),
                       const SizedBox(height: 7),
                       Text(
-                        _realmTr('Дневник прохождения', widget.language),
+                        _realmTr(_realmTr('Дневник прохождения', widget.language), widget.language),
                         style: TextStyle(color: t.text, fontSize: 29),
                       ),
                       Text(
@@ -7612,8 +7618,8 @@ class _ShellState extends State<Shell> {
                       ),
                       IconButton(
                         tooltip: _libraryAscending
-                            ? 'По возрастанию'
-                            : 'По убыванию',
+                            ? _realmTr('По возрастанию', widget.language)
+                            : _realmTr('По убыванию', widget.language),
                         onPressed: () => setState(
                           () => _libraryAscending = !_libraryAscending,
                         ),
@@ -7756,7 +7762,7 @@ class _ShellState extends State<Shell> {
                             Text(
                               _showArchivedGames
                                   ? _realmTr('Архив пока пуст', widget.language)
-                                  : 'Ничего не найдено',
+                                  : _realmTr('Ничего не найдено', widget.language),
                               style: TextStyle(color: t.text, fontSize: 16),
                             ),
                             const SizedBox(height: 5),
@@ -8344,8 +8350,8 @@ class _ShellState extends State<Shell> {
                         ),
                         IconButton(
                           tooltip: g.isFavorite
-                              ? 'Убрать из избранного'
-                              : 'В избранное',
+                              ? _realmTr('Убрать из избранного', widget.language)
+                              : _realmTr('В избранное', widget.language),
                           visualDensity: VisualDensity.compact,
                           onPressed: g.id == null
                               ? null
@@ -8392,8 +8398,8 @@ class _ShellState extends State<Shell> {
                               value: 'set',
                               child: Text(
                                 g.executablePath == null
-                                    ? 'Выбрать EXE-файл'
-                                    : 'Изменить EXE-файл',
+                                    ? _realmTr('Выбрать EXE-файл', widget.language)
+                                    : _realmTr('Изменить EXE-файл', widget.language),
                               ),
                             ),
                             if (g.executablePath != null)
@@ -9587,7 +9593,7 @@ class _ShellState extends State<Shell> {
       events.add((
         date: entry.createdAt,
         title: entry.title,
-        subtitle: widget.language == 'en' ? 'Journal · ${entry.category}' : 'Дневник · ${entry.category}',
+        subtitle: widget.language == 'en' ? 'Journal · ${_realmTr(entry.category, widget.language)}' : 'Дневник · ${entry.category}',
         icon: Icons.menu_book_outlined,
         onTap: () => _showDiaryEntry(t, entry),
       ));
@@ -10807,8 +10813,8 @@ class _ShellState extends State<Shell> {
                                           ),
                                           child: Text(
                                             linked.isEmpty
-                                                ? 'Нет привязанных билдов'
-                                                : 'Билды: ${linked.map((b) => b.title).join(', ')}',
+                                                ? _realmTr('Нет привязанных билдов', widget.language)
+                                                : _realmTr('Билды: ${linked.map((b) => b.title).join(', ')}', widget.language),
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
@@ -11035,7 +11041,7 @@ class _ShellState extends State<Shell> {
                                   ),
                             title: Text(
                               a.hidden && !a.achieved
-                                  ? 'Скрытое достижение'
+                                  ? _realmTr('Скрытое достижение', widget.language)
                                   : a.title,
                               style: TextStyle(
                                 color: t.text,
@@ -11047,11 +11053,11 @@ class _ShellState extends State<Shell> {
                             ),
                             subtitle: Text(
                               a.hidden && !a.achieved
-                                  ? 'Секретное достижение'
+                                  ? _realmTr('Секретное достижение', widget.language)
                                   : (a.description.isEmpty
                                         ? (a.source == 'steam'
                                               ? 'Steam'
-                                              : 'Собственное')
+                                              : _realmTr('Собственное', widget.language))
                                         : a.description),
                               style: TextStyle(color: t.muted, fontSize: 9),
                               maxLines: 1,
@@ -11133,7 +11139,7 @@ class _ShellState extends State<Shell> {
       builder: (ctx) => AlertDialog(
         backgroundColor: t.surface,
         title: Text(
-          a.hidden && !a.achieved ? 'Скрытое достижение' : a.title,
+          a.hidden && !a.achieved ? _realmTr('Скрытое достижение', widget.language) : a.title,
           style: TextStyle(color: t.text),
         ),
         content: SizedBox(
@@ -11155,9 +11161,9 @@ class _ShellState extends State<Shell> {
               const SizedBox(height: 12),
               Text(
                 a.hidden && !a.achieved
-                    ? 'Описание скрыто до получения достижения.'
+                    ? _realmTr('Описание скрыто до получения достижения.', widget.language)
                     : (a.description.isEmpty
-                          ? 'Описание отсутствует.'
+                          ? _realmTr('Описание отсутствует.', widget.language)
                           : a.description),
                 style: TextStyle(color: t.muted),
               ),
@@ -11181,8 +11187,8 @@ class _ShellState extends State<Shell> {
                 ),
               Text(
                 a.source == 'steam'
-                    ? 'Источник: Steam'
-                    : 'Собственное достижение',
+                    ? _realmTr('Источник: Steam', widget.language)
+                    : _realmTr('Собственное достижение', widget.language),
                 style: TextStyle(color: t.muted, fontSize: 11),
               ),
               if (character != null) ...[
@@ -11623,7 +11629,7 @@ class _ShellState extends State<Shell> {
                                 child: Text(
                                   phase['title']?.toString().isNotEmpty == true
                                       ? phase['title'].toString()
-                                      : 'Этап ${entry.key + 1}',
+                                      : _realmTr('Этап ${entry.key + 1}', widget.language),
                                   style: TextStyle(
                                     color: phase['completed'] == true
                                         ? t.muted
@@ -12558,7 +12564,7 @@ class _ShellState extends State<Shell> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      existing == null ? 'Новый билд' : 'Редактирование билда',
+                      existing == null ? _realmTr('Новый билд', widget.language) : _realmTr('Редактирование билда', widget.language),
                       style: TextStyle(
                         color: t.text,
                         fontSize: 19,
@@ -13380,7 +13386,7 @@ class _ShellState extends State<Shell> {
                 }
               },
               child: Text(
-                existing == null ? 'Сохранить билд' : 'Сохранить изменения',
+                existing == null ? _realmTr('Сохранить билд', widget.language) : _realmTr('Сохранить изменения', widget.language),
               ),
             ),
           ],

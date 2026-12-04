@@ -1925,6 +1925,9 @@ String _realmTr(String value, String language) {
     "${rows.length} шт.": "${rows.length} items",
     "Текущие данные будут заменены содержимым копии. Перед восстановлением будет создана страховочная копия текущей базы. После восстановления приложение нужно перезапустить.": "Current data will be replaced with the backup contents. A safety backup of the current database will be created first. Restart the app after restoring.",
 
+    'Новый этап': 'New stage',
+    'Выбрать резервную копию Lunora Realms': 'Select a Lunora Realms backup',
+    'Версия': 'Version',
   };
   if (value.startsWith('«') && value.endsWith('» будет удалена из библиотеки. Также будут удалены её билды, записи дневника, достижения и игровые сессии. Персонажи сохранятся, но отвяжутся от игры. Это действие нельзя отменить.')) {
     final title = value.substring(1, value.indexOf('»'));
@@ -11695,7 +11698,7 @@ class _ShellState extends State<Shell> {
   Future<void> _createBuildVersion(GameBuild source, RealmTheme t) async {
     final versions = await GameStore.instance.buildVersions(source);
     final controller = TextEditingController(
-      text: '${source.title} · версия ${versions.length + 1}',
+      text: '${source.title} · ${_realmTr('Версия', widget.language)} ${versions.length + 1}',
     );
     final title = await showDialog<String>(
       context: context,
@@ -12233,7 +12236,7 @@ class _ShellState extends State<Shell> {
               );
             if (target.isEmpty && value.trim().isNotEmpty) {
               target.add([
-                TextEditingController(text: 'План от ИИ'),
+                TextEditingController(text: _realmTr('План от ИИ', widget.language)),
                 TextEditingController(text: value),
               ]);
               completion.add(false);
@@ -12852,7 +12855,7 @@ class _ShellState extends State<Shell> {
                               OutlinedButton.icon(
                                 onPressed: () => setDialogState(() {
                                   phases.add([
-                                    TextEditingController(text: 'Новый этап'),
+                                    TextEditingController(text: _realmTr('Новый этап', widget.language)),
                                     TextEditingController(),
                                   ]);
                                   progressionCompleted[field.key]!.add(false);
@@ -13434,7 +13437,7 @@ class _ShellState extends State<Shell> {
     final picked = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['zip'],
-      dialogTitle: 'Выбрать резервную копию Lunora Realms',
+      dialogTitle: _realmTr('Выбрать резервную копию Lunora Realms', widget.language),
     );
     if (picked.isEmpty || picked.first.path == null) return;
     final confirmed = await showDialog<bool>(

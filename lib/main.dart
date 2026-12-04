@@ -1685,8 +1685,6 @@ String _realmTr(String value, String language) {
     'Настроить запуск игры': 'Configure game launch',
     'Убрать EXE-файл': 'Remove EXE file',
     'Запустить игру': 'Launch game',
-    '«${game.title}» будет удалена из библиотеки. Также будут удалены её билды, записи дневника, достижения и игровые сессии. Персонажи сохранятся, но отвяжутся от игры. Это действие нельзя отменить.': '“${game.title}” will be removed from your library. Its builds, journal entries, achievements, and play sessions will also be deleted. Characters will be kept but unlinked from the game. This action cannot be undone.',
-    'Игра «${game.title}» удалена.': 'Game “${game.title}” has been deleted.',
     'Название игры': 'Game title',
     'Жанр': 'Genre',
     'Обложка не выбрана': 'No cover selected',
@@ -1697,7 +1695,6 @@ String _realmTr(String value, String language) {
     'Поиск по билду или игре': 'Search builds or games',
     'Тип сборки': 'Build type',
     'Перейти в библиотеку': 'Go to library',
-    'Создана отдельная версия «$title»': 'A separate version “$title” has been created.',
     'Универсальный': 'Universal',
     'Подходит для любой игры': 'Suitable for any game',
     'Название билда': 'Build name',
@@ -1797,6 +1794,18 @@ String _realmTr(String value, String language) {
     'Координаты, рецепты, полезные ссылки': 'Coordinates, recipes, useful links',
     'Русский': 'Russian',
   };
+  if (value.startsWith('«') && value.endsWith('» будет удалена из библиотеки. Также будут удалены её билды, записи дневника, достижения и игровые сессии. Персонажи сохранятся, но отвяжутся от игры. Это действие нельзя отменить.')) {
+    final title = value.substring(1, value.indexOf('»'));
+    return '“$title” will be removed from your library. Its builds, journal entries, achievements, and play sessions will also be deleted. Characters will be kept but unlinked from the game. This action cannot be undone.';
+  }
+  if (value.startsWith('Игра «') && value.endsWith('» удалена.')) {
+    final title = value.substring('Игра «'.length, value.length - '» удалена.'.length);
+    return 'Game “$title” has been deleted.';
+  }
+  if (value.startsWith('Создана отдельная версия «') && value.endsWith('»')) {
+    final title = value.substring('Создана отдельная версия «'.length, value.length - '»'.length);
+    return 'A separate version “$title” has been created.';
+  }
   return translations[value] ?? extraTranslations[value] ?? remainingTranslations[value] ?? value;
 }
 

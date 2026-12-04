@@ -7801,7 +7801,7 @@ class _ShellState extends State<Shell> {
             children: [
               ThemeIcon(theme: t, name: icon, size: 24),
               const SizedBox(height: 12),
-              Text(value, style: TextStyle(color: t.text, fontSize: 22)),
+              Text(_realmTr(value, _realmCurrentLanguage), style: TextStyle(color: t.text, fontSize: 22)),
               Text(
                 _realmTr(label, _realmCurrentLanguage),
                 style: TextStyle(color: t.muted, fontSize: 9, letterSpacing: 1),
@@ -8221,7 +8221,7 @@ class _ShellState extends State<Shell> {
                                       else
                                         const SizedBox(width: 16),
                                       const SizedBox(width: 7),
-                                      Text(value),
+                                      Text(_realmTr(value, _realmCurrentLanguage)),
                                     ],
                                   ),
                                 ),

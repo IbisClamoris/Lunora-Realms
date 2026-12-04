@@ -1864,6 +1864,7 @@ String _realmTr(String value, String language) {
     "ОБЯЗАТЕЛЬНО": "REQUIRED",
     "Резервные копии": "Backups",
     "Полная копия библиотеки, персонажей, билдов, дневника, достижений, вложений и настроек. Данные Steam для входа не включаются.": "A full backup of your library, characters, builds, journal, achievements, attachments, and settings. Steam sign-in data is not included.",
+    "Записей, связанных с этим персонажем, пока нет. Назначай героя в дневнике игры, чтобы собирать его историю здесь.": "There are no entries linked to this character yet. Assign the character in a game journal entry to build their story here.",
     "Удалить запись?": "Delete entry?",
     "Текущие данные будут заменены содержимым копии. Перед восстановлением будет создана страховочная копия текущей базы. После восстановления приложение нужно перезапустить.": "Current data will be replaced with the backup contents. A safety backup of the current database will be created first. Restart the app after restoring.",
   };
@@ -6243,8 +6244,7 @@ class _ShellState extends State<Shell> {
                           );
                         }
                         if (history.isEmpty) {
-                          return Text(_realmTr('Записей, связанных с этим персонажем, пока нет. ', _realmCurrentLanguage)
-                            'Назначай героя в дневнике игры, чтобы собирать его историю здесь.',
+                          return Text(_realmTr('Записей, связанных с этим персонажем, пока нет. Назначай героя в дневнике игры, чтобы собирать его историю здесь.', _realmCurrentLanguage),
                             style: TextStyle(
                               color: t.muted,
                               fontSize: 12,

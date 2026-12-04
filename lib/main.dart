@@ -8725,7 +8725,7 @@ class _ShellState extends State<Shell> {
                       const SizedBox(width: 8),
                       FilledButton(
                         onPressed: loading ? null : search,
-Text(_realmTr('Найти', widget.language))
+                        child: Text(_realmTr('Найти', widget.language)),
                       ),
                     ],
                   ),
@@ -10429,7 +10429,7 @@ _realmTr('Изменить', widget.language),
                                               await GameStore.instance.addBuild(
                                                 GameBuild(
                                                   gameId: build.gameId,
-                                                  title:
+
                                                   title: '${build.title} (${widget.language == 'en' ? 'copy' : 'копия'})',
                                                   schemaId: build.schemaId,
                                                   data: build.data,

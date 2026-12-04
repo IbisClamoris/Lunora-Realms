@@ -1960,17 +1960,17 @@ String _realmTr(String value, String language) {
 }
 
 String? _realmDynamicTr(String value) {
-  final time = RegExp(r'^(\\d+) ч (\\d+) мин$').firstMatch(value);
+  final time = RegExp(r'^(\d+) ч (\d+) мин$').firstMatch(value);
   if (time != null) return '${time[1]} h ${time[2]} min';
-  final mins = RegExp(r'^(\\d+) мин$').firstMatch(value);
+  final mins = RegExp(r'^(\d+) мин$').firstMatch(value);
   if (mins != null) return '${mins[1]} min';
-  final games = RegExp(r'^(\\d+) игр$').firstMatch(value);
+  final games = RegExp(r'^(\d+) игр$').firstMatch(value);
   if (games != null) return '${games[1]} games';
-  final stages = RegExp(r'^(\\d+) этапа$').firstMatch(value);
+  final stages = RegExp(r'^(\d+) этапа$').firstMatch(value);
   if (stages != null) return '${stages[1]} stages';
-  final unlocked = RegExp(r'^(\\d+) из (\\d+) получено$').firstMatch(value);
+  final unlocked = RegExp(r'^(\d+) из (\d+) получено$').firstMatch(value);
   if (unlocked != null) return '${unlocked[1]} of ${unlocked[2]} unlocked';
-  final percent = RegExp(r'^(\\d+)% завершено$').firstMatch(value);
+  final percent = RegExp(r'^(\d+)% завершено$').firstMatch(value);
   if (percent != null) return '${percent[1]}% completed';
   if (value.startsWith('Редкость ')) return 'Rarity ${value.substring('Редкость '.length)}';
   if (value.startsWith('Редкость: ')) return 'Rarity: ${value.substring('Редкость: '.length)}';

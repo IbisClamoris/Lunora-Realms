@@ -2274,7 +2274,8 @@ class _ShellState extends State<Shell> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         duration: const Duration(seconds: 8),
-        content: Text(_realmTr('Жанры добавлены: $updated. Без жанров в Steam: $unavailable. Ошибок после повтора: $errors.', widget.language),
+        content: Text(
+          _realmTr('Жанры добавлены: $updated. Без жанров в Steam: $unavailable. Ошибок после повтора: $errors.', widget.language),
         ),
       ),
     );
@@ -2404,7 +2405,8 @@ class _ShellState extends State<Shell> {
         const SizedBox(height: 32),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 10, 10),
-          child: Text(_realmTr('ТВОЁ ИГРОВОЕ ПРОСТРАНСТВО', widget.language),
+          child: Text(
+            _realmTr('ТВОЁ ИГРОВОЕ ПРОСТРАНСТВО', widget.language),
             style: TextStyle(color: t.muted, fontSize: 9, letterSpacing: 1.2),
           ),
         ),
@@ -2447,7 +2449,8 @@ class _ShellState extends State<Shell> {
             children: [
               ThemeIcon(theme: t, name: 'warning', size: 17, opacity: .75),
               const SizedBox(width: 8),
-              Text(_realmTr('Локальный режим', widget.language),
+              Text(
+                _realmTr('Локальный режим', widget.language),
                 style: TextStyle(color: t.muted, fontSize: 11),
               ),
             ],
@@ -2756,7 +2759,8 @@ class _ShellState extends State<Shell> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(_realmTr('ТВОЯ ИГРОВАЯ ЛЕТОПИСЬ', widget.language),
+                    Text(
+                      _realmTr('ТВОЯ ИГРОВАЯ ЛЕТОПИСЬ', widget.language),
                       style: TextStyle(
                         color: t.accent,
                         fontSize: 10,
@@ -2782,7 +2786,8 @@ class _ShellState extends State<Shell> {
                   runSpacing: 8,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(_realmTr('Статистика', widget.language),
+                    Text(
+                      _realmTr('Статистика', widget.language),
                       style: TextStyle(
                         color: t.text,
                         fontSize: compact ? 25 : 31,
@@ -2811,7 +2816,8 @@ class _ShellState extends State<Shell> {
                   ],
                 ),
                 const SizedBox(height: 7),
-                Text(_realmTr('Обзор библиотеки и твоего игрового времени', widget.language),
+                Text(
+                  _realmTr('Обзор библиотеки и твоего игрового времени', widget.language),
                   style: TextStyle(color: t.muted, fontSize: 12),
                 ),
                 const SizedBox(height: 7),
@@ -2848,7 +2854,8 @@ class _ShellState extends State<Shell> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(_realmTr('Динамика игрового времени', widget.language),
+                        Text(
+                          _realmTr('Динамика игрового времени', widget.language),
                           style: TextStyle(
                             color: t.text,
                             fontSize: 17,
@@ -2875,7 +2882,8 @@ class _ShellState extends State<Shell> {
                           ],
                         ),
                         const SizedBox(height: 8),
-                        Text(_realmTr('${monthMinutes ~/ 60} ч ${monthMinutes % 60} мин записано за выбранный период', widget.language),
+                        Text(
+                          _realmTr('${monthMinutes ~/ 60} ч ${monthMinutes % 60} мин записано за выбранный период', widget.language),
                           style: TextStyle(color: t.muted, fontSize: 11),
                         ),
                         const SizedBox(height: 16),
@@ -2952,7 +2960,8 @@ class _ShellState extends State<Shell> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(_realmTr('Сравнение с предыдущим периодом', widget.language),
+                        Text(
+                          _realmTr('Сравнение с предыдущим периодом', widget.language),
                           style: TextStyle(
                             color: t.text,
                             fontSize: 16,
@@ -2973,7 +2982,8 @@ class _ShellState extends State<Shell> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(_realmTr('ТЕКУЩИЙ ПЕРИОД', widget.language),
+                                  Text(
+                                    _realmTr('ТЕКУЩИЙ ПЕРИОД', widget.language),
                                     style: TextStyle(
                                       color: t.muted,
                                       fontSize: 9,
@@ -2981,7 +2991,8 @@ class _ShellState extends State<Shell> {
                                     ),
                                   ),
                                   const SizedBox(height: 4),
-                                  Text(_realmTr('${monthMinutes ~/ 60} ч ${monthMinutes % 60} мин', widget.language),
+                                  Text(
+                                    _realmTr('${monthMinutes ~/ 60} ч ${monthMinutes % 60} мин', widget.language),
                                     style: TextStyle(
                                       color: t.text,
                                       fontSize: 18,
@@ -2995,7 +3006,8 @@ class _ShellState extends State<Shell> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(_realmTr('ПРЕДЫДУЩИЙ', widget.language),
+                                  Text(
+                                    _realmTr('ПРЕДЫДУЩИЙ', widget.language),
                                     style: TextStyle(
                                       color: t.muted,
                                       fontSize: 9,
@@ -3003,7 +3015,8 @@ class _ShellState extends State<Shell> {
                                     ),
                                   ),
                                   const SizedBox(height: 4),
-                                  Text(_realmTr('${previousMinutes ~/ 60} ч ${previousMinutes % 60} мин', widget.language),
+                                  Text(
+                                    _realmTr('${previousMinutes ~/ 60} ч ${previousMinutes % 60} мин', widget.language),
                                     style: TextStyle(
                                       color: t.text,
                                       fontSize: 18,
@@ -3076,7 +3089,8 @@ class _ShellState extends State<Shell> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(_realmTr('Игры по записанным сессиям · $periodLabel', widget.language),
+                        Text(
+                          _realmTr('Игры по записанным сессиям · $periodLabel', widget.language),
                           style: TextStyle(
                             color: t.text,
                             fontSize: 17,
@@ -3085,7 +3099,8 @@ class _ShellState extends State<Shell> {
                         ),
                         const SizedBox(height: 12),
                         if (topSessionGames.isEmpty)
-                          Text(_realmTr('За выбранный период пока нет записанных сессий.', widget.language),
+                          Text(
+                            _realmTr('За выбранный период пока нет записанных сессий.', widget.language),
                             style: TextStyle(color: t.muted, fontSize: 12),
                           )
                         else
@@ -3113,7 +3128,8 @@ class _ShellState extends State<Shell> {
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
-                                      Text(_realmTr('${minutes ~/ 60} ч ${minutes % 60} мин', widget.language),
+                                      Text(
+                                        _realmTr('${minutes ~/ 60} ч ${minutes % 60} мин', widget.language),
                                         style: TextStyle(
                                           color: t.muted,
                                           fontSize: 11,
@@ -3149,7 +3165,8 @@ class _ShellState extends State<Shell> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(_realmTr('Общее время в Steam', widget.language),
+                        Text(
+                          _realmTr('Общее время в Steam', widget.language),
                           style: TextStyle(
                             color: t.text,
                             fontSize: 17,
@@ -3160,7 +3177,8 @@ class _ShellState extends State<Shell> {
                         if (topGames.every(
                           (g) => (g.playtimeMinutes ?? 0) <= 0,
                         ))
-                          Text(_realmTr('Steam пока не передал данные о времени.', widget.language),
+                          Text(
+                            _realmTr('Steam пока не передал данные о времени.', widget.language),
                             style: TextStyle(color: t.muted, fontSize: 12),
                           )
                         else
@@ -3190,7 +3208,8 @@ class _ShellState extends State<Shell> {
                                               overflow: TextOverflow.ellipsis,
                                             ),
                                           ),
-                                          Text(_realmTr('${minutes ~/ 60} ч ${minutes % 60} мин', widget.language),
+                                          Text(
+                                            _realmTr('${minutes ~/ 60} ч ${minutes % 60} мин', widget.language),
                                             style: TextStyle(
                                               color: t.muted,
                                               fontSize: 11,
@@ -3230,7 +3249,8 @@ class _ShellState extends State<Shell> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(_realmTr('Статусы', widget.language),
+                              Text(
+                                _realmTr('Статусы', widget.language),
                                 style: TextStyle(
                                   color: t.text,
                                   fontSize: 16,
@@ -3239,7 +3259,8 @@ class _ShellState extends State<Shell> {
                               ),
                               const SizedBox(height: 12),
                               if (statusCounts.isEmpty)
-                                Text(_realmTr('Нет игр', widget.language),
+                                Text(
+                                  _realmTr('Нет игр', widget.language),
                                   style: TextStyle(color: t.muted),
                                 )
                               else
@@ -3286,7 +3307,8 @@ class _ShellState extends State<Shell> {
                               Row(
                                 children: [
                                   Expanded(
-                                    child: Text(_realmTr('Жанры', widget.language),
+                                    child: Text(
+                                      _realmTr('Жанры', widget.language),
                                       style: TextStyle(
                                         color: t.text,
                                         fontSize: 16,
@@ -3330,7 +3352,8 @@ class _ShellState extends State<Shell> {
                                   ),
                                 ),
                               if (genreCounts.isEmpty)
-                                Text(_realmTr('Нет игр', widget.language),
+                                Text(
+                                  _realmTr('Нет игр', widget.language),
                                   style: TextStyle(color: t.muted),
                                 )
                               else
@@ -3392,7 +3415,8 @@ class _ShellState extends State<Shell> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(_realmTr('Последние игровые сессии', widget.language),
+                        Text(
+                          _realmTr('Последние игровые сессии', widget.language),
                           style: TextStyle(
                             color: t.text,
                             fontSize: 17,
@@ -3400,7 +3424,8 @@ class _ShellState extends State<Shell> {
                           ),
                         ),
                         if (sessions.isEmpty)
-                          Text(_realmTr('Пока нет записей. Добавляй сессии вручную, чтобы отслеживать активность по дням.', widget.language),
+                          Text(
+                            _realmTr('Пока нет записей. Добавляй сессии вручную, чтобы отслеживать активность по дням.', widget.language),
                             style: TextStyle(color: t.muted, fontSize: 12),
                           )
                         else
@@ -3423,7 +3448,8 @@ class _ShellState extends State<Shell> {
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text(_realmTr('${s.durationMinutes} мин', widget.language),
+                                  Text(
+                                    _realmTr('${s.durationMinutes} мин', widget.language),
                                     style: TextStyle(
                                       color: t.accent,
                                       fontSize: 11,
@@ -3608,7 +3634,8 @@ class _ShellState extends State<Shell> {
                   .toList();
               return AlertDialog(
                 backgroundColor: theme.surface,
-                title: Text(_realmTr('Выбрать игру', widget.language),
+                title: Text(
+                  _realmTr('Выбрать игру', widget.language),
                   style: TextStyle(color: theme.text),
                 ),
                 content: SizedBox(
@@ -3684,7 +3711,8 @@ class _ShellState extends State<Shell> {
                             if (filtered.isEmpty)
                               Padding(
                                 padding: const EdgeInsets.all(20),
-                                child: Text(_realmTr('Ничего не найдено', widget.language),
+                                child: Text(
+                                  _realmTr('Ничего не найдено', widget.language),
                                   textAlign: TextAlign.center,
                                   style: TextStyle(color: theme.muted),
                                 ),
@@ -3768,7 +3796,8 @@ class _ShellState extends State<Shell> {
         return const Center(child: CircularProgressIndicator());
       if (games.isEmpty)
         return Center(
-          child: Text(_realmTr('Сначала добавь игры в библиотеку.', widget.language),
+          child: Text(
+            _realmTr('Сначала добавь игры в библиотеку.', widget.language),
             style: TextStyle(color: t.muted),
           ),
         );
@@ -3790,7 +3819,8 @@ class _ShellState extends State<Shell> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(_realmTr('КОЛЛЕКЦИЯ ТРОФЕЕВ', widget.language),
+                Text(
+                  _realmTr('КОЛЛЕКЦИЯ ТРОФЕЕВ', widget.language),
                   style: TextStyle(
                     color: t.accent,
                     fontSize: 10,
@@ -3798,10 +3828,12 @@ class _ShellState extends State<Shell> {
                   ),
                 ),
                 const SizedBox(height: 7),
-                Text(_realmTr('Достижения', widget.language),
+                Text(
+                  _realmTr('Достижения', widget.language),
                   style: TextStyle(color: t.text, fontSize: 29),
                 ),
-                Text(_realmTr('Собирай игровые награды и отмечай собственные цели.', widget.language),
+                Text(
+                  _realmTr('Собирай игровые награды и отмечай собственные цели.', widget.language),
                   style: TextStyle(color: t.muted, fontSize: 12),
                 ),
                 const SizedBox(height: 20),
@@ -3812,7 +3844,8 @@ class _ShellState extends State<Shell> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(_realmTr('ВЫБРАННАЯ ИГРА', widget.language),
+                        Text(
+                          _realmTr('ВЫБРАННАЯ ИГРА', widget.language),
                           style: TextStyle(
                             color: t.accent,
                             fontSize: 10,
@@ -3833,7 +3866,8 @@ class _ShellState extends State<Shell> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(_realmTr('${unlocked} из ${items.length} получено', widget.language),
+                                  Text(
+                                    _realmTr('${unlocked} из ${items.length} получено', widget.language),
                                     style: TextStyle(
                                       color: t.text,
                                       fontSize: 16,
@@ -3901,7 +3935,8 @@ class _ShellState extends State<Shell> {
                         if (game.steamAppId != null && _steamProfile == null)
                           Padding(
                             padding: const EdgeInsets.only(top: 8),
-                            child: Text(_realmTr('Подключи Steam в настройках, чтобы импортировать достижения.', widget.language),
+                            child: Text(
+                              _realmTr('Подключи Steam в настройках, чтобы импортировать достижения.', widget.language),
                               style: TextStyle(color: t.muted, fontSize: 11),
                             ),
                           ),
@@ -3923,7 +3958,8 @@ class _ShellState extends State<Shell> {
                           children: [
                             ThemeIcon(theme: t, name: 'success', size: 38),
                             const SizedBox(height: 10),
-                            Text(_realmTr('Пока нет достижений', widget.language),
+                            Text(
+                              _realmTr('Пока нет достижений', widget.language),
                               style: TextStyle(color: t.text, fontSize: 16),
                             ),
                             Text(
@@ -3952,7 +3988,8 @@ class _ShellState extends State<Shell> {
                 ],
                 if (custom.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  Text(_realmTr('СОБСТВЕННЫЕ ДОСТИЖЕНИЯ', widget.language),
+                  Text(
+                    _realmTr('СОБСТВЕННЫЕ ДОСТИЖЕНИЯ', widget.language),
                     style: TextStyle(
                       color: t.accent,
                       fontSize: 10,
@@ -4024,7 +4061,8 @@ class _ShellState extends State<Shell> {
                         ),
                       ),
                       if (item.source == 'steam' && item.rarity != null)
-                        Text(_realmTr('Редкость ${item.rarity!.toStringAsFixed(1)}%', widget.language),
+                        Text(
+                          _realmTr('Редкость ${item.rarity!.toStringAsFixed(1)}%', widget.language),
                           style: TextStyle(color: t.muted, fontSize: 10),
                         ),
                       if (item.achieved && item.unlockTime > 0)
@@ -4092,7 +4130,8 @@ class _ShellState extends State<Shell> {
         setState(() => refresh++);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(_realmTr('Синхронизировано достижений: ${result.achievements.length}', widget.language),
+            content: Text(
+              _realmTr('Синхронизировано достижений: ${result.achievements.length}', widget.language),
             ),
           ),
         );
@@ -4297,7 +4336,8 @@ class _ShellState extends State<Shell> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(_realmTr('ХРОНИКИ ПРИКЛЮЧЕНИЙ', widget.language),
+                      Text(
+                        _realmTr('ХРОНИКИ ПРИКЛЮЧЕНИЙ', widget.language),
                         style: TextStyle(
                           color: t.accent,
                           fontSize: 10,
@@ -4305,10 +4345,12 @@ class _ShellState extends State<Shell> {
                         ),
                       ),
                       const SizedBox(height: 7),
-                      Text(_realmTr('Дневник прохождения', widget.language),
+                      Text(
+                        _realmTr('Дневник прохождения', widget.language),
                         style: TextStyle(color: t.text, fontSize: 29),
                       ),
-                      Text(_realmTr('События, заметки и воспоминания из игр.', widget.language),
+                      Text(
+                        _realmTr('События, заметки и воспоминания из игр.', widget.language),
                         style: TextStyle(color: t.muted, fontSize: 12),
                       ),
                     ],
@@ -4334,11 +4376,13 @@ class _ShellState extends State<Shell> {
                       children: [
                         ThemeIcon(theme: t, name: 'diary', size: 42),
                         const SizedBox(height: 12),
-                        Text(_realmTr('История пока не началась', widget.language),
+                        Text(
+                          _realmTr('История пока не началась', widget.language),
                           style: TextStyle(color: t.text, fontSize: 17),
                         ),
                         const SizedBox(height: 6),
-                        Text(_realmTr('Добавляй игровые события, заметки и скриншоты.', widget.language),
+                        Text(
+                          _realmTr('Добавляй игровые события, заметки и скриншоты.', widget.language),
                           style: TextStyle(color: t.muted, fontSize: 12),
                         ),
                       ],
@@ -4449,7 +4493,8 @@ class _ShellState extends State<Shell> {
                               },
                             ),
                             const SizedBox(height: 8),
-                            Text(_realmTr('Открыть запись  ›', widget.language),
+                            Text(
+                              _realmTr('Открыть запись  ›', widget.language),
                               style: TextStyle(color: t.accent, fontSize: 11),
                             ),
                           ],
@@ -4593,7 +4638,8 @@ class _ShellState extends State<Shell> {
                                   .toList();
                               return AlertDialog(
                                 backgroundColor: t.surface,
-                                title: Text(_realmTr('Выбрать персонажа', widget.language),
+                                title: Text(
+                                  _realmTr('Выбрать персонажа', widget.language),
                                   style: TextStyle(color: t.text),
                                 ),
                                 content: SizedBox(
@@ -4619,7 +4665,8 @@ class _ShellState extends State<Shell> {
                                                 Icons.person_outline,
                                                 color: t.muted,
                                               ),
-                                              title: Text(_realmTr('Без персонажа', widget.language),
+                                              title: Text(
+                                                _realmTr('Без персонажа', widget.language),
                                                 style: TextStyle(color: t.text),
                                               ),
                                               onTap: () => Navigator.pop(
@@ -4687,7 +4734,8 @@ class _ShellState extends State<Shell> {
                                                 padding: const EdgeInsets.all(
                                                   20,
                                                 ),
-                                                child: Text(_realmTr('Персонажи не найдены', widget.language),
+                                                child: Text(
+                                                  _realmTr('Персонажи не найдены', widget.language),
                                                   style: TextStyle(
                                                     color: t.muted,
                                                   ),
@@ -4798,7 +4846,8 @@ class _ShellState extends State<Shell> {
                           Icons.calendar_today_outlined,
                           color: t.accent,
                         ),
-                        label: Text(_realmTr('Дата события: ${_diaryDate(createdAt)}', widget.language),
+                        label: Text(
+                          _realmTr('Дата события: ${_diaryDate(createdAt)}', widget.language),
                           style: TextStyle(color: t.text),
                         ),
                       ),
@@ -4813,7 +4862,8 @@ class _ShellState extends State<Shell> {
                     const SizedBox(height: 14),
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: Text(_realmTr('ВЛОЖЕНИЯ', widget.language),
+                      child: Text(
+                        _realmTr('ВЛОЖЕНИЯ', widget.language),
                         style: TextStyle(
                           color: t.accent,
                           fontSize: 10,
@@ -5086,7 +5136,8 @@ class _ShellState extends State<Shell> {
                               size: 18,
                             ),
                             const SizedBox(width: 9),
-                            Text(_realmTr('ЗАПИСЬ', widget.language),
+                            Text(
+                              _realmTr('ЗАПИСЬ', widget.language),
                               style: TextStyle(
                                 color: t.muted,
                                 fontSize: 10,
@@ -5127,7 +5178,8 @@ class _ShellState extends State<Shell> {
                               size: 18,
                             ),
                             const SizedBox(width: 9),
-                            Text(_realmTr('СКРИНШОТЫ И ИЗОБРАЖЕНИЯ · ${images.length}', widget.language),
+                            Text(
+                              _realmTr('СКРИНШОТЫ И ИЗОБРАЖЕНИЯ · ${images.length}', widget.language),
                               style: TextStyle(
                                 color: t.muted,
                                 fontSize: 10,
@@ -5162,7 +5214,8 @@ class _ShellState extends State<Shell> {
                                         ),
                                       )
                                     : Center(
-                                        child: Text(_realmTr('Изображение недоступно', widget.language),
+                                        child: Text(
+                                          _realmTr('Изображение недоступно', widget.language),
                                           style: TextStyle(color: t.muted),
                                         ),
                                       ),
@@ -5177,7 +5230,8 @@ class _ShellState extends State<Shell> {
                           children: [
                             Icon(Icons.link, color: t.accent, size: 18),
                             const SizedBox(width: 9),
-                            Text(_realmTr('ССЫЛКИ · ${links.length}', widget.language),
+                            Text(
+                              _realmTr('ССЫЛКИ · ${links.length}', widget.language),
                               style: TextStyle(
                                 color: t.muted,
                                 fontSize: 10,
@@ -5224,7 +5278,8 @@ class _ShellState extends State<Shell> {
                           children: [
                             Icon(Icons.attach_file, color: t.accent, size: 18),
                             const SizedBox(width: 9),
-                            Text(_realmTr('ФАЙЛЫ · ${files.length}', widget.language),
+                            Text(
+                              _realmTr('ФАЙЛЫ · ${files.length}', widget.language),
                               style: TextStyle(
                                 color: t.muted,
                                 fontSize: 10,
@@ -5271,7 +5326,8 @@ class _ShellState extends State<Shell> {
                         Center(
                           child: Padding(
                             padding: const EdgeInsets.all(30),
-                            child: Text(_realmTr('В этой записи пока нет содержимого', widget.language),
+                            child: Text(
+                              _realmTr('В этой записи пока нет содержимого', widget.language),
                               style: TextStyle(color: t.muted),
                             ),
                           ),
@@ -5301,10 +5357,12 @@ class _ShellState extends State<Shell> {
                           context: ctx,
                           builder: (confirmContext) => AlertDialog(
                             backgroundColor: t.surface,
-                            title: Text(_realmTr('Удалить запись?', widget.language),
+                            title: Text(
+                              _realmTr('Удалить запись?', widget.language),
                               style: TextStyle(color: t.text),
                             ),
-                            content: Text(_realmTr('Запись и её вложения будут удалены из дневника.', widget.language),
+                            content: Text(
+                              _realmTr('Запись и её вложения будут удалены из дневника.', widget.language),
                               style: TextStyle(color: t.muted),
                             ),
                             actions: [
@@ -5381,7 +5439,8 @@ class _ShellState extends State<Shell> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(_realmTr('ТВОИ ГЕРОИ', widget.language),
+                      Text(
+                        _realmTr('ТВОИ ГЕРОИ', widget.language),
                         style: TextStyle(
                           color: t.accent,
                           fontSize: 10,
@@ -5389,10 +5448,12 @@ class _ShellState extends State<Shell> {
                         ),
                       ),
                       const SizedBox(height: 7),
-                      Text(_realmTr('Персонажи', widget.language),
+                      Text(
+                        _realmTr('Персонажи', widget.language),
                         style: TextStyle(color: t.text, fontSize: 29),
                       ),
-                      Text(_realmTr('Истории, характеристики и билды.', widget.language),
+                      Text(
+                        _realmTr('Истории, характеристики и билды.', widget.language),
                         style: TextStyle(color: t.muted, fontSize: 12),
                       ),
                     ],
@@ -5429,7 +5490,8 @@ class _ShellState extends State<Shell> {
               ),
             ),
             const SizedBox(height: 10),
-            Text(_realmTr('Найдено: ${items.length} из ${allItems.length}', widget.language),
+            Text(
+              _realmTr('Найдено: ${items.length} из ${allItems.length}', widget.language),
               style: TextStyle(color: t.muted, fontSize: 11),
             ),
             const SizedBox(height: 12),
@@ -5820,7 +5882,8 @@ class _ShellState extends State<Shell> {
                         .isEmpty)
                       Align(
                         alignment: Alignment.centerLeft,
-                        child: Text(_realmTr('Для выбранной игры пока нет билдов.', widget.language),
+                        child: Text(
+                          _realmTr('Для выбранной игры пока нет билдов.', widget.language),
                           style: TextStyle(color: t.muted, fontSize: 12),
                         ),
                       )
@@ -5962,14 +6025,16 @@ class _ShellState extends State<Shell> {
         tilePadding: const EdgeInsets.only(left: 4, right: 8),
         childrenPadding: const EdgeInsets.only(left: 12, right: 4, bottom: 8),
         leading: Icon(Icons.timeline_rounded, color: t.accent, size: 19),
-        title: Text(_realmTr('История развития · ${ordered.length} версий', widget.language),
+        title: Text(
+          _realmTr('История развития · ${ordered.length} версий', widget.language),
           style: TextStyle(
             color: t.accent,
             fontSize: 11,
             fontWeight: FontWeight.w600,
           ),
         ),
-        subtitle: Text(_realmTr('От первой сохранённой версии до последней', widget.language),
+        subtitle: Text(
+          _realmTr('От первой сохранённой версии до последней', widget.language),
           style: TextStyle(color: t.muted, fontSize: 10),
         ),
         children: [
@@ -6054,14 +6119,16 @@ class _ShellState extends State<Shell> {
                         if (changed.length > 10)
                           Padding(
                             padding: const EdgeInsets.only(top: 4),
-                            child: Text(_realmTr('И ещё ${changed.length - 10} изменений', widget.language),
+                            child: Text(
+                              _realmTr('И ещё ${changed.length - 10} изменений', widget.language),
                               style: TextStyle(color: t.muted, fontSize: 9),
                             ),
                           ),
                       ] else
                         Padding(
                           padding: const EdgeInsets.only(top: 5),
-                          child: Text(_realmTr('В этой версии нет сохранённых характеристик.', widget.language),
+                          child: Text(
+                            _realmTr('В этой версии нет сохранённых характеристик.', widget.language),
                             style: TextStyle(color: t.muted, fontSize: 10),
                           ),
                         ),
@@ -6126,7 +6193,8 @@ class _ShellState extends State<Shell> {
                   ],
                   if (c.appearance.isNotEmpty) ...[
                     const SizedBox(height: 10),
-                    Text(_realmTr('ОБРАЗ', widget.language),
+                    Text(
+                      _realmTr('ОБРАЗ', widget.language),
                       style: TextStyle(
                         color: t.accent,
                         fontSize: 10,
@@ -6137,13 +6205,15 @@ class _ShellState extends State<Shell> {
                   ],
                   if (c.biography.isNotEmpty) ...[
                     const SizedBox(height: 12),
-                    Text(_realmTr('БИОГРАФИЯ', widget.language),
+                    Text(
+                      _realmTr('БИОГРАФИЯ', widget.language),
                       style: TextStyle(color: t.accent, fontSize: 10),
                     ),
                     Text(c.biography, style: TextStyle(color: t.text)),
                   ],
                   const SizedBox(height: 12),
-                  Text(_realmTr('СВЯЗАННЫЕ БИЛДЫ', widget.language),
+                  Text(
+                    _realmTr('СВЯЗАННЫЕ БИЛДЫ', widget.language),
                     style: TextStyle(color: t.accent, fontSize: 10),
                   ),
                   FutureBuilder<List<GameBuild>>(
@@ -6157,7 +6227,8 @@ class _ShellState extends State<Shell> {
                         children: [
                           if (stats.isNotEmpty) ...[
                             const SizedBox(height: 12),
-                            Text(_realmTr('ХАРАКТЕРИСТИКИ ИЗ БИЛДА', widget.language),
+                            Text(
+                              _realmTr('ХАРАКТЕРИСТИКИ ИЗ БИЛДА', widget.language),
                               style: TextStyle(
                                 color: t.accent,
                                 fontSize: 10,
@@ -6179,7 +6250,8 @@ class _ShellState extends State<Shell> {
                             ),
                           ],
                           if (list.isEmpty)
-                            Text(_realmTr('Пока нет привязанных билдов', widget.language),
+                            Text(
+                              _realmTr('Пока нет привязанных билдов', widget.language),
                               style: TextStyle(color: t.muted),
                             ),
                           ..._characterBuildRoots(list).map((b) {
@@ -6208,7 +6280,7 @@ class _ShellState extends State<Shell> {
                                         ),
                                       ),
                                       subtitle: Text(
-                                        '${_realmTr(BuildEngine.byId(b.schemaId).name, widget.language)} · $versionCount ${versionCount == 1 ? 'версия' : 'версии'}',
+                                        _realmTr('${_realmTr(BuildEngine.byId(b.schemaId).name, widget.language)} · $versionCount ${versionCount == 1 ? 'версия' : 'версии'}', widget.language),
                                         style: TextStyle(
                                           color: t.muted,
                                           fontSize: 11,
@@ -6287,7 +6359,8 @@ class _ShellState extends State<Shell> {
                           size: 17,
                         ),
                         const SizedBox(width: 8),
-                        Text(_realmTr('ХРОНИКА ПЕРСОНАЖА', widget.language),
+                        Text(
+                          _realmTr('ХРОНИКА ПЕРСОНАЖА', widget.language),
                           style: TextStyle(
                             color: t.accent,
                             fontSize: 10,
@@ -6326,7 +6399,8 @@ class _ShellState extends State<Shell> {
                           );
                         }
                         if (history.isEmpty) {
-                          return Text(_realmTr('Записей, связанных с этим персонажем, пока нет. ', widget.language)
+                          return Text(
+                            _realmTr('Записей, связанных с этим персонажем, пока нет. ', widget.language)
                             'Назначай героя в дневнике игры, чтобы собирать его историю здесь.',
                             style: TextStyle(
                               color: t.muted,
@@ -6410,7 +6484,8 @@ class _ShellState extends State<Shell> {
                             if (history.length > 6)
                               Align(
                                 alignment: Alignment.centerLeft,
-                                child: Text(_realmTr('Показаны последние 6 из ${history.length}', widget.language),
+                                child: Text(
+                                  _realmTr('Показаны последние 6 из ${history.length}', widget.language),
                                   style: TextStyle(
                                     color: t.muted,
                                     fontSize: 10,
@@ -6424,7 +6499,8 @@ class _ShellState extends State<Shell> {
                   ],
                   if (c.notes.isNotEmpty) ...[
                     const SizedBox(height: 12),
-                    Text(_realmTr('ЗАМЕТКИ', widget.language),
+                    Text(
+                      _realmTr('ЗАМЕТКИ', widget.language),
                       style: TextStyle(color: t.accent, fontSize: 10),
                     ),
                     Text(c.notes, style: TextStyle(color: t.text)),
@@ -6456,10 +6532,12 @@ class _ShellState extends State<Shell> {
                   context: ctx,
                   builder: (confirmContext) => AlertDialog(
                     backgroundColor: t.surface,
-                    title: Text(_realmTr('Удалить персонажа?', widget.language),
+                    title: Text(
+                      _realmTr('Удалить персонажа?', widget.language),
                       style: TextStyle(color: t.text),
                     ),
-                    content: Text(_realmTr('«${c.name}» будет удалён без возможности восстановления из приложения. Связанные билды и записи игры останутся. Продолжить?', widget.language),
+                    content: Text(
+                      _realmTr('«${c.name}» будет удалён без возможности восстановления из приложения. Связанные билды и записи игры останутся. Продолжить?', widget.language),
                       style: TextStyle(color: t.muted),
                     ),
                     actions: [
@@ -6664,7 +6742,8 @@ class _ShellState extends State<Shell> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(_realmTr('${game.platform}  ·  ${(game.playtimeMinutes ?? 0) ~/ 60} ч', widget.language),
+                    Text(
+                      _realmTr('${game.platform}  ·  ${(game.playtimeMinutes ?? 0) ~/ 60} ч', widget.language),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: t.muted, fontSize: 10),
@@ -6687,7 +6766,8 @@ class _ShellState extends State<Shell> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(_realmTr('ТВОЁ ИГРОВОЕ ПРОСТРАНСТВО', widget.language),
+            Text(
+              _realmTr('ТВОЁ ИГРОВОЕ ПРОСТРАНСТВО', widget.language),
               style: TextStyle(
                 color: t.accent,
                 fontSize: 10,
@@ -6696,7 +6776,8 @@ class _ShellState extends State<Shell> {
               ),
             ),
             const SizedBox(height: 7),
-            Text(_realmTr('Твои миры', widget.language),
+            Text(
+              _realmTr('Твои миры', widget.language),
               style: TextStyle(
                 color: t.text,
                 fontSize: compact ? 27 : 32,
@@ -6704,7 +6785,8 @@ class _ShellState extends State<Shell> {
               ),
             ),
             const SizedBox(height: 5),
-            Text(_realmTr('Всё, что ты играешь, создаёшь и исследуешь.', widget.language),
+            Text(
+              _realmTr('Всё, что ты играешь, создаёшь и исследуешь.', widget.language),
               style: TextStyle(color: t.muted, fontSize: 12),
             ),
             const SizedBox(height: 22),
@@ -6730,7 +6812,8 @@ class _ShellState extends State<Shell> {
                   children: [
                     ThemeIcon(theme: t, name: 'wishes', size: 38, opacity: .8),
                     const SizedBox(height: 16),
-                    Text(_realmTr('Здесь начинается твоё приключение', widget.language),
+                    Text(
+                      _realmTr('Здесь начинается твоё приключение', widget.language),
                       style: TextStyle(
                         color: t.text,
                         fontSize: 20,
@@ -6738,7 +6821,8 @@ class _ShellState extends State<Shell> {
                       ),
                     ),
                     const SizedBox(height: 7),
-                    Text(_realmTr('Добавь первую игру, чтобы собрать свою игровую коллекцию.', widget.language),
+                    Text(
+                      _realmTr('Добавь первую игру, чтобы собрать свою игровую коллекцию.', widget.language),
                       style: TextStyle(color: t.muted, fontSize: 12),
                     ),
                     const SizedBox(height: 18),
@@ -6799,7 +6883,8 @@ class _ShellState extends State<Shell> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(_realmTr('ТВОЙ САМЫЙ ИГРАЕМЫЙ МИР', widget.language),
+                              Text(
+                                _realmTr('ТВОЙ САМЫЙ ИГРАЕМЫЙ МИР', widget.language),
                                 style: TextStyle(
                                   color: t.accent,
                                   fontSize: 10,
@@ -6884,7 +6969,8 @@ class _ShellState extends State<Shell> {
 
             if (otherGames.isNotEmpty) ...[
               const SizedBox(height: 28),
-              Text(_realmTr('ЕЩЁ В ТВОЕЙ КОЛЛЕКЦИИ', widget.language),
+              Text(
+                _realmTr('ЕЩЁ В ТВОЕЙ КОЛЛЕКЦИИ', widget.language),
                 style: TextStyle(
                   color: t.text,
                   fontSize: 14,
@@ -7016,7 +7102,8 @@ class _ShellState extends State<Shell> {
               ],
             ),
             const SizedBox(height: 8),
-            Text(_realmTr('Игровая библиотека, персонажи и истории прохождения.', widget.language),
+            Text(
+              _realmTr('Игровая библиотека, персонажи и истории прохождения.', widget.language),
               style: TextStyle(color: t.muted, fontSize: 12),
             ),
             const SizedBox(height: 22),
@@ -7044,7 +7131,8 @@ class _ShellState extends State<Shell> {
               ),
             const SizedBox(height: 26),
             if (!showAll)
-              Text(_realmTr('Твоя библиотека', widget.language),
+              Text(
+                _realmTr('Твоя библиотека', widget.language),
                 style: TextStyle(color: t.text, fontSize: 20),
               ),
             if (!showAll) const SizedBox(height: 12),
@@ -7156,7 +7244,8 @@ class _ShellState extends State<Shell> {
                         runSpacing: 8,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Text(_realmTr('Выбрано: ${_selectedGameIds.length}', widget.language),
+                          Text(
+                            _realmTr('Выбрано: ${_selectedGameIds.length}', widget.language),
                             style: TextStyle(
                               color: t.text,
                               fontWeight: FontWeight.w600,
@@ -7303,7 +7392,8 @@ class _ShellState extends State<Shell> {
                       ),
                     ),
                     const Spacer(),
-                    Text(_realmTr('${filteredGames.length} игр', widget.language),
+                    Text(
+                      _realmTr('${filteredGames.length} игр', widget.language),
                       style: TextStyle(color: t.muted, fontSize: 11),
                     ),
                   ],
@@ -7463,7 +7553,8 @@ class _ShellState extends State<Shell> {
                           icon: const Icon(Icons.filter_alt_off, size: 16),
                           label: Text(_realmTr('Сбросить фильтры', widget.language)),
                         ),
-                      Text(_realmTr('${filteredGames.length} из ${games.where((g) => g.isHidden == _showArchivedGames).length}', widget.language),
+                      Text(
+                        _realmTr('${filteredGames.length} из ${games.where((g) => g.isHidden == _showArchivedGames).length}', widget.language),
                         style: TextStyle(color: t.muted, fontSize: 11),
                       ),
                     ],
@@ -7521,7 +7612,8 @@ class _ShellState extends State<Shell> {
                   child: OutlinedButton.icon(
                     onPressed: () => setState(() => _libraryVisibleLimit += 36),
                     icon: const Icon(Icons.expand_more),
-                    label: Text(_realmTr('Показать ещё (${filteredGames.length - displayedGames.length})', widget.language),
+                    label: Text(
+                      _realmTr('Показать ещё (${filteredGames.length - displayedGames.length})', widget.language),
                     ),
                   ),
                 ),
@@ -7531,7 +7623,8 @@ class _ShellState extends State<Shell> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(_realmTr('Твои подборки', widget.language),
+                    child: Text(
+                      _realmTr('Твои подборки', widget.language),
                       style: TextStyle(
                         color: t.text,
                         fontSize: 19,
@@ -7547,7 +7640,8 @@ class _ShellState extends State<Shell> {
                 ],
               ),
               const SizedBox(height: 8),
-              Text(_realmTr('Собирай игры по настроению, жанру или планам на прохождение.', widget.language),
+              Text(
+                _realmTr('Собирай игры по настроению, жанру или планам на прохождение.', widget.language),
                 style: TextStyle(color: t.muted, fontSize: 12),
               ),
               const SizedBox(height: 16),
@@ -7568,11 +7662,13 @@ class _ShellState extends State<Shell> {
                             color: t.accent,
                           ),
                           const SizedBox(height: 10),
-                          Text(_realmTr('Пока нет подборок', widget.language),
+                          Text(
+                            _realmTr('Пока нет подборок', widget.language),
                             style: TextStyle(color: t.text, fontSize: 16),
                           ),
                           const SizedBox(height: 5),
-                          Text(_realmTr('Создай первую и добавляй в неё любимые игры.', widget.language),
+                          Text(
+                            _realmTr('Создай первую и добавляй в неё любимые игры.', widget.language),
                             style: TextStyle(color: t.muted, fontSize: 12),
                           ),
                           const SizedBox(height: 12),
@@ -7657,7 +7753,8 @@ class _ShellState extends State<Shell> {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   const SizedBox(height: 4),
-                                  Text(_realmTr('$count игр', widget.language),
+                                  Text(
+                                    _realmTr('$count игр', widget.language),
                                     style: TextStyle(
                                       color: t.muted,
                                       fontSize: 12,
@@ -7800,11 +7897,13 @@ class _ShellState extends State<Shell> {
           children: [
             ThemeIcon(theme: t, name: 'wishes', size: 38),
             const SizedBox(height: 12),
-            Text(_realmTr('Твоя коллекция пока пуста', widget.language),
+            Text(
+              _realmTr('Твоя коллекция пока пуста', widget.language),
               style: TextStyle(color: t.text, fontSize: 17),
             ),
             const SizedBox(height: 6),
-            Text(_realmTr('Добавь игру вручную или подключи Steam.', widget.language),
+            Text(
+              _realmTr('Добавь игру вручную или подключи Steam.', widget.language),
               style: TextStyle(color: t.muted, fontSize: 12),
             ),
             const SizedBox(height: 15),
@@ -8486,10 +8585,12 @@ class _ShellState extends State<Shell> {
         context: context,
         builder: (dialogContext) => AlertDialog(
           backgroundColor: t.surface,
-          title: Text(_realmTr('Удалить выбранные игры?', widget.language),
+          title: Text(
+            _realmTr('Удалить выбранные игры?', widget.language),
             style: TextStyle(color: t.text),
           ),
-          content: Text(_realmTr('Будет удалено игр: ${selected.length}. Вместе с ними удалятся билды, записи дневника, достижения и игровые сессии. Персонажи сохранятся, но отвяжутся от игр. Это действие нельзя отменить.', widget.language),
+          content: Text(
+            _realmTr('Будет удалено игр: ${selected.length}. Вместе с ними удалятся билды, записи дневника, достижения и игровые сессии. Персонажи сохранятся, но отвяжутся от игр. Это действие нельзя отменить.', widget.language),
             style: TextStyle(color: t.muted),
           ),
           actions: [
@@ -8598,7 +8699,8 @@ class _ShellState extends State<Shell> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_realmTr('Удалить подборку?', widget.language)), 
-        content: Text(_realmTr('Подборка «$name» будет удалена. Сами игры останутся в библиотеке.', widget.language),
+        content: Text(
+          _realmTr('Подборка «$name» будет удалена. Сами игры останутся в библиотеке.', widget.language),
         ),
         actions: [
           TextButton(
@@ -8634,7 +8736,8 @@ class _ShellState extends State<Shell> {
           content: SizedBox(
             width: 360,
             child: collections.isEmpty
-                ? Text(_realmTr('Подборок пока нет. Создай первую, чтобы распределять игры по своим спискам.', widget.language),
+                ? Text(
+                    _realmTr('Подборок пока нет. Создай первую, чтобы распределять игры по своим спискам.', widget.language),
                     style: TextStyle(color: t.muted),
                   )
                 : Column(
@@ -9068,7 +9171,8 @@ class _ShellState extends State<Shell> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(_realmTr('КОНСТРУКТОР СБОРОК', widget.language),
+                Text(
+                  _realmTr('КОНСТРУКТОР СБОРОК', widget.language),
                   style: TextStyle(
                     color: t.accent,
                     fontSize: 10,
@@ -9076,11 +9180,13 @@ class _ShellState extends State<Shell> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(_realmTr('Твои билды', widget.language),
+                Text(
+                  _realmTr('Твои билды', widget.language),
                   style: TextStyle(color: t.text, fontSize: 29),
                 ),
                 const SizedBox(height: 8),
-                Text(_realmTr('Универсальные сборки для разных жанров и игровых систем.', widget.language),
+                Text(
+                  _realmTr('Универсальные сборки для разных жанров и игровых систем.', widget.language),
                   style: TextStyle(color: t.muted, fontSize: 12),
                 ),
                 const SizedBox(height: 22),
@@ -9129,7 +9235,8 @@ class _ShellState extends State<Shell> {
                         const SizedBox(height: 8),
                         Align(
                           alignment: Alignment.centerLeft,
-                          child: Text(_realmTr('Показано: ${filteredBuilds.length} из ${builds.length}', widget.language),
+                          child: Text(
+                            _realmTr('Показано: ${filteredBuilds.length} из ${builds.length}', widget.language),
                             style: TextStyle(color: t.muted, fontSize: 11),
                           ),
                         ),
@@ -9149,11 +9256,13 @@ class _ShellState extends State<Shell> {
                         children: [
                           ThemeIcon(theme: t, name: 'planner', size: 38),
                           const SizedBox(height: 12),
-                          Text(_realmTr('Здесь пока нет билдов', widget.language),
+                          Text(
+                            _realmTr('Здесь пока нет билдов', widget.language),
                             style: TextStyle(color: t.text, fontSize: 17),
                           ),
                           const SizedBox(height: 7),
-                          Text(_realmTr('Открой игру в библиотеке и создай первую сборку.', widget.language),
+                          Text(
+                            _realmTr('Открой игру в библиотеке и создай первую сборку.', widget.language),
                             textAlign: TextAlign.center,
                             style: TextStyle(color: t.muted, fontSize: 12),
                           ),
@@ -9172,7 +9281,8 @@ class _ShellState extends State<Shell> {
                     Padding(
                       padding: const EdgeInsets.all(24),
                       child: Center(
-                        child: Text(_realmTr('По этим условиям билды не найдены.', widget.language),
+                        child: Text(
+                          _realmTr('По этим условиям билды не найдены.', widget.language),
                           style: TextStyle(color: t.muted),
                         ),
                       ),
@@ -9246,7 +9356,8 @@ class _ShellState extends State<Shell> {
                                     ),
                                   ),
                                 ),
-                            Text(_realmTr('Изменён: ${build.updatedAt.toLocal().toString().substring(0, 16)}', widget.language),
+                            Text(
+                              _realmTr('Изменён: ${build.updatedAt.toLocal().toString().substring(0, 16)}', widget.language),
                               style: TextStyle(color: t.muted, fontSize: 10),
                             ),
                             Wrap(
@@ -9352,7 +9463,8 @@ class _ShellState extends State<Shell> {
                 Icon(Icons.timeline_rounded, color: t.accent, size: 19),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(_realmTr('Хронология игры', widget.language),
+                  child: Text(
+                    _realmTr('Хронология игры', widget.language),
                     style: TextStyle(
                       color: t.text,
                       fontSize: 17,
@@ -9364,12 +9476,14 @@ class _ShellState extends State<Shell> {
               ],
             ),
             const SizedBox(height: 4),
-            Text(_realmTr('Дневник, достижения, игровые сессии и версии билдов', widget.language),
+            Text(
+              _realmTr('Дневник, достижения, игровые сессии и версии билдов', widget.language),
               style: TextStyle(color: t.muted, fontSize: 11),
             ),
             const SizedBox(height: 12),
             if (visible.isEmpty)
-              Text(_realmTr('Здесь появятся важные события прохождения.', widget.language),
+              Text(
+                _realmTr('Здесь появятся важные события прохождения.', widget.language),
                 style: TextStyle(color: t.muted, fontSize: 12),
               )
             else
@@ -9423,7 +9537,8 @@ class _ShellState extends State<Shell> {
             if (events.length > visible.length)
               Padding(
                 padding: const EdgeInsets.only(top: 7),
-                child: Text(_realmTr('Показаны последние ${visible.length} из ${events.length}', widget.language),
+                child: Text(
+                  _realmTr('Показаны последние ${visible.length} из ${events.length}', widget.language),
                   style: TextStyle(color: t.muted, fontSize: 10),
                 ),
               ),
@@ -9898,7 +10013,8 @@ class _ShellState extends State<Shell> {
                           child: Row(
                             children: [
                               Expanded(
-                                child: Text(_realmTr('Сборки игры', widget.language),
+                                child: Text(
+                                  _realmTr('Сборки игры', widget.language),
                                   style: TextStyle(color: t.text, fontSize: 20),
                                 ),
                               ),
@@ -9950,11 +10066,13 @@ class _ShellState extends State<Shell> {
                                 children: [
                                   ThemeIcon(theme: t, name: 'wishes', size: 30),
                                   const SizedBox(height: 9),
-                                  Text(_realmTr('Пока нет сборок для этой игры', widget.language),
+                                  Text(
+                                    _realmTr('Пока нет сборок для этой игры', widget.language),
                                     style: TextStyle(color: t.text),
                                   ),
                                   const SizedBox(height: 5),
-                                  Text(_realmTr('Создай первую и сохрани характеристики, экипировку и тактику.', widget.language),
+                                  Text(
+                                    _realmTr('Создай первую и сохрани характеристики, экипировку и тактику.', widget.language),
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                       color: t.muted,
@@ -10119,7 +10237,8 @@ class _ShellState extends State<Shell> {
                                       ),
                                     ),
                                     const SizedBox(height: 5),
-                                    Text(_realmTr('Сохранено ${build.updatedAt.toLocal().toString().substring(0, 16)}', widget.language),
+                                    Text(
+                                      _realmTr('Сохранено ${build.updatedAt.toLocal().toString().substring(0, 16)}', widget.language),
                                       style: TextStyle(
                                         color: t.muted,
                                         fontSize: 10,
@@ -10166,7 +10285,8 @@ class _ShellState extends State<Shell> {
             Row(
               children: [
                 Expanded(
-                  child: Text(_realmTr('Галерея', widget.language),
+                  child: Text(
+                    _realmTr('Галерея', widget.language),
                     style: TextStyle(
                       color: t.text,
                       fontSize: 17,
@@ -10210,7 +10330,8 @@ class _ShellState extends State<Shell> {
             ),
             const SizedBox(height: 12),
             if (images.isEmpty)
-              Text(_realmTr('Здесь будут скриншоты и памятные моменты из этой игры.', widget.language),
+              Text(
+                _realmTr('Здесь будут скриншоты и памятные моменты из этой игры.', widget.language),
                 style: TextStyle(color: t.muted, fontSize: 12),
               )
             else
@@ -10360,7 +10481,8 @@ class _ShellState extends State<Shell> {
             Row(
               children: [
                 Expanded(
-                  child: Text(_realmTr('Персонажи', widget.language),
+                  child: Text(
+                    _realmTr('Персонажи', widget.language),
                     style: TextStyle(
                       color: t.text,
                       fontSize: 16,
@@ -10385,7 +10507,8 @@ class _ShellState extends State<Shell> {
               ],
             ),
             if (characters.isEmpty)
-              Text(_realmTr('В этой игре пока нет персонажей. Создай первого героя, чтобы вести его историю.', widget.language),
+              Text(
+                _realmTr('В этой игре пока нет персонажей. Создай первого героя, чтобы вести его историю.', widget.language),
                 style: TextStyle(color: t.muted),
               )
             else
@@ -10483,7 +10606,8 @@ class _ShellState extends State<Shell> {
                                 if (history.isNotEmpty)
                                   Padding(
                                     padding: const EdgeInsets.only(top: 6),
-                                    child: Text(_realmTr('Последнее: ${history.first.title} · ${history.first.createdAt.toLocal().toString().substring(0, 10)}', widget.language),
+                                    child: Text(
+                                      _realmTr('Последнее: ${history.first.title} · ${history.first.createdAt.toLocal().toString().substring(0, 10)}', widget.language),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
@@ -10593,7 +10717,8 @@ class _ShellState extends State<Shell> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(_realmTr('Достижения', widget.language),
+                      child: Text(
+                        _realmTr('Достижения', widget.language),
                         style: TextStyle(
                           color: t.text,
                           fontSize: 16,
@@ -10871,11 +10996,13 @@ class _ShellState extends State<Shell> {
                 ),
               ),
               if (a.unlockTime > 0)
-                Text(_realmTr('Дата получения: ${DateTime.fromMillisecondsSinceEpoch(a.unlockTime * 1000).toLocal().toString().substring(0, 16)}', widget.language),
+                Text(
+                  _realmTr('Дата получения: ${DateTime.fromMillisecondsSinceEpoch(a.unlockTime * 1000).toLocal().toString().substring(0, 16)}', widget.language),
                   style: TextStyle(color: t.muted, fontSize: 11),
                 ),
               if (a.rarity != null)
-                Text(_realmTr('Редкость: ${a.rarity!.toStringAsFixed(1)}%', widget.language),
+                Text(
+                  _realmTr('Редкость: ${a.rarity!.toStringAsFixed(1)}%', widget.language),
                   style: TextStyle(color: t.muted, fontSize: 11),
                 ),
               Text(
@@ -10891,7 +11018,8 @@ class _ShellState extends State<Shell> {
                     Icon(Icons.person_outline, color: t.accent, size: 16),
                     const SizedBox(width: 7),
                     Expanded(
-                      child: Text(_realmTr('Персонаж: ${character.name}', widget.language),
+                      child: Text(
+                        _realmTr('Персонаж: ${character.name}', widget.language),
                         style: TextStyle(color: t.text, fontSize: 12),
                       ),
                     ),
@@ -10905,7 +11033,8 @@ class _ShellState extends State<Shell> {
                     Icon(Icons.menu_book_outlined, color: t.accent, size: 16),
                     const SizedBox(width: 7),
                     Expanded(
-                      child: Text(_realmTr('Дневник: ${diaryEntry.title}', widget.language),
+                      child: Text(
+                        _realmTr('Дневник: ${diaryEntry.title}', widget.language),
                         style: TextStyle(color: t.text, fontSize: 12),
                       ),
                     ),
@@ -11026,7 +11155,8 @@ class _ShellState extends State<Shell> {
                   childrenPadding: const EdgeInsets.only(bottom: 12),
                   iconColor: t.accent,
                   collapsedIconColor: t.muted,
-                  title: Text(_realmTr('Полное описание', widget.language),
+                  title: Text(
+                    _realmTr('Полное описание', widget.language),
                     style: TextStyle(
                       color: t.accent,
                       fontSize: 12,
@@ -11230,7 +11360,8 @@ class _ShellState extends State<Shell> {
               children: [
                 Row(
                   children: [
-                    Text(_realmTr('Прогресс прокачки', widget.language),
+                    Text(
+                      _realmTr('Прогресс прокачки', widget.language),
                       style: TextStyle(
                         color: t.text,
                         fontSize: 12,
@@ -11238,7 +11369,8 @@ class _ShellState extends State<Shell> {
                       ),
                     ),
                     const Spacer(),
-                    Text(_realmTr('$completedCount из ${phases.length}', widget.language),
+                    Text(
+                      _realmTr('$completedCount из ${phases.length}', widget.language),
                       style: TextStyle(
                         color: t.accent,
                         fontSize: 12,
@@ -11258,7 +11390,8 @@ class _ShellState extends State<Shell> {
                   ),
                 ),
                 const SizedBox(height: 5),
-                Text(_realmTr('${(progress * 100).round()}% завершено', widget.language),
+                Text(
+                  _realmTr('${(progress * 100).round()}% завершено', widget.language),
                   style: TextStyle(color: t.muted, fontSize: 10),
                 ),
               ],
@@ -11446,7 +11579,7 @@ class _ShellState extends State<Shell> {
                     ),
                   ),
                   Text(
-                    '${game?.title ?? _realmTr('Игра', widget.language)} · ${_realmTr(schema.name, widget.language)}',
+                    _realmTr('${game?.title ?? _realmTr('Игра', widget.language)} · ${_realmTr(schema.name, widget.language)}', widget.language),
                     style: TextStyle(color: t.muted, fontSize: 11),
                   ),
                 ],
@@ -11481,7 +11614,8 @@ class _ShellState extends State<Shell> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(_realmTr('ПРОФИЛЬ СБОРКИ', widget.language),
+                            Text(
+                              _realmTr('ПРОФИЛЬ СБОРКИ', widget.language),
                               style: TextStyle(
                                 color: t.accent,
                                 fontSize: 10,
@@ -11490,7 +11624,8 @@ class _ShellState extends State<Shell> {
                               ),
                             ),
                             const SizedBox(height: 3),
-                            Text(_realmTr('Обновлено: ${build.updatedAt.toLocal().toString().substring(0, 16)}', widget.language),
+                            Text(
+                              _realmTr('Обновлено: ${build.updatedAt.toLocal().toString().substring(0, 16)}', widget.language),
                               style: TextStyle(color: t.muted, fontSize: 11),
                             ),
                           ],
@@ -12286,7 +12421,8 @@ class _ShellState extends State<Shell> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(_realmTr('ОСНОВА СБОРКИ', widget.language),
+                          Text(
+                            _realmTr('ОСНОВА СБОРКИ', widget.language),
                             style: TextStyle(
                               color: t.accent,
                               fontSize: 10,
@@ -12337,7 +12473,8 @@ class _ShellState extends State<Shell> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(_realmTr('УМНЫЙ ПОМОЩНИК', widget.language),
+                          Text(
+                            _realmTr('УМНЫЙ ПОМОЩНИК', widget.language),
                             style: TextStyle(
                               color: t.accent,
                               fontSize: 10,
@@ -12402,7 +12539,8 @@ class _ShellState extends State<Shell> {
                                 size: 19,
                               ),
                               const SizedBox(width: 8),
-                              Text(_realmTr('ПЕРСОНАЖИ', widget.language),
+                              Text(
+                                _realmTr('ПЕРСОНАЖИ', widget.language),
                                 style: TextStyle(
                                   color: t.accent,
                                   fontSize: 10,
@@ -12411,19 +12549,22 @@ class _ShellState extends State<Shell> {
                                 ),
                               ),
                               const Spacer(),
-                              Text(_realmTr('${selectedCharacterIds.length} выбрано', widget.language),
+                              Text(
+                                _realmTr('${selectedCharacterIds.length} выбрано', widget.language),
                                 style: TextStyle(color: t.muted, fontSize: 10),
                               ),
                             ],
                           ),
                           const SizedBox(height: 5),
-                          Text(_realmTr('Свяжи билд с персонажами этой игры. Один билд можно назначить нескольким персонажам.', widget.language),
+                          Text(
+                            _realmTr('Свяжи билд с персонажами этой игры. Один билд можно назначить нескольким персонажам.', widget.language),
                             style: TextStyle(color: t.muted, fontSize: 11),
                           ),
                           if (gameCharacters.isEmpty)
                             Padding(
                               padding: const EdgeInsets.only(top: 10),
-                              child: Text(_realmTr('Для этой игры пока нет персонажей.', widget.language),
+                              child: Text(
+                                _realmTr('Для этой игры пока нет персонажей.', widget.language),
                                 style: TextStyle(color: t.muted, fontSize: 12),
                               ),
                             )
@@ -12469,7 +12610,8 @@ class _ShellState extends State<Shell> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    Text(_realmTr('ПАРАМЕТРЫ БИЛДА', widget.language),
+                    Text(
+                      _realmTr('ПАРАМЕТРЫ БИЛДА', widget.language),
                       style: TextStyle(
                         color: t.accent,
                         fontSize: 10,
@@ -12512,7 +12654,8 @@ class _ShellState extends State<Shell> {
                                       ),
                                     ),
                                   ),
-                                  Text(_realmTr('${phases.length} этапа', widget.language),
+                                  Text(
+                                    _realmTr('${phases.length} этапа', widget.language),
                                     style: TextStyle(
                                       color: t.accent,
                                       fontSize: 10,
@@ -12521,7 +12664,8 @@ class _ShellState extends State<Shell> {
                                 ],
                               ),
                               const SizedBox(height: 5),
-                              Text(_realmTr('Разбей развитие билда на понятные шаги. Этапы можно переставлять и дополнять.', widget.language),
+                              Text(
+                                _realmTr('Разбей развитие билда на понятные шаги. Этапы можно переставлять и дополнять.', widget.language),
                                 style: TextStyle(color: t.muted, fontSize: 11),
                               ),
                               const SizedBox(height: 12),
@@ -12630,7 +12774,8 @@ class _ShellState extends State<Shell> {
                                         controlAffinity:
                                             ListTileControlAffinity.leading,
                                         activeColor: t.accent,
-                                        title: Text(_realmTr('Этап завершён', widget.language),
+                                        title: Text(
+                                          _realmTr('Этап завершён', widget.language),
                                           style: TextStyle(
                                             color: t.muted,
                                             fontSize: 11,
@@ -12691,7 +12836,8 @@ class _ShellState extends State<Shell> {
                                               size: 14,
                                               color: t.accent,
                                             ),
-                                            label: Text(_realmTr('Выше', widget.language),
+                                            label: Text(
+                                              _realmTr('Выше', widget.language),
                                               style: TextStyle(
                                                 color: t.accent,
                                                 fontSize: 11,
@@ -12716,7 +12862,8 @@ class _ShellState extends State<Shell> {
                                   color: t.accent,
                                   size: 17,
                                 ),
-                                label: Text(_realmTr('Добавить этап', widget.language),
+                                label: Text(
+                                  _realmTr('Добавить этап', widget.language),
                                   style: TextStyle(
                                     color: t.accent,
                                     fontSize: 12,
@@ -12777,7 +12924,8 @@ class _ShellState extends State<Shell> {
                                       color: t.accent.withValues(alpha: .13),
                                       borderRadius: BorderRadius.circular(20),
                                     ),
-                                    child: Text(_realmTr('${rows.length} шт.', widget.language),
+                                    child: Text(
+                                      _realmTr('${rows.length} шт.', widget.language),
                                       style: TextStyle(
                                         color: t.accent,
                                         fontSize: 10,
@@ -12788,7 +12936,8 @@ class _ShellState extends State<Shell> {
                                 ],
                               ),
                               const SizedBox(height: 5),
-                              Text(_realmTr('Добавляй только те параметры, которые действительно есть в этой игре.', widget.language),
+                              Text(
+                                _realmTr('Добавляй только те параметры, которые действительно есть в этой игре.', widget.language),
                                 style: TextStyle(color: t.muted, fontSize: 11),
                               ),
                               const SizedBox(height: 12),
@@ -12926,7 +13075,8 @@ class _ShellState extends State<Shell> {
                                     color: t.accent,
                                     size: 17,
                                   ),
-                                  label: Text(_realmTr('Добавить параметр', widget.language),
+                                  label: Text(
+                                    _realmTr('Добавить параметр', widget.language),
                                     style: TextStyle(
                                       color: t.accent,
                                       fontSize: 12,
@@ -12975,7 +13125,8 @@ class _ShellState extends State<Shell> {
                                   ),
                                 ),
                                 if (field.required)
-                                  Text(_realmTr('ОБЯЗАТЕЛЬНО', widget.language),
+                                  Text(
+                                    _realmTr('ОБЯЗАТЕЛЬНО', widget.language),
                                     style: TextStyle(
                                       color: t.accent,
                                       fontSize: 9,
@@ -13290,7 +13441,8 @@ class _ShellState extends State<Shell> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_realmTr('Восстановить Lunora Realms?', widget.language)),
-        content: const Text(_realmTr('Текущие данные будут заменены содержимым копии. Перед восстановлением будет создана страховочная копия текущей базы. После восстановления приложение нужно перезапустить.', widget.language),
+        content: const Text(
+          _realmTr('Текущие данные будут заменены содержимым копии. Перед восстановлением будет создана страховочная копия текущей базы. После восстановления приложение нужно перезапустить.', widget.language),
         ),
         actions: [
           TextButton(
@@ -13419,7 +13571,8 @@ class _ShellState extends State<Shell> {
           children: [
             Icon(Icons.shield_outlined, color: t.accent),
             const SizedBox(width: 10),
-            Text(_realmTr('Резервные копии', widget.language),
+            Text(
+              _realmTr('Резервные копии', widget.language),
               style: TextStyle(
                 color: t.text,
                 fontSize: 17,
@@ -13429,7 +13582,8 @@ class _ShellState extends State<Shell> {
           ],
         ),
         const SizedBox(height: 8),
-        Text(_realmTr('Полная копия библиотеки, персонажей, билдов, дневника, достижений, вложений и настроек. Данные Steam для входа не включаются.', widget.language),
+        Text(
+          _realmTr('Полная копия библиотеки, персонажей, билдов, дневника, достижений, вложений и настроек. Данные Steam для входа не включаются.', widget.language),
           style: TextStyle(color: t.muted, fontSize: 12),
         ),
         const SizedBox(height: 14),

@@ -1421,6 +1421,9 @@ class _WindowControl extends StatelessWidget {
 String _realmTr(String value, String language) {
   if (language != 'en') return value;
   const translations = <String, String>{
+    'Выбрать игру': 'Select a game',
+    'Подключи Groq API для автоматической сборки персонажей': 'Connect the Groq API to generate character builds automatically'
+
     'Описание скрыто до получения достижения.': 'Description is hidden until the achievement is unlocked.',
     'Описание отсутствует.': 'No description available.',
     'Этап ${entry.key + 1}': 'Stage ${entry.key + 1}',
@@ -1434,7 +1437,7 @@ String _realmTr(String value, String language) {
     'Ничего не найдено': 'Nothing found',
     'Создай героя и привяжи его к игре.': 'Create a character and link them to a game.',
     'Groq подключён · ${BuildAiService.model}': 'Groq connected · ${BuildAiService.model}',
-    'Подключи Groq API для автоматической сборки персонажей': 'Connect the Groq API to generate character builds automatically',
+    _realmTr('Подключи Groq API для автоматической сборки персонажей', widget.language): 'Connect the Groq API to generate character builds automatically',
     'Настроить': 'Configure',
     'Подключить': 'Connect',
 
@@ -2781,14 +2784,14 @@ class _ShellState extends State<Shell> {
           final statusCounts = <String, int>{};
           final genreCounts = <String, int>{};
           for (final game in games) {
-            statusCounts[game.status.isEmpty ? 'Без статуса' : game.status] =
+            statusCounts[game.status.isEmpty ? _realmTr('Без статуса', widget.language) : game.status] =
                 (statusCounts[game.status.isEmpty
                         ? 'Без статуса'
                         : game.status] ??
                     0) +
                 1;
             final genre = game.genre.trim().isEmpty
-                ? 'Без жанра'
+                ? _realmTr('Без жанра', widget.language)
                 : game.genre.trim();
             genreCounts[genre] = (genreCounts[genre] ?? 0) + 1;
           }
@@ -3095,7 +3098,7 @@ class _ShellState extends State<Shell> {
                                             MainAxisAlignment.end,
                                         children: [
                                           Text(
-                                            value == 0 ? '' : '${value}м',
+                                            value == 0 ? '' : (widget.language == 'en' ? '${value} min' : '${value}м'),
                                             style: TextStyle(
                                               color: t.muted,
                                               fontSize: 8,
@@ -3941,7 +3944,7 @@ class _ShellState extends State<Shell> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                selected?.title ?? (allowNone ? noneLabel : 'Выбрать игру'),
+                selected?.title ?? (allowNone ? noneLabel : _realmTr('Выбрать игру', widget.language)),
                 style: TextStyle(
                   color: selected == null ? theme.muted : theme.text,
                 ),
@@ -4713,7 +4716,7 @@ class _ShellState extends State<Shell> {
     final link = TextEditingController();
     int gameId = entry?.gameId ?? games.first.id!;
     int? characterId = entry?.characterId;
-    String category = entry?.category ?? 'Событие';
+    String category = _realmTr(entry?.category ?? 'Событие', widget.language);
     DateTime createdAt = entry?.createdAt ?? DateTime.now();
     List<Map<String, dynamic>> attachments = [];
     try {
@@ -5818,7 +5821,7 @@ class _ShellState extends State<Shell> {
                                         children: [
                                           _detailChip(
                                             t,
-                                            '${builds.length} ${builds.length == 1 ? 'билд' : 'билдов'}',
+                                            widget.language == 'en' ? '${builds.length} ${builds.length == 1 ? 'build' : 'builds'}' : '${builds.length} ${builds.length == 1 ? 'билд' : 'билдов'}',
                                           ),
                                           if (stats.isNotEmpty)
                                             ...stats
@@ -8290,7 +8293,7 @@ class _ShellState extends State<Shell> {
                       children: [
                         Expanded(
                           child: Text(
-                            g.isFavorite ? 'В избранном' : ' ',
+                            g.isFavorite ? _realmTr('В избранном', widget.language) : ' ',
                             style: TextStyle(color: t.accent, fontSize: 10),
                           ),
                         ),
@@ -9409,7 +9412,7 @@ class _ShellState extends State<Shell> {
                               )
                               .toList(),
                           onChanged: (value) => setState(
-                            () => _buildSchemaFilter = value ?? 'Все шаблоны',
+                            () => _buildSchemaFilter = value ?? _realmTr('Все шаблоны', widget.language),
                           ),
                         ),
                         const SizedBox(height: 8),

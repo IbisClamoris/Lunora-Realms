@@ -1615,6 +1615,9 @@ String _realmTr(String value, String language) {
     'Заброшена': 'Abandoned',
     'Игровая активность': 'Gameplay activity',
     'Сохранена версия билда': 'Build version saved',
+    'Ключ API Groq': 'Groq API key',
+    'обновлено': 'updated',
+    'всего получено': 'total received',
     'Время ожидания авторизации истекло. Попробуй подключить Steam ещё раз.': 'Steam sign-in timed out. Please try connecting again.',
     'Не удалось открыть страницу авторизации Steam.': 'Could not open the Steam sign-in page.',
     'Steam подключён, но профиль не загрузился.': 'Steam is connected, but the profile could not be loaded.',
@@ -1828,13 +1831,13 @@ String _realmTr(String value, String language) {
     return 'A separate version “$title” has been created.';
   }
   if (value.startsWith('Не удалось связаться с Steam backend: ')) {
-    return 'Could not connect to the Steam backend: ${value.substring('Не удалось связаться с Steam backend: '.length)}';
+    return "Could not connect to the Steam backend: ${value.substring('Не удалось связаться с Steam backend: '.length)}";
   }
   if (value.startsWith('Не удалось запустить игру: ')) {
-    return 'Could not launch the game: ${value.substring('Не удалось запустить игру: '.length)}';
+    return "Could not launch the game: ${value.substring('Не удалось запустить игру: '.length)}";
   }
   if (value.startsWith('Не удалось составить билд: ')) {
-    return 'Could not generate the build: ${value.substring('Не удалось составить билд: '.length)}';
+    return "Could not generate the build: ${value.substring('Не удалось составить билд: '.length)}";
   }
   if (value.startsWith('Ошибка Groq API (')) {
     return 'Groq API error (${value.substring('Ошибка Groq API ('.length)}';
